@@ -1,3 +1,4 @@
+import { deviceKey } from './devices'
 import type { ReadingCalendarPart } from '@bookorbit/types'
 
 /** Shade steps: under 15 minutes, 30, an hour, two hours, then more. */
@@ -30,7 +31,7 @@ export interface CalendarBreakdown {
 
 function categoryOf(part: ReadingCalendarPart, dimension: CalendarDimension): string {
   if (dimension === 'medium') return part.medium
-  if (dimension === 'device') return part.device
+  if (dimension === 'device') return deviceKey(part)
   return part.format || 'unknown'
 }
 
