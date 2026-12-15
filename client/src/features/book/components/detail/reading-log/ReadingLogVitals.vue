@@ -444,7 +444,7 @@ function handleAddSession() {
       </dl>
     </div>
 
-    <div v-if="(stats?.bySource.length ?? 0) >= 2" class="mt-3 shrink-0">
+    <div v-if="(stats?.byDevice?.length ?? stats?.bySource.length ?? 0) >= 2" class="mt-3 shrink-0">
       <h3 class="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
         {{ t('book.detail.readingLog.vitals.whereYouRead') }}
       </h3>
