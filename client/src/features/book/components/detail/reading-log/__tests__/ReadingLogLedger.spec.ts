@@ -181,7 +181,7 @@ describe('ReadingLogLedger', () => {
       return wrapper.findAll('[role="img"]').map((dot) => ({ title: dot.attributes('title'), label: dot.attributes('aria-label') }))
     }
 
-    it('names the KOReader device after the source', () => {
+    it('uses the device as the session source', () => {
       const wrapper = mountLedger({
         sessions: [
           makeSession({ id: 1, source: 'koreader', device: { deviceId: 'kobo-1', model: 'Kobo_io', name: null } }),
@@ -196,8 +196,8 @@ describe('ReadingLogLedger', () => {
       })
 
       expect(sourceLabels(wrapper)).toEqual([
-        { title: 'KOReader · Kobo Libra 2', label: 'KOReader · Kobo Libra 2' },
-        { title: 'KOReader · Pixel', label: 'KOReader · Pixel' },
+        { title: 'Kobo Libra 2', label: 'Kobo Libra 2' },
+        { title: 'Pixel', label: 'Pixel' },
       ])
     })
 
@@ -212,7 +212,7 @@ describe('ReadingLogLedger', () => {
         total: 4,
       })
 
-      expect(sourceLabels(wrapper).map((dot) => dot.label)).toEqual(['BookOrbit', 'KOReader', 'KOReader', 'KOReader'])
+      expect(sourceLabels(wrapper).map((dot) => dot.label)).toEqual(['BookOrbit', 'KOReader · bare-1', 'KOReader', 'KOReader'])
     })
 
     it('writes the device beside the source once the ledger has room, and widens that column only then', () => {
@@ -226,7 +226,7 @@ describe('ReadingLogLedger', () => {
       expect(withDevice.html()).toContain('3.25rem_10rem_1.5rem')
 
       const withoutDevice = mountLedger({
-        sessions: [makeSession({ id: 1, source: 'koreader', device: { deviceId: 'bare-1', model: null, name: null } })],
+        sessions: [makeSession({ id: 1, source: 'koreader', device: null })],
       })
       expect(withoutDevice.find('[data-session-device]').exists()).toBe(false)
       expect(withoutDevice.html()).not.toContain('10rem')
