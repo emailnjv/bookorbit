@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deviceColor, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MonitorSmartphone } from '@lucide/vue'
@@ -34,14 +35,14 @@ function formatDuration(seconds: number): string {
   return t('book.detail.readingLog.vitals.durationS', { seconds: total })
 }
 
-const totalSeconds = computed(() => (props.stats?.bySource ?? []).reduce((sum, slice) => sum + slice.totalSeconds, 0))
+const totalSeconds = computed(() => (props.stats?.byDevice ?? props.stats?.bySource ?? []).reduce((sum, slice) => sum + slice.totalSeconds, 0))
 
 const segments = computed(() => {
   const total = totalSeconds.value
-  return (props.stats?.bySource ?? []).map((slice) => ({
-    bucket: slice.bucket,
-    label: READING_SESSION_SOURCE_BUCKET_LABELS[slice.bucket],
-    token: BUCKET_TOKEN[slice.bucket],
+  return (props.stats?.byDevice ?? props.stats?.bySource ?? []).map((slice) => ({
+    bucket: slice.device ? `device:${slice.device.deviceId}` : slice.bucket,
+    label: sessionDeviceLabel(slice.device) ?? READING_SESSION_SOURCE_BUCKET_LABELS[slice.bucket],
+    color: slice.device ? deviceColor(slice.device) : `var(${BUCKET_TOKEN[slice.bucket]})`,
     seconds: slice.totalSeconds,
     widthPercent: total > 0 ? (slice.totalSeconds / total) * 100 : 0,
     percent: total > 0 ? Math.round((slice.totalSeconds / total) * 100) : 0,
@@ -59,13 +60,13 @@ const shouldShow = computed(() => segments.value.length >= 2 && totalSeconds.val
         v-for="segment in segments"
         :key="segment.bucket"
         class="h-full"
-        :style="{ width: `${segment.widthPercent}%`, backgroundColor: `var(${segment.token})` }"
+        :style="{ width: `${segment.widthPercent}%`, backgroundColor: segment.color }"
         :title="`${segment.label}: ${segment.percent}%`"
       />
     </div>
     <ul class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
       <li v-for="segment in segments" :key="segment.bucket" class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <span class="size-1.5 shrink-0 rounded-full" :style="{ backgroundColor: `var(${segment.token})` }" />
+        <span class="size-1.5 shrink-0 rounded-full" :style="{ backgroundColor: segment.color }" />
         <span class="font-medium text-foreground">{{ segment.label }}</span>
         <span class="tabular-nums">{{ segment.percent }}%</span>
       </li>
@@ -83,13 +84,13 @@ const shouldShow = computed(() => segments.value.length >= 2 && totalSeconds.val
           v-for="segment in segments"
           :key="segment.bucket"
           class="h-full"
-          :style="{ width: `${segment.widthPercent}%`, backgroundColor: `var(${segment.token})` }"
+          :style="{ width: `${segment.widthPercent}%`, backgroundColor: segment.color }"
           :title="`${segment.label}: ${segment.percent}%`"
         />
       </div>
       <div class="flex flex-wrap gap-x-3 gap-y-1.5 md:justify-end">
         <div v-for="segment in segments" :key="segment.bucket" class="flex items-center gap-1.5 text-xs">
-          <span class="size-2.5 rounded-full" :style="{ backgroundColor: `var(${segment.token})` }" />
+          <span class="size-2.5 rounded-full" :style="{ backgroundColor: segment.color }" />
           <span class="font-medium text-foreground">{{ segment.label }}</span>
           <span class="text-muted-foreground">{{ segment.percent }}% · {{ formatDuration(segment.seconds) }}</span>
         </div>

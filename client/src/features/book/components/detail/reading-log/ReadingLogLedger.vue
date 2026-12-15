@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deviceColor, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, ChevronUp, ChevronsUpDown, Loader2, RotateCcw, Trash2, X } from '@lucide/vue'
@@ -8,7 +9,6 @@ import { formatDate } from '@/i18n/formatters'
 import { formatColorVar } from '@/features/book/lib/format-colors'
 import { buildReadingCheckpointRoute } from '@/lib/reading-checkpoint'
 import { compareReadingOrder } from '@/features/book/lib/reading-attempt-order'
-import { koreaderOptionalDeviceLabel } from '@/features/koreader/lib/device-label'
 
 const props = defineProps<{
   bookId: number
@@ -115,19 +115,17 @@ function sourceLabel(session: BookReadingSession): string {
 }
 
 function deviceLabel(session: BookReadingSession): string | null {
-  return session.device ? koreaderOptionalDeviceLabel(session.device.model, session.device.name) : null
+  return sessionDeviceLabel(session.device)
 }
 
 function sourceTitle(session: BookReadingSession): string {
-  const device = deviceLabel(session)
-  const source = sourceLabel(session)
-  return device ? t('book.detail.readingLog.ledger.sourceWithDevice', { source, device }) : source
+  return deviceLabel(session) ?? sourceLabel(session)
 }
 
 const rowGrid = computed(() => (props.sessions.some((session) => deviceLabel(session) !== null) ? ROW_GRID_WITH_DEVICE : ROW_GRID))
 
 function sourceColor(session: BookReadingSession): string {
-  return `var(${BUCKET_TOKEN[toReadingSessionSourceBucket(session.source)]})`
+  return session.device ? deviceColor(session.device) : `var(${BUCKET_TOKEN[toReadingSessionSourceBucket(session.source)]})`
 }
 
 function formatBadgeStyle(format: string) {

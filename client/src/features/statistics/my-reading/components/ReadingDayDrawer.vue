@@ -11,7 +11,7 @@ import { useStatisticsColors } from '../../shared/composables/useStatisticsColor
 import { fetchMyReading, myReadingUrl } from '../composables/useMyReadingQuery'
 import { useReadingDayDrawer } from '../composables/useReadingDayDrawer'
 import { useStatisticsConfig } from '../../composables/useStatisticsConfig'
-import { DEVICE_SHORT_LABEL_KEYS } from '../lib/devices'
+import { deviceDirectory } from '../lib/devices'
 import { formatClock, formatLongDay, formatSpan } from '../../shared/lib/format'
 import { groupDaySessions, type Sitting } from '../lib/sittings'
 
@@ -43,6 +43,7 @@ watch(selectedDay, async (day) => {
 })
 
 const total = computed(() => (data.value ? data.value.readingSeconds + data.value.listeningSeconds : 0))
+const directory = computed(() => deviceDirectory(data.value?.sessions))
 const books = computed(() => (data.value ? groupDaySessions(data.value.sessions) : []))
 
 const summary = computed(() => {
@@ -69,7 +70,7 @@ function bookSummary(book: (typeof books.value)[number]): string {
 }
 
 function sittingSource(sitting: Sitting): string {
-  const devices = sitting.devices.map((d) => t(DEVICE_SHORT_LABEL_KEYS[d])).join(', ')
+  const devices = sitting.devices.map((d) => directory.value.label(d, t, true)).join(', ')
   return sitting.formats.length ? `${devices} · ${sitting.formats.join(', ')}` : devices
 }
 

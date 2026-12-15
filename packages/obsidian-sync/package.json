@@ -14,7 +14,7 @@
   "scripts": {
     "sync": "tsx src/index.ts",
     "sample": "tsx src/sample.ts",
-    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/sync.mjs",
+    "build": "node init && esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/sync.mjs",
     "pretypecheck": "pnpm --filter @bookorbit/types build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

@@ -1,4 +1,5 @@
 import { ReadingAttemptEventsModule } from '../user-book-status/reading-attempt-events.module';
+import { KoreaderDeviceDirectoryModule } from '../../common/koreader-devices/koreader-device-directory.module';
 import { Module } from '@nestjs/common';
 
 import { AppAttestModule } from '../app-attest/app-attest.module';
@@ -11,7 +12,7 @@ import { UserStatisticsRepository } from './user-statistics.repository';
 import { UserStatisticsService } from './user-statistics.service';
 
 @Module({
-  imports: [AppAttestModule, AppSettingsModule, ReadingAttemptEventsModule],
+  imports: [KoreaderDeviceDirectoryModule, AppAttestModule, AppSettingsModule, ReadingAttemptEventsModule],
   controllers: [UserStatisticsController],
   providers: [UserStatisticsService, UserStatisticsRepository, UserStatisticsAggregationJob, UserReadingStatsTimeZoneBackfillService],
   exports: [UserStatisticsService],

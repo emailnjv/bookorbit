@@ -5,6 +5,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import type {
   BookReadingSession,
   BookReadingSessionDevice,
+  BookReadingSourceSlice,
   BookReadingSessionListResponse,
   ReadingSessionSource,
   UserSettings,
@@ -245,7 +246,11 @@ export class ReadingSessionService {
     this.logger.log(`[${event}] [start] bookId=${bookId} userId=${user.id} - list reading sessions started`);
     try {
       await this.bookService.verifyBookAccess(bookId, user);
-      const { koreaderSessionIds, ...page } = await this.repo.listByBook(
+      const {
+        koreaderSessionIds,
+        koreaderDurations = new Map<string, number>(),
+        ...page
+      } = await this.repo.listByBook(
         user.id,
         bookId,
         query.page ?? 1,
@@ -257,9 +262,22 @@ export class ReadingSessionService {
         query.format,
         this.resolveUserTimeZone(user),
       );
-      const devices = await this.describeSessionDevices(user.id, bookId, koreaderSessionIds);
+      const ids = new Set([...koreaderSessionIds.values(), ...koreaderDurations.keys()]);
+      const devices = await this.describeSessionDevices(user.id, bookId, [...ids]);
+      const slices = new Map<string, BookReadingSourceSlice>();
+      for (const [id, seconds] of koreaderDurations) {
+        const device = devices.get(id);
+        const key = device?.deviceId ?? '';
+        const slice = slices.get(key) ?? { bucket: 'koreader' as const, device, totalSeconds: 0, totalSessions: 0 };
+        slice.totalSeconds += seconds;
+        slice.totalSessions++;
+        slices.set(key, slice);
+      }
       const result: BookReadingSessionListResponse = {
         ...page,
+        stats: slices.size
+          ? { ...page.stats, byDevice: page.stats.bySource.flatMap((slice) => (slice.bucket === 'koreader' ? [...slices.values()] : [slice])) }
+          : page.stats,
         items: page.items.map((item) => ({ ...item, device: devices.get(koreaderSessionIds.get(item.id) ?? '') ?? null })),
       };
       this.logger.log(
@@ -277,9 +295,9 @@ export class ReadingSessionService {
 
   // The device is a label on the row, so a failed lookup leaves sessions unlabelled rather than
   // failing the whole reading log.
-  private async describeSessionDevices(userId: number, bookId: number, koreaderSessionIds: ReadonlyMap<number, string>) {
+  private async describeSessionDevices(userId: number, bookId: number, sessionIds: string[]) {
     try {
-      return await this.koreaderDevices.describeSessionDevices(userId, [...koreaderSessionIds.values()]);
+      return await this.koreaderDevices.describeSessionDevices(userId, sessionIds);
     } catch (error) {
       const errorClass = error instanceof Error ? error.constructor.name : 'UnknownError';
       this.logger.warn(

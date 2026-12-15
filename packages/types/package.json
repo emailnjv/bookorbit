@@ -9,7 +9,7 @@
     "typescript": "^6.0.3"
   },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch --preserveWatchOutput"
+    "build": "node init && tsc",
+    "dev": "node init && tsc --watch --preserveWatchOutput"
   }
 }

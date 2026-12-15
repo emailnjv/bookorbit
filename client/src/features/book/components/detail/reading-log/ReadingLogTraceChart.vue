@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { deviceColor, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import { computed, shallowRef, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { escapeHtml } from '@/features/statistics/shared/lib/chart-style'
 import AppChart from '@/components/charts/AppChart.vue'
 import type { BookReadingSession, BookReadingSessionStats, ReadingSessionSourceBucket } from '@bookorbit/types'
 import { toReadingSessionSourceBucket, READING_SESSION_SOURCE_BUCKET_LABELS } from '@bookorbit/types'
@@ -122,7 +124,9 @@ watchEffect(() => {
     const backwards = delta < -0.5
     const color = backwards
       ? chartTokens.value.color('--pill-warning')
-      : chartTokens.value.color(BUCKET_TOKEN[toReadingSessionSourceBucket(session.source)])
+      : session.device
+        ? deviceColor(session.device)
+        : chartTokens.value.color(BUCKET_TOKEN[toReadingSessionSourceBucket(session.source)])
     return {
       value: [index, Math.min(from, end), Math.max(from, end), slot, perSlot.get(index) ?? 1],
       itemStyle: { color, opacity: backwards ? 0.95 : 0.85 },
@@ -131,7 +135,7 @@ watchEffect(() => {
       from,
       end,
       backwards,
-      sourceLabel: READING_SESSION_SOURCE_BUCKET_LABELS[toReadingSessionSourceBucket(session.source)],
+      sourceLabel: sessionDeviceLabel(session.device) ?? READING_SESSION_SOURCE_BUCKET_LABELS[toReadingSessionSourceBucket(session.source)],
     }
   })
 
@@ -156,7 +160,7 @@ watchEffect(() => {
           `<strong>${singleSitting.value ? timeLabel(data.startedAt) : `${dayLabel(localDayKey(data.startedAt))} ${timeLabel(data.startedAt)}`}</strong>`,
           t('book.detail.readingLog.band.tooltipCovered', { from: data.from.toFixed(1), to: data.end.toFixed(1) }),
           t('book.detail.readingLog.band.tooltipMinutes', { minutes }),
-          data.sourceLabel,
+          escapeHtml(data.sourceLabel),
         ].join('<br/>')
       },
     },

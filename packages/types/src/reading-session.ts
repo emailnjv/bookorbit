@@ -40,6 +40,7 @@ export interface BookReadingSessionDevice {
 
 export interface BookReadingSourceSlice {
   bucket: ReadingSessionSourceBucket;
+  device?: BookReadingSessionDevice;
   totalSeconds: number;
   totalSessions: number;
 }
@@ -63,6 +64,7 @@ export interface BookReadingSessionStats {
   // Reading time/sessions split across the display buckets, ordered by
   // READING_SESSION_SOURCE_BUCKETS; only buckets with activity are included.
   bySource: BookReadingSourceSlice[];
+  byDevice?: BookReadingSourceSlice[];
   // Longest single session in the filtered window. The client only ever holds one page of
   // sessions, so it cannot find this itself once a book has more sessions than a page.
   longestSessionSeconds: number;

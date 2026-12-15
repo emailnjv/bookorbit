@@ -1,6 +1,6 @@
 import type { ActivityMediaBucket, ActivitySessionDurationBucket } from "./activity";
 import type { BookIssue } from "./periodical";
-import type { ReadingSessionSource } from "./reading-session";
+import type { BookReadingSessionDevice, ReadingSessionSource } from "./reading-session";
 
 /**
  * The web's My Reading statistics tab. Every route takes `period` (a four-digit year, or
@@ -60,6 +60,7 @@ export interface ReadingCalendarDay {
 export interface ReadingCalendarPart {
   day: string;
   device: ReadingStatsDevice;
+  deviceInfo?: BookReadingSessionDevice;
   medium: ActivityMediaBucket;
   /** Lower-case file format, or `unknown`. */
   format: string;
@@ -82,6 +83,7 @@ export interface ReadingDaySession {
   format: string | null;
   medium: ActivityMediaBucket;
   device: ReadingStatsDevice;
+  deviceInfo?: BookReadingSessionDevice;
   startedAt: string;
   endedAt: string;
   /** Seconds of this session that fall on the day; a session past midnight is split. */
