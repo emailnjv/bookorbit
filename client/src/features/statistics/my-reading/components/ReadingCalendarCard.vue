@@ -22,7 +22,7 @@ import {
   type CalendarBreakdown,
   type CalendarDimension,
 } from '../lib/calendar'
-import { DEVICE_HUES, DEVICE_LABEL_KEYS, isKnownDevice } from '../lib/devices'
+import { deviceDirectory } from '../lib/devices'
 import {
   addDays,
   formatCount,
@@ -41,6 +41,7 @@ import {
 type ColourBy = 'time' | CalendarDimension
 
 const { t } = useI18n()
+const directory = computed(() => deviceDirectory(data.value?.parts))
 const { data, loading, error } = useMyReadingQuery<ReadingCalendarResponse>('reading-calendar')
 const colors = useStatisticsColors()
 const tip = useHoverTip()
@@ -89,7 +90,7 @@ const categoryColors = computed(() => {
     if (b.dimension === 'medium') result.set(key, key === 'listening' ? c.second : c.accent)
     else if (key === OTHER_CATEGORY) result.set(key, withAlpha(c.mutedForeground, 0.55))
     else if (b.dimension === 'device') {
-      const hue = isKnownDevice(key) ? DEVICE_HUES[key] : null
+      const hue = directory.value.hue(key)
       result.set(key, hue === null ? withAlpha(c.mutedForeground, 0.8) : c.hue(hue))
     } else if (key === 'unknown') result.set(key, withAlpha(c.mutedForeground, 0.8))
     else result.set(key, c.hue(FORMAT_HUES[next++ % FORMAT_HUES.length]!))
@@ -102,7 +103,7 @@ function categoryLabel(key: string): string {
   if (!b) return key
   if (key === OTHER_CATEGORY) return t(`statistics.myReading.calendar.more.${b.dimension}`, { count: b.foldedCount })
   if (b.dimension === 'medium') return t(`statistics.myReading.medium.${key === 'listening' ? 'listening' : 'reading'}`)
-  if (b.dimension === 'device') return t(isKnownDevice(key) ? DEVICE_LABEL_KEYS[key] : DEVICE_LABEL_KEYS.unknown)
+  if (b.dimension === 'device') return directory.value.label(key, t)
   return key === 'unknown' ? t('statistics.myReading.calendar.unknownFormat') : key.toUpperCase()
 }
 

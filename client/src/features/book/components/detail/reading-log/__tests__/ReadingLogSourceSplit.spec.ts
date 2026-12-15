@@ -29,6 +29,19 @@ describe('ReadingLogSourceSplit', () => {
     expect(wrapper.find('div').exists()).toBe(false)
   })
 
+  it('splits one sync source across physical readers', () => {
+    const stats = makeStats([{ bucket: 'koreader', totalSeconds: 300, totalSessions: 3 }])
+    stats.byDevice = ['Go 10.3', 'Picco', 'Note Air 3C'].map((name) => ({
+      bucket: 'koreader',
+      device: { deviceId: name, name, model: 'Android' },
+      totalSeconds: 100,
+      totalSessions: 1,
+    }))
+    const wrapper = mount(ReadingLogSourceSplit, { props: { stats } })
+    for (const name of ['Go 10.3', 'Picco', 'Note Air 3C']) expect(wrapper.text()).toContain(name)
+    expect(wrapper.text()).not.toContain('KOReader')
+  })
+
   it('renders nothing when the book was read from a single source', () => {
     const wrapper = mount(ReadingLogSourceSplit, {
       props: { stats: makeStats([{ bucket: 'koreader', totalSeconds: 100, totalSessions: 2 }]) },

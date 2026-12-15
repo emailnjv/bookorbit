@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { Headphones } from '@lucide/vue'
-import type { ReadingCalendarResponse, ReadingStatsDevice } from '@bookorbit/types'
+import type { ReadingCalendarResponse } from '@bookorbit/types'
 import AppChart from '@/components/charts/AppChart.vue'
 import { formatNumber } from '@/i18n/formatters'
 import StatisticsCard from '../../shared/components/StatisticsCard.vue'
@@ -12,17 +12,18 @@ import { useStatisticsColors, withAlpha } from '../../shared/composables/useStat
 import { useMyReadingQuery } from '../composables/useMyReadingQuery'
 import { useHoverTip } from '../../shared/composables/useHoverTip'
 import { chartStyle, escapeHtml, swatchHtml } from '../../shared/lib/chart-style'
-import { DEVICE_HUES, DEVICE_LABEL_KEYS, isKnownDevice } from '../lib/devices'
+import { deviceDirectory, deviceKey } from '../lib/devices'
 import { formatHours, formatShare, formatShareFloor, formatSpan, monthName } from '../../shared/lib/format'
 
 const { t } = useI18n()
+const directory = computed(() => deviceDirectory(data.value?.parts))
 const { data, loading, error } = useMyReadingQuery<ReadingCalendarResponse>('reading-calendar')
 const colors = useStatisticsColors()
 const tip = useHoverTip()
 const isPhone = useBreakpoints(breakpointsTailwind).smaller('md')
 
 interface DeviceRow {
-  device: ReadingStatsDevice
+  device: string
   name: string
   color: string
   reading: number
@@ -32,19 +33,19 @@ interface DeviceRow {
 
 const devices = computed<DeviceRow[]>(() => {
   const c = colors.value
-  const byDevice = new Map<ReadingStatsDevice, { reading: number; listening: number }>()
+  const byDevice = new Map<string, { reading: number; listening: number }>()
   for (const part of data.value?.parts ?? []) {
-    const device = isKnownDevice(part.device) ? part.device : 'unknown'
+    const device = deviceKey(part)
     const row = byDevice.get(device) ?? { reading: 0, listening: 0 }
     row[part.medium] += part.seconds
     byDevice.set(device, row)
   }
   return [...byDevice.entries()]
     .map(([device, v]) => {
-      const hue = DEVICE_HUES[device]
+      const hue = directory.value.hue(device)
       return {
         device,
-        name: t(DEVICE_LABEL_KEYS[device]),
+        name: directory.value.label(device, t),
         color: hue === null ? withAlpha(c.mutedForeground, 0.8) : c.hue(hue),
         reading: v.reading,
         listening: v.listening,
@@ -77,12 +78,12 @@ const months = computed(() => {
 
 const perMonth = computed(() => {
   const index = new Map(months.value.map((m, i) => [m, i]))
-  const byDevice = new Map<ReadingStatsDevice, number[]>(devices.value.map((d) => [d.device, months.value.map(() => 0)]))
+  const byDevice = new Map<string, number[]>(devices.value.map((d) => [d.device, months.value.map(() => 0)]))
   const listen = months.value.map(() => 0)
   for (const part of data.value?.parts ?? []) {
     const i = index.get(part.day.slice(0, 7))
     if (i === undefined) continue
-    const device = isKnownDevice(part.device) ? part.device : 'unknown'
+    const device = deviceKey(part)
     const row = byDevice.get(device)
     if (row) row[i]! += part.seconds / 3600
     if (part.medium === 'listening') listen[i]! += part.seconds

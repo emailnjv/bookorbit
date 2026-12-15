@@ -4,6 +4,7 @@ import { BookOpen, ChevronRight, Pencil } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { deviceColor, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import { SOURCE_BUCKET_COLOR_TOKENS } from '@/features/statistics/lib/source-bucket-colors'
 import { formatDate, formatNumber, formatPercent, formatRelativeFromNow } from '@/i18n/formatters'
 import type { BookReadingSessionStats, ReadStatus } from '@bookorbit/types'
@@ -188,14 +189,15 @@ const figures = computed<Figure[]>(() => {
       label: t('book.detail.details.reading.dateRange', { start: shortDate(firstDay.day), end: shortDate(lastDay.day) }),
     })
   }
-  const total = stats.bySource.reduce((sum, slice) => sum + slice.totalSeconds, 0)
-  const top = [...stats.bySource].sort((a, b) => b.totalSeconds - a.totalSeconds)[0]
+  const sources = stats.byDevice ?? stats.bySource
+  const total = sources.reduce((sum, slice) => sum + slice.totalSeconds, 0)
+  const top = [...sources].sort((a, b) => b.totalSeconds - a.totalSeconds)[0]
   if (top && total > 0) {
     result.push({
       key: 'source',
-      value: t(SOURCE_KEYS[top.bucket]),
+      value: sessionDeviceLabel(top.device) ?? t(SOURCE_KEYS[top.bucket]),
       label: t('book.detail.details.reading.mostlyOn', { percent: formatPercent(top.totalSeconds / total) }),
-      dot: SOURCE_BUCKET_COLOR_TOKENS[top.bucket],
+      dot: top.device ? deviceColor(top.device) : `var(${SOURCE_BUCKET_COLOR_TOKENS[top.bucket]})`,
     })
   }
   return result
@@ -363,7 +365,7 @@ async function submitDates() {
           <div v-for="(figure, index) in figures" :key="figure.key" class="flex min-w-0 flex-col-reverse pe-2" :class="figureDividerClass(index)">
             <dt class="mt-0.5 text-[10.5px] whitespace-nowrap text-muted-foreground">{{ figure.label }}</dt>
             <dd class="flex items-center gap-1.5 text-[15px] leading-tight font-semibold whitespace-nowrap tabular-nums text-foreground">
-              <span v-if="figure.dot" class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: `var(${figure.dot})` }" aria-hidden="true" />
+              <span v-if="figure.dot" class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: figure.dot }" aria-hidden="true" />
               <span data-test="reading-figure-value">{{ figure.value }}</span>
             </dd>
           </div>

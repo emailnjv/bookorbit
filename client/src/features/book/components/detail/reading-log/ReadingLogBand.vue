@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { deviceColor, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { BookReadingSession, BookReadingSessionStats } from '@bookorbit/types'
+import { READING_SESSION_SOURCE_BUCKET_LABELS } from '@bookorbit/types'
+import { SOURCE_BUCKET_COLOR_TOKENS } from '@/features/statistics/lib/source-bucket-colors'
 import { useReadingLogInsights } from '@/features/book/composables/useReadingLogInsights'
 import ReadingLogProgressChart from './ReadingLogProgressChart.vue'
 import ReadingLogTraceChart from './ReadingLogTraceChart.vue'
@@ -60,9 +63,12 @@ const subtitle = computed(() => {
 const legend = computed(() =>
   view.value === 'trace'
     ? [
-        { key: 'bookorbit', label: 'BookOrbit', color: 'var(--pill-web)', shape: 'block' as const },
-        { key: 'koreader', label: 'KOReader', color: 'var(--pill-koreader)', shape: 'block' as const },
-        { key: 'kobo', label: 'Kobo', color: 'var(--pill-kobo)', shape: 'block' as const },
+        ...(props.stats?.byDevice ?? props.stats?.bySource ?? []).map(({ bucket, device }) => ({
+          key: device ? `device:${device.deviceId}` : bucket,
+          label: sessionDeviceLabel(device) ?? READING_SESSION_SOURCE_BUCKET_LABELS[bucket],
+          color: device ? deviceColor(device) : `var(${SOURCE_BUCKET_COLOR_TOKENS[bucket]})`,
+          shape: 'block' as const,
+        })),
         { key: 'backtrack', label: t('book.detail.readingLog.band.legendBacktrack'), color: 'var(--pill-warning)', shape: 'block' as const },
       ]
     : [

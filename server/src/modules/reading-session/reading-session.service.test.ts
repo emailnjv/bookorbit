@@ -328,6 +328,33 @@ describe('ReadingSessionService - listByBook', () => {
       expect(result).not.toHaveProperty('koreaderSessionIds');
     });
 
+    it('splits the full book including off-page and unidentified sessions', async () => {
+      const device = { deviceId: 'go', model: 'Go 10.3', name: null };
+      const bySource = [{ bucket: 'koreader', totalSessions: 3, totalSeconds: 180 }];
+      mockRepoExtended.listByBook.mockResolvedValue({
+        ...page,
+        stats: { bySource },
+        koreaderDurations: new Map([
+          ['kor:v2-aaaa:42:1', 60],
+          ['off-page', 90],
+          ['unknown', 30],
+        ]),
+      });
+      mockKoreaderDevices.describeSessionDevices.mockResolvedValue(
+        new Map([
+          ['kor:v2-aaaa:42:1', device],
+          ['off-page', device],
+        ]),
+      );
+      const result = await makeServiceExtended().listByBook(10, makeUser({ id: 5 }), {});
+      expect(result.stats.bySource).toEqual(bySource);
+      expect(result.stats.byDevice).toEqual([
+        { bucket: 'koreader', device, totalSessions: 2, totalSeconds: 150 },
+        { bucket: 'koreader', totalSessions: 1, totalSeconds: 30 },
+      ]);
+      expect(result).not.toHaveProperty('koreaderDurations');
+    });
+
     it('still lists the sessions when their devices cannot be looked up', async () => {
       mockRepoExtended.listByBook.mockResolvedValue(page);
       mockKoreaderDevices.describeSessionDevices.mockRejectedValue(new Error('connection reset'));

@@ -69,6 +69,7 @@ type SessionTimelineConflictRow = {
   endedAt: Date;
 };
 export type ActivitySessionRow = {
+  syncSessionId?: string;
   id: number;
   bookId: number;
   bookFileId: number | null;
@@ -214,6 +215,7 @@ export class UserStatisticsRepository {
         coverSource: bookMetadata.coverSource,
         metadataUpdatedAt: bookMetadata.updatedAt,
         format: readingSessionFormatSql(),
+        syncSessionId: readingSessions.sessionId,
         source: readingSessions.source,
         sessionType: readingSessions.sessionType,
         startedAt: readingSessions.startedAt,

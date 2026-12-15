@@ -31,6 +31,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 export interface BookReadingSessionPage extends BookReadingSessionListResponse {
   /** Stored session id of each listed KOReader session, by row id. Internal: never sent to clients. */
+  koreaderDurations: Map<string, number>;
   koreaderSessionIds: Map<number, string>;
 }
 
@@ -566,6 +567,8 @@ export class ReadingSessionRepository {
           durationSeconds: readingSessions.durationSeconds,
           progressDelta: readingSessions.progressDelta,
           endProgress: readingSessions.endProgress,
+          source: readingSessions.source,
+          sessionId: readingSessions.sessionId,
         })
         .from(readingSessions)
         .leftJoin(bookFiles, eq(bookFiles.id, readingSessions.bookFileId))
@@ -676,7 +679,8 @@ export class ReadingSessionRepository {
 
     const koreaderSessionIds = new Map(rows.filter((r) => r.source === 'koreader').map((r) => [r.id, r.sessionId]));
 
-    return { items, total, page, pageSize, stats, koreaderSessionIds };
+    const koreaderDurations = new Map(summaryRows.filter((row) => row.source === 'koreader').map((row) => [row.sessionId, row.durationSeconds]));
+    return { items, total, page, pageSize, stats, koreaderSessionIds, koreaderDurations };
   }
 
   async deleteSessionByBook(userId: number, bookId: number, sessionId: number, timeZone = 'UTC'): Promise<{ found: boolean }> {
