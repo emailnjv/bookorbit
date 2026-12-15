@@ -1,4 +1,5 @@
-import type { ReadingStatsDevice } from '@bookorbit/types'
+import { deviceHue, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
+import type { BookReadingSessionDevice, ReadingCalendarPart, ReadingStatsDevice } from '@bookorbit/types'
 
 /**
  * Each device keeps one colour everywhere on the tab: the accent turned by a fixed amount. Sessions
@@ -34,5 +35,27 @@ export const DEVICE_SHORT_LABEL_KEYS: Record<ReadingStatsDevice, string> = {
 }
 
 export function isKnownDevice(value: string): value is ReadingStatsDevice {
-  return value in DEVICE_HUES
+  return Object.hasOwn(DEVICE_HUES, value)
+}
+
+type DeviceEntry = Pick<ReadingCalendarPart, 'device' | 'deviceInfo'>
+
+export function deviceKey(entry: DeviceEntry): string {
+  if (entry.deviceInfo) return `koreader:${entry.deviceInfo.deviceId}`
+  return isKnownDevice(entry.device) ? entry.device : 'unknown'
+}
+
+export function deviceDirectory(entries: DeviceEntry[] = []) {
+  const devices = new Map<string, BookReadingSessionDevice>()
+  for (const entry of entries) if (entry.deviceInfo) devices.set(deviceKey(entry), entry.deviceInfo)
+  return {
+    label(key: string, t: (key: string) => string, short = false) {
+      const keys = short ? DEVICE_SHORT_LABEL_KEYS : DEVICE_LABEL_KEYS
+      return sessionDeviceLabel(devices.get(key)) ?? t(keys[isKnownDevice(key) ? key : 'unknown'])
+    },
+    hue(key: string) {
+      const device = devices.get(key)
+      return device ? deviceHue(device) : isKnownDevice(key) ? DEVICE_HUES[key] : null
+    },
+  }
 }

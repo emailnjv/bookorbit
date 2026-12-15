@@ -1,4 +1,5 @@
-import type { ReadingDaySession, ReadingStatsDevice } from '@bookorbit/types'
+import { deviceKey } from './devices'
+import type { ReadingDaySession } from '@bookorbit/types'
 
 /** Sessions of one book this close together (in minutes) read as one sitting; sync splits one sitting into many. */
 export const SITTING_GAP_MINUTES = 10
@@ -8,7 +9,7 @@ export interface Sitting {
   seconds: number
   progress: number
   sessions: number
-  devices: ReadingStatsDevice[]
+  devices: string[]
   formats: string[]
   listened: boolean
 }
@@ -45,7 +46,7 @@ export function groupDaySessions(sessions: ReadingDaySession[]): DayBook[] {
         last.seconds += session.secondsOnDay
         last.progress += gain
         last.sessions += 1
-        if (!last.devices.includes(session.device)) last.devices.push(session.device)
+        if (!last.devices.includes(deviceKey(session))) last.devices.push(deviceKey(session))
         if (session.format && !last.formats.includes(session.format.toUpperCase())) last.formats.push(session.format.toUpperCase())
         if (session.medium === 'listening') last.listened = true
       } else {
@@ -55,7 +56,7 @@ export function groupDaySessions(sessions: ReadingDaySession[]): DayBook[] {
           seconds: session.secondsOnDay,
           progress: gain,
           sessions: 1,
-          devices: [session.device],
+          devices: [deviceKey(session)],
           formats: session.format ? [session.format.toUpperCase()] : [],
           listened: session.medium === 'listening',
         })
