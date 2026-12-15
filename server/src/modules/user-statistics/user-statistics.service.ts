@@ -1,3 +1,4 @@
+import { KoreaderDeviceDirectoryService, type KoreaderDeviceDescription } from '../../common/koreader-devices/koreader-device-directory.service';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import { hiddenLibrariesCacheKey, visibleIdsOrAllForPlace } from '../../common/library-visibility/library-visibility';
 import { principalCacheKey } from '../../common/types/request-user';
@@ -6,7 +7,7 @@ import {
   ReadingAttemptEventsService,
   type ReadingAttemptChangedPayload,
 } from '../user-book-status/reading-attempt-events.service';
-import { BadRequestException, ConflictException, Injectable, NotFoundException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Optional, NotFoundException, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 
 import type {
   ActivityCalendarResponse,
@@ -106,6 +107,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     private readonly repo: UserStatisticsRepository,
     private readonly readingAttemptEvents: ReadingAttemptEventsService,
     private readonly libraryScope: LibraryScopeService,
+    @Optional() private readonly directory?: KoreaderDeviceDirectoryService,
   ) {}
 
   private readonly onReadingAttemptChanged = ({ userId }: ReadingAttemptChangedPayload): void => {
@@ -262,12 +264,15 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     libraryIds: number[] | null,
     start: Date,
     end: Date,
-    consume: (row: ActivitySessionRow) => void,
+    consume: (row: ActivitySessionRow, device?: KoreaderDeviceDescription) => void,
+    resolveDevices = false,
   ): Promise<void> {
     let afterId = 0;
     while (true) {
       const rows = await this.repo.getActivitySessionPage(userId, libraryIds, start, end, afterId, ACTIVITY_SESSION_BATCH_SIZE);
-      for (const row of rows) consume(row);
+      const ids = resolveDevices ? rows.flatMap((row) => (row.source === 'koreader' && row.syncSessionId ? [row.syncSessionId] : [])) : [];
+      const devices = ids.length ? await this.directory?.describeSessionDevices(userId, ids) : undefined;
+      for (const row of rows) consume(row, devices?.get(row.syncSessionId ?? ''));
       if (rows.length < ACTIVITY_SESSION_BATCH_SIZE) return;
       afterId = rows[rows.length - 1]!.id;
     }
@@ -998,24 +1003,31 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
       const days = new Map<string, ReadingCalendarDay>();
       const parts = new Map<string, ReadingCalendarPart>();
 
-      await this.forEachActivitySession(user.id, libraryIds, range.start, range.end, (session) => {
-        const medium = this.mediaBucket(session.sessionType);
-        const device: ReadingStatsDevice = session.source ?? 'unknown';
-        const format = this.sessionFormat(session.format) ?? 'unknown';
-        for (const segment of splitReadingSessionByDay(session, timeZone)) {
-          if (segment.day < period.startDay || segment.day > period.endDay) continue;
-          const day = days.get(segment.day) ?? { day: segment.day, readingSeconds: 0, listeningSeconds: 0, sessionsCount: 0 };
-          if (medium === 'listening') day.listeningSeconds += segment.readingSeconds;
-          else day.readingSeconds += segment.readingSeconds;
-          day.sessionsCount += 1;
-          days.set(segment.day, day);
+      await this.forEachActivitySession(
+        user.id,
+        libraryIds,
+        range.start,
+        range.end,
+        (session, deviceInfo) => {
+          const medium = this.mediaBucket(session.sessionType);
+          const device: ReadingStatsDevice = session.source ?? 'unknown';
+          const format = this.sessionFormat(session.format) ?? 'unknown';
+          for (const segment of splitReadingSessionByDay(session, timeZone)) {
+            if (segment.day < period.startDay || segment.day > period.endDay) continue;
+            const day = days.get(segment.day) ?? { day: segment.day, readingSeconds: 0, listeningSeconds: 0, sessionsCount: 0 };
+            if (medium === 'listening') day.listeningSeconds += segment.readingSeconds;
+            else day.readingSeconds += segment.readingSeconds;
+            day.sessionsCount += 1;
+            days.set(segment.day, day);
 
-          const partKey = `${segment.day}|${device}|${medium}|${format}`;
-          const part = parts.get(partKey) ?? { day: segment.day, device, medium, format, seconds: 0 };
-          part.seconds += segment.readingSeconds;
-          parts.set(partKey, part);
-        }
-      });
+            const partKey = JSON.stringify([segment.day, device, deviceInfo?.deviceId, medium, format]);
+            const part = parts.get(partKey) ?? { day: segment.day, device, deviceInfo, medium, format, seconds: 0 };
+            part.seconds += segment.readingSeconds;
+            parts.set(partKey, part);
+          }
+        },
+        true,
+      );
 
       return {
         period,
@@ -1038,29 +1050,37 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
       const range = getDayRangeForDateKeys([day], timeZone)!;
       const response: ReadingDayResponse = { day, timezone: timeZone, readingSeconds: 0, listeningSeconds: 0, sessionsCount: 0, sessions: [] };
 
-      await this.forEachActivitySession(user.id, libraryIds, range.start, range.end, (session) => {
-        const segment = splitReadingSessionByDay(session, timeZone).find((item) => item.day === day);
-        if (!segment) return;
-        const medium = this.mediaBucket(session.sessionType);
-        if (medium === 'listening') response.listeningSeconds += segment.readingSeconds;
-        else response.readingSeconds += segment.readingSeconds;
-        response.sessionsCount += 1;
-        const item: ReadingDaySession = {
-          id: session.id,
-          bookId: session.bookId,
-          bookTitle: session.bookTitle,
-          hasCover: session.coverSource != null,
-          coverVersion: session.metadataUpdatedAt?.toISOString() ?? null,
-          format: this.sessionFormat(session.format),
-          medium,
-          device: session.source ?? 'unknown',
-          startedAt: session.startedAt.toISOString(),
-          endedAt: session.endedAt.toISOString(),
-          secondsOnDay: segment.readingSeconds,
-          progressDelta: session.progressDelta,
-        };
-        response.sessions.push(item);
-      });
+      await this.forEachActivitySession(
+        user.id,
+        libraryIds,
+        range.start,
+        range.end,
+        (session, deviceInfo) => {
+          const segment = splitReadingSessionByDay(session, timeZone).find((item) => item.day === day);
+          if (!segment) return;
+          const medium = this.mediaBucket(session.sessionType);
+          if (medium === 'listening') response.listeningSeconds += segment.readingSeconds;
+          else response.readingSeconds += segment.readingSeconds;
+          response.sessionsCount += 1;
+          const item: ReadingDaySession = {
+            id: session.id,
+            bookId: session.bookId,
+            bookTitle: session.bookTitle,
+            hasCover: session.coverSource != null,
+            coverVersion: session.metadataUpdatedAt?.toISOString() ?? null,
+            format: this.sessionFormat(session.format),
+            medium,
+            device: session.source ?? 'unknown',
+            deviceInfo,
+            startedAt: session.startedAt.toISOString(),
+            endedAt: session.endedAt.toISOString(),
+            secondsOnDay: segment.readingSeconds,
+            progressDelta: session.progressDelta,
+          };
+          response.sessions.push(item);
+        },
+        true,
+      );
 
       response.sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id - b.id);
       return response;

@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { KoreaderDeviceDirectoryService } from '../../common/koreader-devices/koreader-device-directory.service';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import { ReadingAttemptEventsService } from '../user-book-status/reading-attempt-events.service';
 import { UserStatisticsRepository, type ActivitySessionRow } from './user-statistics.repository';
@@ -59,6 +60,7 @@ function makeRepo() {
 }
 
 describe('UserStatisticsService My Reading routes', () => {
+  const describeSessionDevices = vi.fn();
   let repo: ReturnType<typeof makeRepo>;
   let service: UserStatisticsService;
   const user = (settings: Record<string, unknown> = { timezone: 'UTC' }) => ({ id: 7, isSuperuser: false, settings }) as any;
@@ -70,6 +72,7 @@ describe('UserStatisticsService My Reading routes', () => {
     const module = await Test.createTestingModule({
       providers: [
         UserStatisticsService,
+        { provide: KoreaderDeviceDirectoryService, useValue: { describeSessionDevices } },
         { provide: UserStatisticsRepository, useValue: repo },
         { provide: ReadingAttemptEventsService, useValue: new ReadingAttemptEventsService() },
         { provide: LibraryScopeService, useValue: { visibleIdsOrAll: vi.fn().mockResolvedValue([1, 2]) } },
@@ -135,6 +138,41 @@ describe('UserStatisticsService My Reading routes', () => {
       { day: '2026-04-07', device: 'web', medium: 'reading', format: 'epub', seconds: 1200 },
       { day: '2026-04-08', device: 'unknown', medium: 'listening', format: 'unknown', seconds: 3600 },
     ]);
+  });
+
+  it('combines legacy and current sessions by device without losing unknown sessions', async () => {
+    const go = { deviceId: 'go', model: 'Go 10.3', name: null };
+    const picco = { deviceId: 'picco', model: 'Picco', name: null };
+    const ids = ['legacy', 'current', 'second', 'unknown'];
+    describeSessionDevices.mockResolvedValue(
+      new Map([
+        ['legacy', go],
+        ['current', go],
+        ['second', picco],
+      ]),
+    );
+    repo.getActivitySessionPage.mockResolvedValue(
+      ids.map((syncSessionId, i) =>
+        session({
+          id: i + 1,
+          source: 'koreader',
+          syncSessionId,
+          startedAt: new Date('2026-04-07T10:00:00Z'),
+          endedAt: new Date('2026-04-07T10:01:00Z'),
+          durationSeconds: 60,
+        }),
+      ),
+    );
+    const calendar = await service.getReadingCalendar(user(), {});
+    expect(describeSessionDevices).toHaveBeenCalledWith(7, ids);
+    expect(calendar.parts.map((p) => [p.deviceInfo?.deviceId, p.seconds])).toEqual([
+      ['go', 120],
+      ['picco', 60],
+      [undefined, 60],
+    ]);
+    const day = await service.getReadingDay(user(), '2026-04-07', {});
+    expect(day.sessions.map((s) => s.deviceInfo)).toEqual([go, go, picco, undefined]);
+    expect(day.readingSeconds).toBe(240);
   });
 
   it('reads one day with sessions split at midnight and raw devices', async () => {
