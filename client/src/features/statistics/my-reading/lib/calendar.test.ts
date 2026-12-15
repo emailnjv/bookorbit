@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReadingCalendarPart } from '@bookorbit/types'
 import { OTHER_CATEGORY, buildBreakdown, calendarLevel, longestRun } from './calendar'
+import { deviceDirectory } from './devices'
 import { addDays } from '../../shared/lib/format'
 
 function part(day: string, seconds: number, extra: Partial<ReadingCalendarPart> = {}): ReadingCalendarPart {
@@ -19,6 +20,23 @@ describe('calendarLevel', () => {
 })
 
 describe('buildBreakdown', () => {
+  it('separates readers sharing a model and keeps unidentified history', () => {
+    const parts = ['a', 'b', 'a'].map((deviceId) =>
+      part('2026-01-01', 60, { device: 'koreader', deviceInfo: { deviceId, model: 'Android', name: null } }),
+    )
+    const result = buildBreakdown([...parts, part('2026-01-01', 30, { device: 'koreader' })], 'device')
+    const directory = deviceDirectory(parts)
+    expect(directory.label('koreader:a', String)).toBe('Android · a')
+    expect(directory.label('koreader:b', String)).toBe('Android · b')
+    expect(result.totals).toEqual(
+      new Map([
+        ['koreader:a', 120],
+        ['koreader:b', 60],
+        ['koreader', 30],
+      ]),
+    )
+  })
+
   it('ranks devices by time, totals each one and counts the days each led', () => {
     const result = buildBreakdown(
       [part('2026-01-01', 600, { device: 'kobo' }), part('2026-01-01', 300, { device: 'web' }), part('2026-01-02', 900, { device: 'web' })],
