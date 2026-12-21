@@ -90,7 +90,7 @@ describe('LibraryRepository', () => {
     const orderBy = vi.fn().mockResolvedValue([]);
     const groupBy = vi.fn().mockReturnValue({ orderBy });
     const leftJoin = vi.fn();
-    leftJoin.mockReturnValue({ leftJoin, groupBy });
+    leftJoin.mockReturnValue({ leftJoin, where: vi.fn().mockReturnValue({ groupBy }) });
     const from = vi.fn().mockReturnValue({ leftJoin });
     db.select.mockReturnValue({ from });
 
@@ -111,7 +111,7 @@ describe('LibraryRepository', () => {
     const orderBy = vi.fn().mockResolvedValue([]);
     const groupBy = vi.fn().mockReturnValue({ orderBy });
     const leftJoin = vi.fn();
-    leftJoin.mockReturnValue({ leftJoin, groupBy });
+    leftJoin.mockReturnValue({ leftJoin, where: vi.fn().mockReturnValue({ groupBy }) });
     const innerJoin = vi.fn().mockReturnValue({ leftJoin });
     const from = vi.fn().mockReturnValue({ innerJoin });
     db.select.mockReturnValue({ from });

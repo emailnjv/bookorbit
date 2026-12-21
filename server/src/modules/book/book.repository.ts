@@ -1,3 +1,4 @@
+import { ordinaryLibrary } from '../../db/managed-library';
 import { patternSeriesMemberships } from '../../db/book-pattern-series';
 import { recordBookFileHashHistory, deleteBookFilesWithHashInvalidation, deleteBooksWithHashInvalidation } from '../../db/book-file-hash-history';
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
@@ -2394,7 +2395,7 @@ export class BookRepository {
     return this.db
       .select({ id: books.id, libraryId: books.libraryId })
       .from(books)
-      .where(and(inArray(books.id, bookIds), ...filterClauses));
+      .where(and(inArray(books.id, bookIds), ordinaryLibrary(books.libraryId), ...filterClauses));
   }
 
   async findDeletionFiles(bookIds: number[]) {

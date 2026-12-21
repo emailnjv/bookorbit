@@ -1,3 +1,4 @@
+import { ordinaryLibrary } from '../../db/managed-library';
 import { type SQL, and, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 
 import { books, readingAttempts } from '../../db/schema';
@@ -14,5 +15,5 @@ export function finishedReadScope(libraryIds: readonly number[] | null, contentF
   if (libraryIds !== null && libraryIds.length === 0) return sql`false`;
   const present = and(isNotNull(readingAttempts.bookId), libraryIds ? inArray(books.libraryId, [...libraryIds]) : undefined, ...contentFilterClauses);
   const removed = and(isNull(readingAttempts.bookId), libraryIds ? inArray(readingAttempts.bookLibraryIdSnapshot, [...libraryIds]) : undefined);
-  return or(present, removed) ?? sql`true`;
+  return and(ordinaryLibrary(sql`coalesce(${books.libraryId}, ${readingAttempts.bookLibraryIdSnapshot})`), or(present, removed))!;
 }

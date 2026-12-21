@@ -192,6 +192,7 @@ The download is pre-configured with your server URL and credentials, so there is
 - **Spoiler-Free Reading Companion**: The mobile apps recap the story so far, remind you who a character is, and answer questions using only the pages you have read. It runs on OpenAI, Anthropic, Gemini, OpenRouter, or a local Ollama, LM Studio, or vLLM, with a monthly spending cap, and stays off until an admin turns it on.
 - **KOReader Plugin**: An on-device catalog browser with search, download, and status and rating management, alongside full progress and annotation sync.
 - **Annotations & Highlights**: Highlights from the web reader, the mobile apps, KOReader, and Kobo merge into one searchable hub, filterable by color, style, and source and exportable as Markdown, CSV, or JSON.
+- **[Wallabag articles](docs/WALLABAG.md)**. Read saved articles in a private EPUB library or on Kobo. Sync archive status, favorites and tags in both directions.
 - **Hardcover, Readwise & StoryGraph Sync**: Push status, progress, reading dates, and ratings to Hardcover on configurable triggers, status and progress to The StoryGraph, and new highlights and notes to Readwise. Hardcover history can be pulled back to fill blank BookOrbit entries.
 - **Statistics, Goals & Achievements**: Reading time, heatmaps, streaks, and library health, plus yearly goals, monthly challenges, 80+ achievements, and a history of every finished read and reread. Reading DNA profiles your reading style from your session history.
 

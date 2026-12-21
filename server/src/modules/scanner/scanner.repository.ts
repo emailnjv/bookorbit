@@ -1,3 +1,4 @@
+import { ordinaryLibrary } from '../../db/managed-library';
 import { realignAudioTrackOrder } from '../../db/audio-track-order';
 import {
   bumpKoreaderHashRevisions,
@@ -281,7 +282,10 @@ export class ScannerRepository {
   // ── Library Folders ────────────────────────────────────────────────────────
 
   async findLibraryFolders(libraryId: number) {
-    return this.db.select().from(libraryFolders).where(eq(libraryFolders.libraryId, libraryId));
+    return this.db
+      .select()
+      .from(libraryFolders)
+      .where(and(eq(libraryFolders.libraryId, libraryId), ordinaryLibrary(libraryFolders.libraryId)));
   }
 
   /** Every library's folders, which decide who owns a path when folders overlap. */

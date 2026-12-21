@@ -187,7 +187,7 @@ describe('LibraryService', () => {
     await expect(service.findEditableLibraryIds({ id: 42, isSuperuser: false, contentFilters: EMPTY_CONTENT_FILTER_RULES } as any)).resolves.toEqual([
       4,
     ]);
-    expect(scopeRepo.findGrantedLevels).toHaveBeenCalledWith(42, ['editor', 'owner']);
+    expect(scopeRepo.findGrantedLevels).toHaveBeenCalledWith(42, ['editor', 'owner'], true);
   });
 
   it('findOne returns library details and normalizes organization mode', async () => {
@@ -1054,7 +1054,7 @@ describe('LibraryService', () => {
 
     const result = await service.getOverview({ id: 7, isSuperuser: false } as any);
 
-    expect(scopeRepo.findGrantedLevels).toHaveBeenCalledWith(7, undefined);
+    expect(scopeRepo.findGrantedLevels).toHaveBeenCalledWith(7, undefined, true);
     expect(scopeRepo.findAllIds).not.toHaveBeenCalled();
     expect(libraryRepo.getStatsForLibraries).toHaveBeenCalledWith([1, 2]);
     expect(result).toEqual([

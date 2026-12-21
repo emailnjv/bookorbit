@@ -2432,10 +2432,12 @@
       "noPermission": "You do not have permission to use any integrations.",
       "tabs": {
         "hardcover": "Hardcover",
+        "wallabag": "Wallabag",
         "readwise": "Readwise",
         "storygraph": "StoryGraph"
       },
       "providerSubtitles": {
+        "wallabag": "Sync saved articles and reading status.",
         "readwise": "Send your highlights to Readwise automatically.",
         "storygraph": "Sync your reading progress and status to The StoryGraph."
       }
@@ -5635,6 +5637,7 @@
         "kobo_sync": "Kobo sync",
         "koreader_sync": "KOReader sync",
         "hardcover_sync": "Hardcover sync",
+        "wallabag_sync": "Wallabag sync",
         "readwise_sync": "Readwise sync",
         "storygraph_sync": "StoryGraph sync",
         "opds_access": "OPDS access",
@@ -13249,6 +13252,7 @@
         "alwaysShown": "{name} is always shown",
         "returnsWithWork": "Shows when work is waiting"
       },
+      "articles": "Articles",
       "magazines": "Magazines"
     },
     "selectionActionBar": {

@@ -3,6 +3,8 @@ import { join, resolve } from 'path';
 
 import { DEV_CLIENT_ORIGIN } from './dev-client-origin';
 export const appConfig = registerAs('app', () => ({
+  wallabagPrivateUrl: process.env.WALLABAG_PRIVATE_URL?.trim().replace(/\/+$/, ''),
+  wallabagKey: process.env.WALLABAG_ENCRYPTION_KEY,
   nodeEnv: process.env.NODE_ENV ?? 'development',
   host: process.env.HOST?.trim() || '0.0.0.0',
   appUrl: process.env.APP_URL ?? DEV_CLIENT_ORIGIN,

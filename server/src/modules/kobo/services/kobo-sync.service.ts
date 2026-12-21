@@ -1353,7 +1353,16 @@ export class KoboSyncService {
       eq(schema.books.status, 'present'),
       inArray(schema.bookFiles.format, ['epub', 'kepub']),
       libraryAccessFilter,
-      membershipFilter,
+      or(
+        and(
+          sql`not exists (select 1 from ${schema.wallabagConnections} where ${schema.wallabagConnections.libraryId}=${schema.books.libraryId})`,
+          membershipFilter,
+        ),
+        sql`exists(select 1 from ${schema.wallabagEntries}
+       where ${schema.wallabagEntries.bookId}=${schema.books.id}
+         and ${schema.wallabagEntries.userId}=${userId}
+         and not ${schema.wallabagEntries.archived})`,
+      ),
       ...contentFilterClauses,
     );
   }

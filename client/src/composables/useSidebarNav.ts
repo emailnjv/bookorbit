@@ -263,6 +263,15 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     badge: browseBadge('magazines'),
   },
   {
+    id: 'articles',
+    labelKey: 'components.sidebar.articles',
+    icon: Newspaper,
+    zone: 'browse',
+    to: { name: 'articles' },
+    isActive: (route) => route.name === 'articles',
+    permission: Permission.WallabagSync,
+  },
+  {
     id: 'genres',
     labelKey: 'components.sidebar.genres',
     icon: Shapes,

@@ -1,3 +1,4 @@
+import { ordinaryLibrary } from '../../db/managed-library';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -15,22 +16,26 @@ import { libraries, userLibraryAccess } from '../../db/schema';
 export class LibraryScopeRepository {
   constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
 
-  async findAllIds(): Promise<number[]> {
-    const rows = await this.db.select({ id: libraries.id }).from(libraries).orderBy(libraries.displayOrder, libraries.name);
-    return rows.map(({ id }) => id);
-  }
-
-  async findExistingIds(ids: readonly number[]): Promise<number[]> {
-    if (ids.length === 0) return [];
+  async findAllIds(booksOnly = false): Promise<number[]> {
     const rows = await this.db
       .select({ id: libraries.id })
       .from(libraries)
-      .where(inArray(libraries.id, [...ids]))
+      .where(booksOnly ? ordinaryLibrary(libraries.id) : undefined)
       .orderBy(libraries.displayOrder, libraries.name);
     return rows.map(({ id }) => id);
   }
 
-  findGrantedLevels(userId: number, accessLevels?: readonly AccessLevel[]): Promise<{ id: number; accessLevel: AccessLevel }[]> {
+  async findExistingIds(ids: readonly number[], booksOnly = false): Promise<number[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({ id: libraries.id })
+      .from(libraries)
+      .where(and(inArray(libraries.id, [...ids]), booksOnly ? ordinaryLibrary(libraries.id) : undefined))
+      .orderBy(libraries.displayOrder, libraries.name);
+    return rows.map(({ id }) => id);
+  }
+
+  findGrantedLevels(userId: number, accessLevels?: readonly AccessLevel[], booksOnly = false): Promise<{ id: number; accessLevel: AccessLevel }[]> {
     return this.db
       .select({ id: libraries.id, accessLevel: userLibraryAccess.accessLevel })
       .from(libraries)
@@ -39,6 +44,7 @@ export class LibraryScopeRepository {
         and(
           eq(userLibraryAccess.libraryId, libraries.id),
           eq(userLibraryAccess.userId, userId),
+          booksOnly ? ordinaryLibrary(libraries.id) : undefined,
           accessLevels ? inArray(userLibraryAccess.accessLevel, [...accessLevels]) : undefined,
         ),
       )

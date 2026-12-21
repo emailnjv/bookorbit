@@ -1,0 +1,86 @@
+import { load } from 'cheerio';
+import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
+import { safeFetch } from '../../common/utils/safe-fetch';
+
+function xml(value: string) {
+  return value
+    .replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+}
+const allowed = new Set(
+  'p div section article h1 h2 h3 h4 h5 h6 b strong i em u s blockquote code pre ol ul li a img br hr span figure figcaption table tbody thead tr td th sup sub'.split(
+    ' ',
+  ),
+);
+
+async function download(src: string, limit: number) {
+  const res = await safeFetch(src, { redirect: 'error', signal: AbortSignal.timeout(5000) }, { pinResolvedAddress: true });
+  const mime = res.headers.get('content-type')?.split(';')[0];
+  if (!res.ok || !mime || !['image/jpeg', 'image/png', 'image/gif'].includes(mime) || !res.body) {
+    await res.body?.cancel();
+    return;
+  }
+  const parts: Uint8Array[] = [];
+  for await (const chunk of res.body) {
+    limit -= chunk.byteLength;
+    if (limit < 0) return;
+    parts.push(chunk);
+  }
+  return { mime, data: Buffer.concat(parts) };
+}
+export async function articleEpub(id: string, title: string, content: string, url: string) {
+  const $ = load(content.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, ''), {}, false);
+  $('script,style,iframe,object,embed,svg,math,template,form,noscript').remove();
+  for (const el of $('*').toArray()) {
+    if (!('attribs' in el)) continue;
+    const node = $(el);
+    if (!allowed.has(el.name)) {
+      node.replaceWith(node.contents());
+      continue;
+    }
+    const { href, src, alt } = el.attribs;
+    el.attribs = {};
+    if (el.name === 'img') {
+      node.attr('alt', alt ?? '');
+    }
+    const raw = el.name === 'a' ? href : el.name === 'img' ? src : null;
+    if (raw && URL.canParse(raw, url)) {
+      const target = new URL(raw, url);
+      if (['http:', 'https:'].includes(target.protocol) && !target.username && !target.password)
+        node.attr(el.name === 'a' ? 'href' : 'src', target.href);
+    }
+  }
+  const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false, extendedTimestamp: false, dataDescriptor: false });
+  const add = (name: string, data: string | Buffer) => zip.add(name, new Uint8ArrayReader(Buffer.from(data)), { level: name === 'mimetype' ? 0 : 6 });
+  await add('mimetype', 'application/epub+zip');
+  await add(
+    'META-INF/container.xml',
+    '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
+  );
+  let images = '',
+    budget = 12 * 1024 * 1024;
+  for (const [i, img] of $('img').toArray().entries()) {
+    const src = $(img).attr('src');
+    const asset = src && i < 24 && budget > 0 ? await download(src, Math.min(budget, 4 * 1024 * 1024)).catch(() => undefined) : undefined;
+    if (!asset) {
+      $(img).replaceWith($('<span>').text($(img).attr('alt') ?? ''));
+      continue;
+    }
+    budget -= asset.data.length;
+    const name = 'img' + i + '.' + asset.mime.slice(6);
+    await add(name, asset.data);
+    $(img).attr('src', name);
+    images += '<item id="img' + i + '" href="' + name + '" media-type="' + asset.mime + '"/>';
+  }
+  const label = xml(title);
+  const head = '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>' + label + '</title></head><body>';
+  await add('article.xhtml', head + '<h1>' + label + '</h1>' + $.xml() + '</body></html>');
+  await add('nav.xhtml', head + '<nav epub:type="toc"><ol><li><a href="article.xhtml">' + label + '</a></li></ol></nav></body></html>');
+  await add(
+    'book.opf',
+    `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${xml(id)}</dc:identifier><dc:title>${label}</dc:title><dc:language>und</dc:language><meta property="dcterms:modified">${new Date().toISOString().slice(0, 19)}Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="article" href="article.xhtml" media-type="application/xhtml+xml"/>${images}</manifest><spine><itemref idref="article"/></spine></package>`,
+  );
+  return Buffer.from(await zip.close());
+}

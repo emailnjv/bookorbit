@@ -1,3 +1,4 @@
+import { ordinaryLibrary } from '../../db/managed-library';
 import { finishedReadScope } from '../user-book-status/finished-read-scope';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, sql, type SQL } from 'drizzle-orm';
@@ -1053,7 +1054,7 @@ export class UserStatisticsRepository {
       })
       .from(userBookStatus)
       .innerJoin(books, eq(books.id, userBookStatus.bookId))
-      .where(and(eq(userBookStatus.userId, userId), libraryFilter));
+      .where(and(eq(userBookStatus.userId, userId), libraryFilter, ordinaryLibrary(books.libraryId)));
 
     // meanProgressPercent stays derived from actual reading position
     const perBookProgress = this.db

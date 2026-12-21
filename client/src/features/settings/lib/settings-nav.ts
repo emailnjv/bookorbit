@@ -452,6 +452,15 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         isVisible: anyPermission(Permission.HardcoverSync),
       },
       {
+        id: 'wallabag',
+        routeName: 'settings-wallabag',
+        labelKey: 'settings.integrations.tabs.wallabag',
+        descriptionKey: 'settings.integrations.providerSubtitles.wallabag',
+        icon: LibraryBig,
+        keywords: 'articles wallabag kobo',
+        isVisible: anyPermission(Permission.WallabagSync),
+      },
+      {
         id: 'readwise',
         routeName: 'settings-readwise',
         labelKey: 'settings.integrations.tabs.readwise',

@@ -120,7 +120,7 @@ export class LibraryService {
   }
 
   async findAccessibleLibraryIds(user: RequestUser): Promise<number[]> {
-    return this.libraryScope.visibleIds(user);
+    return this.libraryScope.visibleIds(user, true);
   }
 
   async findEditableLibraryIds(user: RequestUser): Promise<number[]> {

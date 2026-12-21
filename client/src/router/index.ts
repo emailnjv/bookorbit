@@ -110,6 +110,7 @@ const SYSTEM_ROUTES: Record<SystemTab, string> = {
 const INTEGRATION_ROUTES: Record<IntegrationTab, string> = {
   hardcover: 'settings-hardcover',
   readwise: 'settings-readwise',
+  wallabag: 'settings-wallabag',
   storygraph: 'settings-storygraph',
 }
 
@@ -429,6 +430,13 @@ export const routes: RouteRecordRaw[] = [
             meta: { maxWidth: 'max-w-3xl', title: () => t('settings.integrations.tabs.hardcover') },
           },
           {
+            path: 'wallabag',
+            name: 'settings-wallabag',
+            component: () => import('@/features/wallabag/ArticlesView.vue'),
+            props: { settings: true },
+            meta: { maxWidth: 'max-w-3xl', title: () => t('settings.integrations.tabs.wallabag') },
+          },
+          {
             path: 'readwise',
             name: 'settings-readwise',
             component: () => import('@/features/readwise/components/ReadwiseSettings.vue'),
@@ -642,6 +650,12 @@ export const routes: RouteRecordRaw[] = [
         name: 'achievements',
         component: () => import('@/views/AchievementsView.vue'),
         meta: { titleRow: true, title: () => t('titles.achievements') },
+      },
+      {
+        path: '/articles',
+        name: 'articles',
+        component: () => import('@/features/wallabag/ArticlesView.vue'),
+        meta: { title: () => t('components.sidebar.articles') },
       },
       {
         path: '/libraries',

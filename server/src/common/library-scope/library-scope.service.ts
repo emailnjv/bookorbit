@@ -35,9 +35,9 @@ export class LibraryScopeService {
   }
 
   /** Visible library ids in display order. */
-  async visibleIds(user: LibraryScopeSubject): Promise<number[]> {
-    if (this.seesAllLibraries(user)) return this.repo.findAllIds();
-    return this.limitedIds(user);
+  async visibleIds(user: LibraryScopeSubject, booksOnly = false): Promise<number[]> {
+    if (this.seesAllLibraries(user)) return this.repo.findAllIds(booksOnly);
+    return this.limitedIds(user, undefined, booksOnly);
   }
 
   /** Visible library ids, or null when the principal sees every library and no filter is needed. */
@@ -58,8 +58,8 @@ export class LibraryScopeService {
   async editableIds(user: LibraryScopeSubject): Promise<number[]> {
     const credential = apiKeyCredentialOf(user);
     if (credential?.access === 'read') return [];
-    if (this.seesAllLibraries(user)) return this.repo.findAllIds();
-    return this.limitedIds(user, EDITOR_LEVELS);
+    if (this.seesAllLibraries(user)) return this.repo.findAllIds(true);
+    return this.limitedIds(user, EDITOR_LEVELS, true);
   }
 
   /** The principal's level in one library, or null when it cannot see it. */
@@ -112,10 +112,10 @@ export class LibraryScopeService {
     return rows.map(({ id, accessLevel }) => ({ id, accessLevel: this.capped(accessLevel, credential?.access)! }));
   }
 
-  private async limitedIds(user: LibraryScopeSubject, levels?: readonly AccessLevel[]): Promise<number[]> {
+  private async limitedIds(user: LibraryScopeSubject, levels?: readonly AccessLevel[], booksOnly = false): Promise<number[]> {
     const credential = apiKeyCredentialOf(user);
-    if (credential?.ownerIsSuperuser) return this.repo.findExistingIds(credential.libraryIds ?? []);
-    const rows = await this.repo.findGrantedLevels(user.id, levels);
+    if (credential?.ownerIsSuperuser) return this.repo.findExistingIds(credential.libraryIds ?? [], booksOnly);
+    const rows = await this.repo.findGrantedLevels(user.id, levels, booksOnly);
     const ids = rows.map(({ id }) => id);
     if (!credential?.libraryIds) return ids;
     const allowed = new Set(credential.libraryIds);

@@ -343,6 +343,13 @@ export class ReadingAttemptRepository {
         target: [userBookStatus.userId, userBookStatus.bookId],
         set: { ...projection, updatedAt: now },
       });
+    if (projection.status === 'read') {
+      const entries = schema.wallabagEntries;
+      await tx
+        .update(entries)
+        .set({ archived: true, dirty: true, revision: sql`${entries.revision}+1` })
+        .where(and(eq(entries.userId, userId), eq(entries.bookId, bookId), eq(entries.archived, false)));
+    }
   }
 
   async findStatus(tx: Tx, userId: number, bookId: number) {

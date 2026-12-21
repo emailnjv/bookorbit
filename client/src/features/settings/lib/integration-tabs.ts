@@ -1,6 +1,6 @@
 import { Permission } from '@bookorbit/types'
 
-export const INTEGRATION_TABS = ['hardcover', 'readwise', 'storygraph'] as const
+export const INTEGRATION_TABS = ['hardcover', 'readwise', 'storygraph', 'wallabag'] as const
 
 export type IntegrationTab = (typeof INTEGRATION_TABS)[number]
 
@@ -21,6 +21,7 @@ export const INTEGRATION_TAB_INFO: Record<IntegrationTab, IntegrationTabInfo> = 
     titleKey: 'settings.integrations.tabs.readwise',
     permission: Permission.ReadwiseSync,
   },
+  wallabag: { labelKey: 'settings.integrations.tabs.wallabag', titleKey: 'settings.integrations.tabs.wallabag', permission: Permission.WallabagSync },
   storygraph: {
     labelKey: 'settings.integrations.tabs.storygraph',
     titleKey: 'settings.integrations.tabs.storygraph',

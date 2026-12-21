@@ -1,3 +1,4 @@
+import { ordinaryLibrary } from '../../db/managed-library';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { AnyColumn, SQL, and, arrayContains, arrayOverlaps, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, not, or, sql } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -125,7 +126,7 @@ export class BookQueryBuilder {
     }
     const timeZone = resolveTimeZone(ctx.timeZone, 'UTC');
 
-    const clauses: SQL[] = [inArray(books.libraryId, ctx.accessibleLibraryIds)];
+    const clauses: SQL[] = [and(inArray(books.libraryId, ctx.accessibleLibraryIds), ordinaryLibrary(books.libraryId))!];
 
     if (ctx.implicitLibraryId !== undefined) {
       clauses.push(eq(books.libraryId, ctx.implicitLibraryId));

@@ -1296,6 +1296,20 @@
       "when": 1797133593096,
       "tag": "0184_add_magazines",
       "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1797833388902,
+      "tag": "0185_wallabag",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797834061679,
+      "tag": "0186_wallabag_checkpoints",
+      "breakpoints": true
     }
   ]
 }

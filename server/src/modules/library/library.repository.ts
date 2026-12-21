@@ -1,3 +1,4 @@
+import { ordinaryLibrary } from '../../db/managed-library';
 import { retainFinishedReads } from '../../db/reading-attempt-retention';
 import { deleteLibraryFoldersWithHashInvalidation } from '../../db/book-file-hash-history';
 import { writeKoboTombstones } from '../../db/kobo-entitlement-tombstones';
@@ -31,6 +32,7 @@ export class LibraryRepository {
       .from(libraries)
       .leftJoin(books, and(eq(books.libraryId, libraries.id), eq(books.status, LIBRARY_BOOK_STATUS_PRESENT)))
       .leftJoin(bookLinks, eq(bookLinks.bookId, books.id))
+      .where(ordinaryLibrary(libraries.id))
       .groupBy(libraries.id)
       .orderBy(libraries.displayOrder, libraries.name);
   }
@@ -63,6 +65,7 @@ export class LibraryRepository {
       .innerJoin(schema.userLibraryAccess, and(eq(schema.userLibraryAccess.libraryId, libraries.id), eq(schema.userLibraryAccess.userId, userId)))
       .leftJoin(books, bookJoinOn)
       .leftJoin(bookLinks, eq(bookLinks.bookId, books.id))
+      .where(ordinaryLibrary(libraries.id))
       .groupBy(libraries.id, schema.userLibraryAccess.accessLevel)
       .orderBy(libraries.displayOrder, libraries.name);
   }
@@ -76,7 +79,11 @@ export class LibraryRepository {
   }
 
   findById(id: number) {
-    return this.db.select().from(libraries).where(eq(libraries.id, id)).limit(1);
+    return this.db
+      .select()
+      .from(libraries)
+      .where(and(eq(libraries.id, id), ordinaryLibrary(libraries.id)))
+      .limit(1);
   }
 
   findByIds(ids: number[]) {
