@@ -448,6 +448,8 @@ end
 for _, case in ipairs({
     { capabilities = { "annotationPendingBooks" }, asked = 1, exchanged = 1, label = "a book the server lists as pending" },
     { capabilities = {}, asked = 0, exchanged = 0, label = "a server without the capability" },
+    { capabilities = {}, asked = 0, exchanged = 1, watermark = "2025-01-01 10:00:00", label = "check old uploads on upgrade" },
+    { capabilities = {}, asked = 0, exchanged = 0, watermark = "2025-01-01 10:00:00", checked = true, label = "skip reconciled uploads" },
 }) do
     local harness = SweepHarness.install{
         books = { { md5 = "aaa", id = 1, title = "A", last_open = 100 } },
@@ -461,6 +463,8 @@ for _, case in ipairs({
                     fileId = 11,
                     file = "/books/a.epub",
                     annCount = 1,
+                    annWatermark = case.watermark,
+                    annKeysChecked = case.checked,
                     sidecarMtime = 100,
                     matchVerifiedAt = NOW,
                     matchVerifiedVersion = "v1",

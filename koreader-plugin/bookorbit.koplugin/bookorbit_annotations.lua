@@ -779,6 +779,7 @@ function BookOrbitAnnotations.exchangeBook(opts)
     local result = { uploaded = 0, applied = 0, deleted = 0, failed = 0, unverified = 0, had_errors = false }
     local response
     local first_request = true
+    local checked_keys = false
     local upload_failed = false
     -- Consumed through a head cursor: removing from the front of a Lua array
     -- shifts every remaining element, which turns a long delta into O(n^2).
@@ -790,10 +791,20 @@ function BookOrbitAnnotations.exchangeBook(opts)
             table.insert(chunk, delta[cursor])
             cursor = cursor + 1
         end
+        -- Preserve same-second siblings on later chunks so the server can
+        -- distinguish a second highlight from a move of the first.
+        local chunk_keys = first_request and keys or {}
+        if not first_request and checked_keys then
+            local dates = {}
+            for _, change in ipairs(chunk) do dates[change.datetime] = true end
+            for _, key in ipairs(keys) do
+                if dates[key.dt] then table.insert(chunk_keys, key) end
+            end
+        end
         local body, err = opts.client:exchangeAnnotations({
             {
                 hash = opts.digest,
-                keys = first_request and keys or {},
+                keys = chunk_keys,
                 keysComplete = first_request and keys_complete or false,
                 sidecarState = first_request and sidecar_state or nil,
                 changes = chunk,
@@ -821,6 +832,27 @@ function BookOrbitAnnotations.exchangeBook(opts)
             end
         end
         response = body.results and body.results[1] or nil
+        if not response or (response.hash and response.hash ~= opts.digest) then
+            result.had_errors = true
+            upload_failed = true
+            break
+        end
+        -- Recover highlights behind the timestamp cursor using the current key
+        -- list, not a possibly stale snapshot queued when the book closed.
+        if first_request then checked_keys = keys_complete and type(response.missingKeys) == "table" end
+        if first_request and checked_keys and #response.missingKeys > 0 then
+            local missing = {}
+            for _, key in ipairs(response.missingKeys) do missing[key] = true end
+            for _, change in ipairs(delta) do
+                missing[BookOrbitAnnotations.buildKey(change.datetime, change.pos0)] = nil
+            end
+            for index, key in ipairs(keys) do
+                if missing[key.k] then
+                    table.insert(delta, (opts.key_annotations or opts.annotations)[index])
+                    missing[key.k] = nil
+                end
+            end
+        end
         result.uploaded = result.uploaded + #chunk
         first_request = false
     until cursor > #delta
@@ -837,6 +869,7 @@ function BookOrbitAnnotations.exchangeBook(opts)
     local function rememberComplete()
         if upload_failed or result.had_errors or result.failed > 0 or result.unverified > 0 then return end
         if not keys_complete then return end
+        if checked_keys then book.annKeysChecked = true end
         BookOrbitAnnotations.rememberExchanged(book, opts.ann_signature)
     end
 

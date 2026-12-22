@@ -653,9 +653,21 @@ describe('AnnotationSyncService', () => {
     });
   });
 
-  describe('detectDeviceDeletions', () => {
+  describe('reconcileDeviceKeys', () => {
     const detect = (presentKeys: { k: string; dt: string; sourceCreatedAt?: Date | null }[]) =>
-      service.detectDeviceDeletions({ userId: USER_ID, source: 'koreader', deviceId: DEVICE_ID, bookId: BOOK_ID, presentKeys });
+      service.reconcileDeviceKeys({ userId: USER_ID, source: 'koreader', deviceId: DEVICE_ID, bookId: BOOK_ID, presentKeys });
+
+    it('requests only unknown keys and never asks for a tombstoned highlight again', async () => {
+      const known = makeStateRow();
+      const removed = makeStateRow({ externalKey: 'e'.repeat(32) });
+      repo.findStatesForDeviceBook.mockResolvedValue([
+        { state: known, annotation: makeAnnotationRow() },
+        { state: removed, annotation: makeAnnotationRow({ deletedAt: new Date() }) },
+      ]);
+      const missing = 'f'.repeat(32);
+      const keys = [known.externalKey, removed.externalKey, missing, missing].map((k) => ({ k: String(k), dt: '2026-06-01 21:14:03' }));
+      expect(await detect(keys)).toEqual({ deviceDeleted: 0, missingKeys: [missing] });
+    });
 
     it('backfills source creation times from a complete key set without changing annotation versions', async () => {
       const state = makeStateRow();
@@ -673,7 +685,7 @@ describe('AnnotationSyncService', () => {
 
       const deleted = await detect([{ k: 'f'.repeat(32), dt: '2026-06-05 00:00:00' }]);
 
-      expect(deleted).toBe(1);
+      expect(deleted.deviceDeleted).toBe(1);
       expect(repo.softDeleteById).toHaveBeenCalledWith(100, TX);
       expect(repo.setDeleteAcked).toHaveBeenCalledWith(900, TX);
     });
@@ -684,14 +696,14 @@ describe('AnnotationSyncService', () => {
 
       const deleted = await detect([{ k: state.externalKey as string, dt: state.externalCreatedAt as string }]);
 
-      expect(deleted).toBe(0);
+      expect(deleted.deviceDeleted).toBe(0);
       expect(repo.softDeleteById).not.toHaveBeenCalled();
     });
 
     it('does not infer deletion from a sidecar entry that was never verified', async () => {
       repo.findStatesForDeviceBook.mockResolvedValue([{ state: makeStateRow({ lastAppliedVersion: 0 }), annotation: makeAnnotationRow() }]);
 
-      expect(await detect([])).toBe(0);
+      expect((await detect([])).deviceDeleted).toBe(0);
       expect(repo.softDeleteById).not.toHaveBeenCalled();
       expect(repo.setDeleteAcked).not.toHaveBeenCalled();
     });
@@ -701,7 +713,7 @@ describe('AnnotationSyncService', () => {
 
       const deleted = await detect([{ k: 'a'.repeat(32), dt: '2026-06-01 21:14:03' }]);
 
-      expect(deleted).toBe(0);
+      expect(deleted.deviceDeleted).toBe(0);
       expect(repo.softDeleteById).not.toHaveBeenCalled();
     });
 
@@ -710,7 +722,7 @@ describe('AnnotationSyncService', () => {
 
       const deleted = await detect([]);
 
-      expect(deleted).toBe(0);
+      expect(deleted.deviceDeleted).toBe(0);
     });
 
     // D-13: a restore that left the device's delete ack in place must not be undone by that
@@ -721,7 +733,7 @@ describe('AnnotationSyncService', () => {
 
       const deleted = await detect([]);
 
-      expect(deleted).toBe(0);
+      expect(deleted.deviceDeleted).toBe(0);
       expect(repo.softDeleteById).not.toHaveBeenCalled();
       expect(repo.deleteState).toHaveBeenCalledWith(state.id, TX);
     });

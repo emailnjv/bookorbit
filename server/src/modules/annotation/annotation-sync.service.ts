@@ -680,22 +680,25 @@ export class AnnotationSyncService {
    * ingest), never a delete. The reporting device's state is acked immediately; other
    * devices receive the deletion through their own push-down.
    */
-  async detectDeviceDeletions(params: {
+  async reconcileDeviceKeys(params: {
     userId: number;
     source: AnnotationSyncSource;
     deviceId: string;
     bookId: number;
     presentKeys: DeviceKeyEntry[];
-  }): Promise<number> {
+  }): Promise<{ deviceDeleted: number; missingKeys: string[] }> {
     const present = new Set(params.presentKeys.map((entry) => entry.k));
     const presentDatetimes = new Set(params.presentKeys.map((entry) => entry.dt));
     const sourceCreatedAtByKey = new Map(
       params.presentKeys.flatMap((entry) => (entry.sourceCreatedAt ? [[entry.k, entry.sourceCreatedAt] as const] : [])),
     );
     let deletedCount = 0;
+    const missing = new Set(present);
 
     await this.syncRepo.transaction(async (tx) => {
       const states = await this.syncRepo.findStatesForDeviceBook(params.userId, params.source, params.deviceId, params.bookId, tx);
+      // A device may know the key but skip the payload because its timestamp predates the upload cursor.
+      for (const { state } of states) missing.delete(state.externalKey);
       await this.syncRepo.setSourceCreatedAtsSilent(
         states.flatMap(({ state, annotation }) => {
           const sourceCreatedAt = sourceCreatedAtByKey.get(state.externalKey);
@@ -727,7 +730,7 @@ export class AnnotationSyncService {
         `[annotation.sync_delete_detect] [end] userId=${params.userId} bookId=${params.bookId} deviceId=${params.deviceId.slice(0, 8)} deleted=${deletedCount} - device deletions applied`,
       );
     }
-    return deletedCount;
+    return { deviceDeleted: deletedCount, missingKeys: [...missing] };
   }
 
   /**

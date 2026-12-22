@@ -76,6 +76,7 @@ export interface ExchangeDeleteEntry {
 export interface ExchangeBookResult {
   hash: string;
   bookId: number;
+  missingKeys?: string[];
   applied: IngestResult & { deviceDeleted: number };
   toApply: {
     add: ExchangeAddEntry[];
@@ -318,12 +319,13 @@ export class KoreaderAnnotationExchangeService {
       bookId,
       bookFileId,
       annotations: book.changes.map((change) => this.toIncoming(change, timeZone, deviceClockOffsetMs)),
-      ...(book.keysComplete && !lostCopy ? { presentKeys: book.keys.map((entry) => entry.k) } : {}),
+      ...((book.keysComplete || book.keys.length > 0) && !lostCopy ? { presentKeys: book.keys.map((entry) => entry.k) } : {}),
     });
 
     let deviceDeleted = 0;
+    let missingKeys: string[] = [];
     if (book.keysComplete && !lostCopy) {
-      deviceDeleted = await this.annotationSync.detectDeviceDeletions({ userId, source: 'koreader', deviceId, bookId, presentKeys });
+      ({ deviceDeleted, missingKeys } = await this.annotationSync.reconcileDeviceKeys({ userId, source: 'koreader', deviceId, bookId, presentKeys }));
     }
 
     const pushDown = await this.annotationSync.computePushDown(userId, 'koreader', deviceId, bookId, PUSH_DOWN_PAGE);
@@ -374,6 +376,7 @@ export class KoreaderAnnotationExchangeService {
     return {
       hash,
       bookId,
+      ...(book.keysComplete && !lostCopy ? { missingKeys } : {}),
       applied: { ...ingest, deviceDeleted },
       toApply: { add: addEntries, edit: editEntries, delete: deleteEntries },
       more: pushDown.more || built.conversionDeferred,

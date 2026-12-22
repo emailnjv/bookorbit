@@ -1,3 +1,4 @@
+import { computeFileHash } from '../../common/utils/file-hash.utils';
 import { createHash } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { BadGatewayException } from '@nestjs/common';
@@ -13,6 +14,8 @@ async function fixture() {
     claim: vi.fn().mockResolvedValue(account),
     progress: vi.fn(),
     folder: vi.fn().mockResolvedValue({ path: '/unused' }),
+    missingHashes: vi.fn().mockResolvedValue([]),
+    saveHashes: vi.fn(),
     captureFinished: vi.fn(),
     batch: vi.fn().mockResolvedValue([]),
     pending: vi.fn().mockResolvedValue([]),
@@ -62,4 +65,13 @@ it('resumes the full archive with the original start time and cursor', async () 
   expect(repository.markSeen).toHaveBeenCalledWith(1, [7], start);
   expect(repository.progress).toHaveBeenLastCalledWith(1, expect.objectContaining({ lastSync: start, checkpoint: null, processed: 11 }), true);
   expect(repository.remove).not.toHaveBeenCalled();
+});
+
+it('indexes existing articles for KOReader even when Wallabag returns no changes', async () => {
+  const { service, api, repository, account } = await fixture();
+  const path = __filename;
+  repository.missingHashes.mockResolvedValueOnce([{ id: 7, bookId: 8, path }]);
+  api.page.mockResolvedValue({ total: 0, pages: 0, _embedded: { items: [] } });
+  await service.start(1, true);
+  expect(repository.saveHashes).toHaveBeenCalledWith(account, [{ id: 7, hash: await computeFileHash(path) }]);
 });

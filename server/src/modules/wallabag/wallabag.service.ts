@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { storageConfig } from '../../config/config';
+import { computeFileHash } from '../../common/utils/file-hash.utils';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { articleEpub } from './article-epub';
@@ -87,6 +88,7 @@ export class WallabagService {
         failed: 0,
         total: 0,
       };
+      await this.indexExistingFiles(account);
       await this.repo.captureFinished(userId);
       await this.pull(ctx, full ? 0 : Math.max(0, Math.floor(account.lastSync!.getTime() / 1000) - 60), full);
       await this.reconcile(ctx, false);
@@ -113,6 +115,31 @@ export class WallabagService {
         `[wallabag.sync] [fail] userId=${userId} durationMs=${Date.now() - start.getTime()} errorClass=${name} error="${sanitizeLogValue(err instanceof BadGatewayException ? err.message : 'Wallabag sync interrupted')}" - sync failed`,
       );
       await this.repo.progress(userId, { error: 'Sync failed. Check the connection and retry.' }, true);
+    }
+  }
+  private async indexExistingFiles(account: Connection) {
+    let after = 0;
+    for (;;) {
+      const files = await this.repo.missingHashes(account, after);
+      if (!files.length) return;
+      const hashes = await mapWithConcurrency(files, 4, async (file) => {
+        const started = Date.now();
+        try {
+          return { id: file.id, hash: await computeFileHash(file.path) };
+        } catch (err) {
+          this.logger.warn(
+            `[wallabag.hash] [fail] userId=${account.userId} bookId=${file.bookId} durationMs=${Date.now() - started} errorClass=${err instanceof Error ? err.constructor.name : 'Unknown'} error="Cannot read article file" - retry next sync`,
+          );
+          return null;
+        }
+      });
+      await this.repo.saveHashes(
+        account,
+        hashes.filter((row) => row !== null),
+      );
+      after = files[files.length - 1].bookId;
+      if (files.length < 50) return;
+      await this.repo.progress(account.userId, {});
     }
   }
   private async pull(ctx: SyncContext, since: number, full: boolean) {
@@ -228,6 +255,15 @@ export class WallabagService {
       await rm(temp, { force: true });
     }
     const info = await stat(absolutePath, { bigint: true });
-    return { absolutePath, folderPath, relPath, libraryFolderId: ctx.folder.id, ino: info.ino, mtime: info.mtime, sizeBytes: bytes.length };
+    return {
+      absolutePath,
+      folderPath,
+      relPath,
+      fileHash: await computeFileHash(absolutePath),
+      libraryFolderId: ctx.folder.id,
+      ino: info.ino,
+      mtime: info.mtime,
+      sizeBytes: bytes.length,
+    };
   }
 }

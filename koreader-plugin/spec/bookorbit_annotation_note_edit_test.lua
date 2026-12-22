@@ -129,4 +129,43 @@ local _, retried = (function()
 end)()
 assertEqual(#retried, 1, "an edit whose upload failed is sent again on the next exchange")
 
+-- An imported highlight can be older than the most recent upload, even if
+-- it shares a timestamp with a highlight already on the server.
+local recovery = { annWatermark = "2026-07-08 10:00:00" }
+local raw = { noted("already synced"), noted("missing") }
+raw[2].pos0 = "/body/p[2]/text().0"
+local annotations, latest, signature = BookOrbitSidecar.normalizeAnnotations(raw)
+local requests = {}
+local options = {
+    client = {
+        exchangeAnnotations = function(_, books)
+            local payload = books[1]
+            table.insert(requests, payload)
+            local missing = #requests == 1 and { payload.keys[2].k } or nil
+            return { results = { { hash = "abc123", missingKeys = missing, toApply = {} } } }
+        end,
+    },
+    state = { getBook = function() return recovery end },
+    digest = "abc123",
+    annotations = annotations,
+    ann_max_datetime = latest,
+    ann_signature = signature,
+    apply_mode = "skip",
+}
+local recovered = BookOrbitAnnotations.exchangeBook(options)
+assertEqual(#requests, 2, "request the missing highlight once")
+assertEqual(#requests[1].changes, 0, "the timestamp cursor initially hides both")
+assertEqual(#requests[2].changes, 1, "the known annotation is not replayed")
+assertEqual(requests[2].changes[1].note, "missing", "send the requested text")
+assertEqual(#requests[2].keys, 2, "include the same-second sibling")
+assertEqual(requests[2].keysComplete, false, "no deletion inference on retries")
+assertEqual(recovered.uploaded, 1, "count the recovered payload")
+assertEqual(recovery.annKeysChecked, true, "the full check is remembered after the final upload")
+
+recovery = {}
+options.client.exchangeAnnotations = function() return {results = {}} end
+local incomplete = BookOrbitAnnotations.exchangeBook(options)
+assertEqual(incomplete.had_errors, true, "an empty result is not a successful upload")
+assertEqual(recovery.annWatermark, nil, "leave the failed payload eligible for retry")
+
 print("bookorbit_annotation_note_edit_test: ok")

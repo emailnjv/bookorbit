@@ -2,6 +2,7 @@ import { Inject, Injectable, ConflictException, ForbiddenException, NotFoundExce
 import { Permission, type ArticlePage, type ArticleState } from '@bookorbit/types';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { and, eq, lt, gt, or, isNull, sql, desc, ilike, arrayContains, inArray } from 'drizzle-orm';
+import { bumpKoreaderHashRevisions, recordBookFileHashHistory } from '../../db/book-file-hash-history';
 import { writeKoboTombstones } from '../../db/kobo-entitlement-tombstones';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -159,6 +160,30 @@ export class WallabagRepository {
     if (!folder) throw new NotFoundException('Articles folder missing');
     return folder;
   }
+  missingHashes(account: Connection, after: number) {
+    return this.db
+      .select({ id: bookFiles.id, bookId: e.bookId, path: bookFiles.absolutePath })
+      .from(e)
+      .innerJoin(books, eq(books.id, e.bookId))
+      .innerJoin(bookFiles, eq(bookFiles.id, books.primaryFileId))
+      .where(and(eq(e.userId, account.userId), eq(books.libraryId, account.libraryId), isNull(bookFiles.fileHash), gt(e.bookId, after)))
+      .orderBy(e.bookId)
+      .limit(50);
+  }
+  async saveHashes(account: Connection, hashes: { id: number; hash: string }[]) {
+    if (!hashes.length) return;
+    const values = sql.join(
+      hashes.map((row) => sql`(${row.id}::int,${row.hash}::text)`),
+      sql`, `,
+    );
+    await this.db.transaction(async (tx) => {
+      await tx.execute(sql`update ${bookFiles} f set file_hash=v.hash
+        from (values ${values}) as v(id,hash), ${books} b, ${e} a
+        where f.id=v.id and f.file_hash is null and f.id=b.primary_file_id
+          and b.id=a.book_id and a.user_id=${account.userId} and b.library_id=${account.libraryId}`);
+      await bumpKoreaderHashRevisions(tx, [account.libraryId]);
+    });
+  }
   async batch(userId: number, ids: number[]) {
     return this.db
       .select()
@@ -196,6 +221,7 @@ export class WallabagRepository {
       )!;
       await writeKoboTombstones(tx, where);
       const deleted = await tx.delete(books).where(where).returning({ id: books.id });
+      if (deleted.length) await bumpKoreaderHashRevisions(tx, [account.libraryId]);
       return deleted.length > 0;
     });
   }
@@ -207,6 +233,7 @@ export class WallabagRepository {
     seen: Date,
     file?: Pick<typeof bookFiles.$inferInsert, 'absolutePath' | 'libraryFolderId' | 'sizeBytes' | 'mtime' | 'ino' | 'relPath'> & {
       folderPath: string;
+      fileHash: string;
     },
   ) {
     const { userId, libraryId } = account;
@@ -222,11 +249,19 @@ export class WallabagRepository {
             .values({ ...attributes, bookId, format: 'epub' })
             .returning({ id: bookFiles.id });
           await tx.update(books).set({ primaryFileId: created.id }).where(eq(books.id, bookId));
+          await bumpKoreaderHashRevisions(tx, [libraryId]);
         } else {
-          await tx
-            .update(bookFiles)
-            .set(attributes)
-            .where(and(eq(bookFiles.bookId, bookId), eq(bookFiles.libraryFolderId, file.libraryFolderId)));
+          const [prior] = await tx
+            .select({ id: bookFiles.id, hash: bookFiles.fileHash })
+            .from(bookFiles)
+            .where(
+              and(eq(bookFiles.bookId, bookId), eq(bookFiles.libraryFolderId, file.libraryFolderId), eq(bookFiles.absolutePath, file.absolutePath)),
+            )
+            .limit(1);
+          if (!prior) throw new NotFoundException('Article file not found');
+          if (prior.hash && prior.hash !== attributes.fileHash) await recordBookFileHashHistory(tx, prior.id, prior.hash, 'rescan');
+          else if (!prior.hash) await bumpKoreaderHashRevisions(tx, [libraryId]);
+          await tx.update(bookFiles).set(attributes).where(eq(bookFiles.id, prior.id));
           await tx
             .update(books)
             .set({ updatedAt: new Date() })

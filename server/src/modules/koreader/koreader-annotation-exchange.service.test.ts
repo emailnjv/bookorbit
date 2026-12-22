@@ -79,7 +79,7 @@ describe('KoreaderAnnotationExchangeService', () => {
     };
     annotationSync = {
       ingestDeviceAnnotations: vi.fn().mockResolvedValue({ created: 0, updated: 0, moved: 0, unchanged: 0, skippedDeleted: 0 }),
-      detectDeviceDeletions: vi.fn().mockResolvedValue(0),
+      reconcileDeviceKeys: vi.fn().mockResolvedValue({ deviceDeleted: 0, missingKeys: [] }),
       isLostDeviceCopy: vi.fn().mockResolvedValue(false),
       reofferDeviceCopy: vi.fn().mockResolvedValue(0),
       computePushDown: vi.fn().mockResolvedValue({ adds: [], edits: [], deletes: [], more: false }),
@@ -214,17 +214,21 @@ describe('KoreaderAnnotationExchangeService', () => {
   });
 
   it('skips deletion detection when the key set is incomplete', async () => {
-    await service.exchange(makeUser(), makeExchangeDto([makeBook({ keysComplete: false })]));
+    const key = { k: 'b'.repeat(32), dt: '2026-06-01 21:14:03' };
+    await service.exchange(makeUser(), makeExchangeDto([makeBook({ keysComplete: false, keys: [key] })]));
+    expect(annotationSync.ingestDeviceAnnotations).toHaveBeenCalledWith(expect.objectContaining({ presentKeys: [key.k] }));
 
-    expect(annotationSync.detectDeviceDeletions).not.toHaveBeenCalled();
+    expect(annotationSync.reconcileDeviceKeys).not.toHaveBeenCalled();
     expect(annotationSync.computePushDown).toHaveBeenCalled();
   });
 
   it('runs deletion detection on complete key sets', async () => {
     const keys = [{ k: 'd'.repeat(32), dt: '2026-06-01 21:14:03' }];
-    await service.exchange(makeUser(), makeExchangeDto([makeBook({ keys })]));
+    annotationSync.reconcileDeviceKeys.mockResolvedValueOnce({ deviceDeleted: 0, missingKeys: [keys[0].k] });
+    const response = await service.exchange(makeUser(), makeExchangeDto([makeBook({ keys })]));
+    expect(response.results[0].missingKeys).toEqual([keys[0].k]);
 
-    expect(annotationSync.detectDeviceDeletions).toHaveBeenCalledWith(
+    expect(annotationSync.reconcileDeviceKeys).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 7,
         deviceId: exchangeDeviceId(DEVICE_ID, HASH_A),
@@ -244,7 +248,7 @@ describe('KoreaderAnnotationExchangeService', () => {
       bookId: 20,
     });
     expect(annotationSync.isLostDeviceCopy).not.toHaveBeenCalled();
-    expect(annotationSync.detectDeviceDeletions).not.toHaveBeenCalled();
+    expect(annotationSync.reconcileDeviceKeys).not.toHaveBeenCalled();
     expect(annotationSync.computePushDown).toHaveBeenCalled();
   });
 
@@ -263,7 +267,7 @@ describe('KoreaderAnnotationExchangeService', () => {
       annotationSync.ingestDeviceAnnotations.mock.invocationCallOrder[0],
     );
     expect(annotationSync.reofferDeviceCopy).toHaveBeenCalled();
-    expect(annotationSync.detectDeviceDeletions).not.toHaveBeenCalled();
+    expect(annotationSync.reconcileDeviceKeys).not.toHaveBeenCalled();
   });
 
   it('trusts a known sidecar: an empty complete key set still deletes', async () => {
@@ -271,7 +275,7 @@ describe('KoreaderAnnotationExchangeService', () => {
 
     expect(annotationSync.isLostDeviceCopy).not.toHaveBeenCalled();
     expect(annotationSync.reofferDeviceCopy).not.toHaveBeenCalled();
-    expect(annotationSync.detectDeviceDeletions).toHaveBeenCalled();
+    expect(annotationSync.reconcileDeviceKeys).toHaveBeenCalled();
   });
 
   it('does not consult the lost-copy rule for an incomplete key set', async () => {

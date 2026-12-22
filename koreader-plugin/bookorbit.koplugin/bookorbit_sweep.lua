@@ -818,7 +818,9 @@ local function sidecarEntry(ctx, md5)
     local mtime = BookOrbitSidecar.sidecarMtime(book.file)
     if not mtime then return end
 
-    local sidecar_changed = mtime ~= book.sidecarMtime or (ctx.server_pending and ctx.server_pending[md5]) == true
+    local check_uploads = ctx.interactive and (book.annWatermark or "") ~= ""
+        and (ctx.full_recheck or not book.annKeysChecked)
+    local sidecar_changed = check_uploads or mtime ~= book.sidecarMtime or (ctx.server_pending and ctx.server_pending[md5]) == true
     local state_unknown = book.statusSyncedKnown ~= true or book.ratingSyncedKnown ~= true or book.reviewSyncedKnown ~= true
     local extract = nil
     if sidecar_changed or state_unknown then
