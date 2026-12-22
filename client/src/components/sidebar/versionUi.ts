@@ -1,3 +1,5 @@
+import { DEFAULT_GITHUB_RELEASES_REPO } from '@bookorbit/types'
+
 export type SidebarVersionUi = {
   currentLabel: string
   currentHref: string | null
@@ -6,9 +8,6 @@ export type SidebarVersionUi = {
   updateVersionLabel: string
   updateHref: string
 }
-
-const GITHUB_RELEASES_BASE = 'https://github.com/bookorbit/bookorbit/releases'
-const GITHUB_COMMIT_BASE = 'https://github.com/bookorbit/bookorbit/commit'
 
 function isVersionTag(value: string): boolean {
   return /^v\d+\.\d+\.\d+$/.test(value)
@@ -27,7 +26,13 @@ function normalizeVersionLabel(value: string): string {
   return normalized
 }
 
-export function buildSidebarVersionUi(version: string, updateAvailable: boolean | null, latestVersion: string | null): SidebarVersionUi {
+export function buildSidebarVersionUi(
+  version: string,
+  updateAvailable: boolean | null,
+  latestVersion: string | null,
+  repo = DEFAULT_GITHUB_RELEASES_REPO,
+): SidebarVersionUi {
+  const base = `https://github.com/${repo}`
   const currentRaw = version.trim()
   const latestRaw = (latestVersion ?? '').trim()
   const currentIsTag = isVersionTag(currentRaw)
@@ -37,9 +42,9 @@ export function buildSidebarVersionUi(version: string, updateAvailable: boolean 
 
   return {
     currentLabel: currentLabelBase,
-    currentHref: currentIsTag ? `${GITHUB_RELEASES_BASE}/tag/${currentRaw}` : currentSha ? `${GITHUB_COMMIT_BASE}/${currentSha}` : null,
+    currentHref: currentIsTag ? `${base}/releases/tag/${currentRaw}` : currentSha ? `${base}/commit/${currentSha}` : null,
     showUpdate,
     updateVersionLabel: normalizeVersionLabel(latestRaw),
-    updateHref: isVersionTag(latestRaw) ? `${GITHUB_RELEASES_BASE}/tag/${latestRaw}` : `${GITHUB_RELEASES_BASE}/latest`,
+    updateHref: isVersionTag(latestRaw) ? `${base}/releases/tag/${latestRaw}` : `${base}/releases/latest`,
   }
 }

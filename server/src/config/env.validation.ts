@@ -142,7 +142,8 @@ const envSchema = z.object({
     .optional(),
   GITHUB_RELEASES_REPO: z
     .string()
-    .transform((val) => val.trim())
+    .trim()
+    .regex(/^([\w-]+\/[\w-][\w.-]*)?$/, 'Expected a GitHub owner/repository')
     .optional(),
   GITHUB_RELEASES_TOKEN: z
     .string()

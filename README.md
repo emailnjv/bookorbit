@@ -7,9 +7,9 @@
 
 A self-hosted library and reading platform for ebooks, PDFs, audiobooks, and comics.
 
-[![Latest release](https://img.shields.io/github/v/release/bookorbit/bookorbit?label=latest&style=flat-square)](https://github.com/bookorbit/bookorbit/releases)
+[![Latest release](https://img.shields.io/github/v/release/emailnjv/bookorbit?label=latest&style=flat-square)](https://github.com/emailnjv/bookorbit/releases)
 [![Stars](https://img.shields.io/github/stars/bookorbit/bookorbit?style=flat-square&color=FFC72C)](https://github.com/bookorbit/bookorbit/stargazers)
-[![GHCR Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2Fbookorbit%2Fbookorbit%2Fbookorbit&query=downloadCount&label=Docker%20Pulls&logo=docker&style=flat-square&color=2496ed)](https://github.com/bookorbit/bookorbit/pkgs/container/bookorbit)
+[![GHCR Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2Femailnjv%2Fbookorbit%2Fbookorbit&query=downloadCount&label=Docker%20Pulls&logo=docker&style=flat-square&color=2496ed)](https://github.com/emailnjv/bookorbit/pkgs/container/bookorbit)
 
 [![Website](https://img.shields.io/badge/Website-bookorbit.app-blue?style=flat-square&logo=googlechrome&logoColor=white&color=4169E1)](https://bookorbit.app)
 [![Demo](https://img.shields.io/badge/Demo-live-brightgreen?style=flat-square&logo=rocket&logoColor=white&color=40a829)](https://demo.bookorbit.app/magic?token=2d92cb900e184cf0eb8b11f72cffc6011673d1016e1b300d750eb3d76abc1572)
@@ -63,8 +63,8 @@ Try the live instance before you install. No account required.
 ```bash
 mkdir bookorbit && cd bookorbit
 mkdir -p books data/app data/postgres
-curl -fsSLo .env https://raw.githubusercontent.com/bookorbit/bookorbit/main/.env.example
-curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/bookorbit/bookorbit/main/docker-compose.yml
+curl -fsSLo .env https://raw.githubusercontent.com/emailnjv/bookorbit/main/.env.example
+curl -fsSLo docker-compose.yml https://raw.githubusercontent.com/emailnjv/bookorbit/main/docker-compose.yml
 ```
 
 Edit `.env` and set these required values:
@@ -89,6 +89,19 @@ docker compose up -d
 Open `http://your-server-ip:3000` and complete setup using your `SETUP_BOOTSTRAP_TOKEN`.
 
 For the full installation guide including reverse proxy setup, host file permissions, secrets from mounted files, external databases, OIDC hardening, and environment variable reference, see **[bookorbit.app/installation](https://bookorbit.app/installation)**.
+
+### Updates for this fork
+
+BookOrbit checks [emailnjv/bookorbit releases](https://github.com/emailnjv/bookorbit/releases) for new versions and release notes. Override the source with `GITHUB_RELEASES_REPO=owner/repository` in `.env`. The Docker image is selected separately by `APP_IMAGE`. For an existing installation, set `APP_IMAGE=ghcr.io/emailnjv/bookorbit:latest` or pin a version, then run `docker compose pull app` and `docker compose up -d`.
+
+KOReader checks the connected BookOrbit server under **Settings > About & updates**. The server offers its bundled plugin after deployment. A ZIP is also attached to each [stable release](https://github.com/emailnjv/bookorbit/releases/latest) for manual installation.
+
+#### Publishing a release
+
+1. Include the release workflow in the commit being tagged. If the plugin changed, increase `PLUGIN_VERSION` in `koreader-plugin/bookorbit.koplugin/main.lua` before tagging.
+2. Publish a stable GitHub release with a tag such as `v3.13.6`. Drafts and prereleases do not publish images.
+3. Check the **Release** workflow in GitHub Actions. It builds Linux AMD64 and ARM64 images for the app and read-aloud worker, uploads `bookorbit-koreader-<plugin-version>.zip`, and promotes both images to `latest` only for GitHub’s current latest release. The versioned Docker tags omit the leading `v`.
+4. If a run fails, fix any registry permissions and rerun the failed job. The repository needs write access to its GHCR packages.
 
 <a id="unsupported-storage-configurations"></a>
 

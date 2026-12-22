@@ -9,6 +9,13 @@ const BASE_ENV = {
 };
 
 describe('validateEnv', () => {
+  it.each(['https://github.com/owner/repo', 'owner', 'owner/../repo', 'owner/repo?query'])(
+    'rejects invalid release repository %j',
+    (GITHUB_RELEASES_REPO) => {
+      expect(() => validateEnv({ ...BASE_ENV, GITHUB_RELEASES_REPO })).toThrow();
+    },
+  );
+
   it('allows HOST to remain unset', () => {
     expect(validateEnv(BASE_ENV).HOST).toBeUndefined();
   });

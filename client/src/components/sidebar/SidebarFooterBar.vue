@@ -15,12 +15,12 @@ defineProps<{ isRail: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
 
 const { t } = useI18n()
-const { version, updateAvailable, latestVersion } = useAppInfo()
+const { version, updateAvailable, latestVersion, githubReleasesRepo } = useAppInfo()
 const { hasUnseen: hasUnseenWhatsNew } = useWhatsNew()
 
 const SUPPORT_URL = 'https://ko-fi.com/neonbookorbit'
 
-const versionUi = computed(() => buildSidebarVersionUi(version.value, updateAvailable.value, latestVersion.value))
+const versionUi = computed(() => buildSidebarVersionUi(version.value, updateAvailable.value, latestVersion.value, githubReleasesRepo.value))
 
 function handleNavigate() {
   emit('navigate')

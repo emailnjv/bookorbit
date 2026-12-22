@@ -5,7 +5,7 @@ import { SERVER_FEATURES } from '@bookorbit/types';
 import { AI_SETTING_KEYS } from '../../common/constants/app-settings.constants';
 import { AiSettingsService } from '../ai/ai-settings.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
-import { GITHUB_RELEASES_API, UPDATE_CHECK_INTERVAL_MS, UPDATE_CHECK_MAX_RESPONSE_BYTES, UPDATE_CHECK_TIMEOUT_MS } from './app-info.constants';
+import { UPDATE_CHECK_INTERVAL_MS, UPDATE_CHECK_MAX_RESPONSE_BYTES, UPDATE_CHECK_TIMEOUT_MS } from './app-info.constants';
 import { AppInfoService } from './app-info.service';
 import { ServerIdentityService } from '../server-identity/server-identity.service';
 import type { ReadingHelpService } from '../reading-help/reading-help.service';
@@ -28,10 +28,12 @@ const readingHelp = {
   appInfo: vi.fn().mockReturnValue({ enabled: true, careful: false, passageTokens: 8000 }),
 } as unknown as ReadingHelpService;
 
-function makeConfig(version = 'v1.2.3'): ConfigService {
+function makeConfig(version = 'v1.2.3', repo?: string, token?: string): ConfigService {
   return {
     get: vi.fn().mockImplementation((key: string) => {
       if (key === 'app.version') return version;
+      if (key === 'app.githubReleasesRepo') return repo;
+      if (key === 'app.githubReleasesToken') return token;
       return undefined;
     }),
   } as unknown as ConfigService;
@@ -312,6 +314,18 @@ describe('AppInfoService', () => {
       await vi.waitFor(() => expect(warnSpy).toHaveBeenCalledOnce());
     });
 
+    it('uses the configured release repository without exposing the access token', async () => {
+      const request = vi.spyOn(global, 'fetch').mockResolvedValue(makeGithubResponse('v1.3.0'));
+      const service = makeService(makeConfig('v1.2.3', 'example/fork', 'private-token'));
+      const info = await service.getAppInfo();
+      expect(info.githubReleasesRepo).toBe('example/fork');
+      expect(JSON.stringify(info)).not.toContain('private-token');
+      expect(request).toHaveBeenCalledWith(
+        'https://api.github.com/repos/example/fork/releases/latest',
+        expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer private-token' }) }),
+      );
+    });
+
     it('fetches GitHub API and sets updateAvailable: true when newer version exists', async () => {
       vi.spyOn(global, 'fetch').mockResolvedValue(makeGithubResponse('v1.3.0'));
 
@@ -321,7 +335,10 @@ describe('AppInfoService', () => {
       const info = await service.getAppInfo();
       expect(info.updateAvailable).toBe(true);
       expect(info.latestVersion).toBe('v1.3.0');
-      expect(fetch).toHaveBeenCalledWith(GITHUB_RELEASES_API, expect.objectContaining({ headers: expect.any(Object) }));
+      expect(fetch).toHaveBeenCalledWith(
+        'https://api.github.com/repos/emailnjv/bookorbit/releases/latest',
+        expect.objectContaining({ headers: expect.any(Object) }),
+      );
     });
 
     it('sets updateAvailable: false when already on latest', async () => {

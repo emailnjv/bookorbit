@@ -40,7 +40,7 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
 
 COPY packages/ ./packages/
 COPY server/ ./server/
-RUN pnpm --config.verify-deps-before-run=false --filter server run build
+RUN NODE_OPTIONS=--max-old-space-size=6144 pnpm --config.verify-deps-before-run=false --filter server run build
 
 # pnpm deploy prunes to prod deps; dist/ is gitignored so copy it in after.
 RUN pnpm --config.allow-unused-patches=true --filter server deploy --prod --legacy /deploy
@@ -103,7 +103,7 @@ CMD ["sh", "/app/entrypoint.sh"]
 LABEL org.opencontainers.image.title="BookOrbit" \
       org.opencontainers.image.description="Self-hosted library management and reading platform for ebooks, PDFs, audiobooks, and comics" \
       org.opencontainers.image.url="https://bookorbit.app" \
-      org.opencontainers.image.documentation="https://github.com/bookorbit/bookorbit#quick-start-docker" \
-      org.opencontainers.image.source="https://github.com/bookorbit/bookorbit" \
+      org.opencontainers.image.documentation="https://github.com/emailnjv/bookorbit#quick-start-docker" \
+      org.opencontainers.image.source="https://github.com/emailnjv/bookorbit" \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.version="${APP_VERSION}"

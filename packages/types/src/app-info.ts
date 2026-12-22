@@ -212,7 +212,10 @@ export const SERVER_FEATURES = [
 
 export type ServerFeature = (typeof SERVER_FEATURES)[number];
 
+export const DEFAULT_GITHUB_RELEASES_REPO = "emailnjv/bookorbit";
+
 export interface AppInfoResponse {
+  githubReleasesRepo?: string;
   /** Stable installation identity, absent on older servers. */
   instanceId?: string;
   version: string;

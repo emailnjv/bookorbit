@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { checkPluginVersion, isNewer, readVersion } from "./check-plugin-version.mjs";
 
@@ -90,4 +91,34 @@ test("passes when the plugin changed and the version moved forward", (t) => {
   const result = checkPluginVersion({ cwd: repo.dir });
   assert.equal(result.ok, true);
   assert.match(result.message, /1\.0\.0 -> 1\.0\.1/);
+});
+
+const packageRelease = (repo, tag) =>
+  execFileSync("bash", [fileURLToPath(new URL("./package-release.sh", import.meta.url)), tag, repo.dir], {
+    cwd: repo.dir,
+    encoding: "utf8",
+    stdio: "pipe",
+  }).trim();
+
+test("packages the tagged plugin with its own version and excludes untracked files", (t) => {
+  const repo = makeRepo(t);
+  repo.version("2.6.4");
+  repo.commit("plugin");
+  repo.git("tag", "v3.13.5");
+  repo.write(`${pluginDir}/settings.lua`, "local settings");
+  const zip = packageRelease(repo, "v3.13.5");
+  assert.equal(path.basename(zip), "bookorbit-koreader-2.6.4.zip");
+  assert.equal(execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).trim(), "bookorbit.koplugin/\nbookorbit.koplugin/main.lua");
+});
+
+test("rejects a mismatched tag and a changed plugin without a version increase", (t) => {
+  const repo = makeRepo(t);
+  repo.version("2.6.4");
+  repo.commit("plugin");
+  repo.git("tag", "v3.13.5");
+  repo.write(`${pluginDir}/changes.lua`, "return true");
+  repo.commit("change");
+  repo.git("tag", "v3.13.6");
+  assert.throws(() => packageRelease(repo, "v3.13.5"), /checked-out commit/);
+  assert.throws(() => packageRelease(repo, "v3.13.6"), /Raise PLUGIN_VERSION/);
 });

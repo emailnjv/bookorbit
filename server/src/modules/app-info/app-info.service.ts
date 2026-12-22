@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService, type ConfigType } from '@nestjs/config';
 
-import { SERVER_FEATURES, type AppInfoResponse } from '@bookorbit/types';
+import { DEFAULT_GITHUB_RELEASES_REPO, SERVER_FEATURES, type AppInfoResponse } from '@bookorbit/types';
 
 import { readBoundedText } from '../../common/utils/bounded-response';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -12,13 +12,7 @@ import { ReadingHelpService } from '../reading-help/reading-help.service';
 import { ServerIdentityService } from '../server-identity/server-identity.service';
 import { StoryGuidesService } from '../story-guides/story-guides.service';
 import { VisionScanService } from '../vision-scan/vision-scan.service';
-import {
-  GITHUB_RELEASES_API,
-  SEMVER_RE,
-  UPDATE_CHECK_INTERVAL_MS,
-  UPDATE_CHECK_MAX_RESPONSE_BYTES,
-  UPDATE_CHECK_TIMEOUT_MS,
-} from './app-info.constants';
+import { SEMVER_RE, UPDATE_CHECK_INTERVAL_MS, UPDATE_CHECK_MAX_RESPONSE_BYTES, UPDATE_CHECK_TIMEOUT_MS } from './app-info.constants';
 
 @Injectable()
 export class AppInfoService implements OnApplicationBootstrap {
@@ -39,6 +33,10 @@ export class AppInfoService implements OnApplicationBootstrap {
     @Inject(readAloudConfig.KEY) private readonly readAloud: ConfigType<typeof readAloudConfig>,
   ) {}
 
+  private get githubReleasesRepo(): string {
+    return this.config.get<string>('app.githubReleasesRepo') ?? DEFAULT_GITHUB_RELEASES_REPO;
+  }
+
   async onApplicationBootstrap(): Promise<void> {
     const version = this.config.get<string>('app.version') ?? 'Local build';
     const enabled = await this.appSettingsService.isUpdateCheckEnabled();
@@ -56,6 +54,7 @@ export class AppInfoService implements OnApplicationBootstrap {
     return {
       ...(instanceId ? { instanceId } : {}),
       version,
+      githubReleasesRepo: this.githubReleasesRepo,
       updateAvailable: this.updateAvailable,
       latestVersion: this.latestVersion,
       maxUploadSizeMb,
@@ -118,8 +117,13 @@ export class AppInfoService implements OnApplicationBootstrap {
     this.updateCheckInFlight = true;
     try {
       this.logger.log(`[app-info.update_check] [start] version=${currentVersion} - checking for updates`);
-      const response = await fetch(GITHUB_RELEASES_API, {
-        headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      const token = this.config.get<string>('app.githubReleasesToken');
+      const response = await fetch(`https://api.github.com/repos/${this.githubReleasesRepo}/releases/latest`, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         signal: AbortSignal.timeout(UPDATE_CHECK_TIMEOUT_MS),
       });
 

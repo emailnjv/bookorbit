@@ -10,6 +10,8 @@ function resetEnv(): void {
   delete process.env.HOST;
   delete process.env.APP_URL;
   delete process.env.APP_VERSION;
+  delete process.env.GITHUB_RELEASES_REPO;
+  delete process.env.GITHUB_RELEASES_TOKEN;
   delete process.env.OIDC_ALLOW_LOCAL_ISSUERS;
   delete process.env.SWAGGER_ENABLED;
   delete process.env.KOBO_CLOUDSCRAPER_PYTHON;
@@ -45,6 +47,11 @@ describe('config', () => {
     process.env = ORIGINAL_ENV;
   });
 
+  it('normalizes numeric Docker versions for release checks', () => {
+    process.env.APP_VERSION = '3.13.5';
+    expect(appConfig().version).toBe('v3.13.5');
+  });
+
   it('uses app defaults, including local-build fallback version', () => {
     expect(appConfig()).toEqual({
       nodeEnv: 'development',
@@ -52,7 +59,7 @@ describe('config', () => {
       appUrl: 'http://localhost:6263',
       nativeRedirectUri: 'bookorbit://oauth2-callback',
       version: 'Local build',
-      githubReleasesRepo: 'bookorbit/bookorbit',
+      githubReleasesRepo: 'emailnjv/bookorbit',
       githubReleasesToken: undefined,
       metadataProviderDirectoryUrl: 'https://raw.githubusercontent.com/bookorbit/bookorbit-metadata-providers/main/directory.json',
       oidcAllowLocalIssuers: false,

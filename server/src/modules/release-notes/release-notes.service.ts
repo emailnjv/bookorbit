@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import type { ReleaseNote, ReleaseNotesResponse } from '@bookorbit/types';
+import { DEFAULT_GITHUB_RELEASES_REPO, type ReleaseNote, type ReleaseNotesResponse } from '@bookorbit/types';
 
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { AppSettingsService } from '../app-settings/app-settings.service';
@@ -79,7 +79,7 @@ export class ReleaseNotesService {
     const enabled = await this.appSettingsService.isUpdateCheckEnabled();
     if (!enabled) return [];
 
-    const repo = this.config.get<string>('app.githubReleasesRepo') ?? 'bookorbit/bookorbit';
+    const repo = this.config.get<string>('app.githubReleasesRepo') ?? DEFAULT_GITHUB_RELEASES_REPO;
     const token = this.config.get<string>('app.githubReleasesToken');
     const url = `https://api.github.com/repos/${repo}/releases?per_page=${RELEASE_NOTES_PER_PAGE}&page=${page}`;
     const start = Date.now();

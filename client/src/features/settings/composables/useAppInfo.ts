@@ -4,6 +4,7 @@ import type { AppInfoResponse, ReadAloudAppInfo, ServerFeature, StoryGuidesAppIn
 
 import { api } from '@/lib/api'
 
+const githubReleasesRepo = ref<string>()
 const version = ref('')
 const updateAvailable = ref<boolean | null>(null)
 const latestVersion = ref<string | null>(null)
@@ -27,6 +28,7 @@ async function fetchAppInfo(): Promise<void> {
     const res = await api('/api/v1/app-info')
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     const data: AppInfoResponse = await res.json()
+    githubReleasesRepo.value = data.githubReleasesRepo
     version.value = data.version
     updateAvailable.value = data.updateAvailable
     latestVersion.value = data.latestVersion
@@ -64,6 +66,7 @@ export function useAppInfo() {
     version,
     updateAvailable,
     latestVersion,
+    githubReleasesRepo,
     maxUploadSizeMb,
     features,
     storyGuides,

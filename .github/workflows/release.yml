@@ -1,8 +1,10 @@
 name: Release
 run-name: >-
-  ${{ github.event_name == 'workflow_dispatch' && (inputs.tag != '' && format('Promote {0}', inputs.tag) || format('Release - {0}', github.ref_name)) || format('Release checks - PR #{0}', github.event.pull_request.number) }}
+  ${{ github.event_name == 'release' && format('Publish {0}', github.event.release.tag_name) || github.event_name == 'workflow_dispatch' && (inputs.tag != '' && format('Promote {0}', inputs.tag) || format('Release - {0}', github.ref_name)) || format('Release checks - PR #{0}', github.event.pull_request.number) }}
 
 on:
+  release:
+    types: [published]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -14,8 +16,8 @@ on:
         type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && 'release' || format('pr-{0}', github.event.pull_request.number) }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+  group: ${{ github.workflow }}-${{ github.event_name != 'pull_request' && 'release' || format('pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: read-all
 
@@ -377,13 +379,18 @@ jobs:
   docker-promote:
     name: Promote Docker Image
     needs: [release]
-    if: needs.release.outputs.published == 'true'
+    if: >-
+      !cancelled() && (
+        (github.event_name == 'release' && !github.event.release.prerelease) ||
+        (github.event_name == 'workflow_dispatch' && inputs.tag != '' && needs.release.outputs.published == 'true')
+      )
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     permissions:
       contents: write
       packages: write
     env:
+      TAG: ${{ github.event.release.tag_name || needs.release.outputs.tag }}
       REGISTRY: ghcr.io
       IMAGE_NAME: ${{ github.repository }}
       BUILDX_GIT_LABELS: "1"
@@ -391,7 +398,18 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release.outputs.tag }}
+          ref: ${{ github.event_name == 'release' && github.sha || needs.release.outputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate release and package KOReader plugin
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(bash scripts/koreader/package-release.sh "$TAG" "$RUNNER_TEMP")
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
       - name: Prepare image metadata
         id: image-meta
@@ -419,11 +437,10 @@ jobs:
           file: ./Dockerfile
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.release.outputs.version }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-          build-args: APP_VERSION=v${{ needs.release.outputs.version }}
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.VERSION }}
+          build-args: APP_VERSION=v${{ env.VERSION }}
           labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.created=${{ steps.image-meta.outputs.created }}
           cache-from: |
             type=gha,scope=container-image-yml-amd64
@@ -437,22 +454,44 @@ jobs:
           file: ./workers/read-aloud/Dockerfile
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-read-aloud-worker:${{ needs.release.outputs.version }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-read-aloud-worker:latest
-          build-args: APP_VERSION=v${{ needs.release.outputs.version }}
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-read-aloud-worker:${{ env.VERSION }}
+          build-args: APP_VERSION=v${{ env.VERSION }}
           labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.created=${{ steps.image-meta.outputs.created }}
           cache-from: type=gha,scope=release-read-aloud-worker
           cache-to: type=gha,mode=max,scope=release-read-aloud-worker
 
+      - name: Attach KOReader plugin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        run: gh release upload "$TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Promote the current stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_DIGEST: ${{ steps.build.outputs.digest }}
+          WORKER_DIGEST: ${{ steps.build-read-aloud-worker.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "$TAG" != "$latest" ]]; then
+            echo "Keeping latest on $latest." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          image="$REGISTRY/$IMAGE_NAME"
+          docker buildx imagetools create -t "$image-read-aloud-worker:latest" "$image-read-aloud-worker@$WORKER_DIGEST"
+          docker buildx imagetools create -t "$image:latest" "$image@$APP_DIGEST"
+          echo "Promoted $TAG to latest." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Enrich release notes
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ needs.release.outputs.tag }}
-          VERSION: ${{ needs.release.outputs.version }}
           SHA: ${{ github.sha }}
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -490,12 +529,11 @@ jobs:
       - name: Docker publish summary
         shell: bash
         env:
-          VERSION: ${{ needs.release.outputs.version }}
           SHA: ${{ github.sha }}
         run: |
           echo "## Docker Image Published" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Version:** \`${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Tags:** \`${VERSION}\`, \`latest\` (linux/amd64, linux/arm64)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Tags:** \`${VERSION}\` (linux/amd64, linux/arm64)" >> "$GITHUB_STEP_SUMMARY"
           echo "- **APP_VERSION baked:** \`v${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Read-aloud worker:** \`${VERSION}\`, \`latest\` (linux/amd64, linux/arm64)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Read-aloud worker:** \`${VERSION}\` (linux/amd64, linux/arm64)" >> "$GITHUB_STEP_SUMMARY"

@@ -8,6 +8,7 @@
  *
  * Reads GITHUB_RELEASES_REPO / GITHUB_RELEASES_TOKEN / APP_VERSION from server/.env.
  */
+import { DEFAULT_GITHUB_RELEASES_REPO } from '@bookorbit/types';
 import { readFileSync } from 'node:fs';
 
 import { Logger } from '@nestjs/common';
@@ -72,7 +73,7 @@ async function main(): Promise<void> {
     else tag = args[i];
   }
 
-  const repo = repoOverride ?? env.GITHUB_RELEASES_REPO ?? 'bookorbit/bookorbit';
+  const repo = repoOverride ?? env.GITHUB_RELEASES_REPO ?? DEFAULT_GITHUB_RELEASES_REPO;
   const token = env.GITHUB_RELEASES_TOKEN;
   const version = env.APP_VERSION;
 
