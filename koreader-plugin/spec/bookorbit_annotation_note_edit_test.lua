@@ -160,7 +160,6 @@ assertEqual(requests[2].changes[1].note, "missing", "send the requested text")
 assertEqual(#requests[2].keys, 2, "include the same-second sibling")
 assertEqual(requests[2].keysComplete, false, "no deletion inference on retries")
 assertEqual(recovered.uploaded, 1, "count the recovered payload")
-assertEqual(recovery.annKeysChecked, true, "the full check is remembered after the final upload")
 
 recovery = {}
 options.client.exchangeAnnotations = function() return {results = {}} end

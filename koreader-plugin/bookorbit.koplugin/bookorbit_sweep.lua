@@ -818,8 +818,8 @@ local function sidecarEntry(ctx, md5)
     local mtime = BookOrbitSidecar.sidecarMtime(book.file)
     if not mtime then return end
 
-    local check_uploads = ctx.interactive and (book.annWatermark or "") ~= ""
-        and (ctx.full_recheck or not book.annKeysChecked)
+    -- Only an explicit recheck should force network requests for unchanged uploads.
+    local check_uploads = ctx.recheck_uploads and ((book.annWatermark or "") ~= "" or (book.annCount or 0) > 0)
     local sidecar_changed = check_uploads or mtime ~= book.sidecarMtime or (ctx.server_pending and ctx.server_pending[md5]) == true
     local state_unknown = book.statusSyncedKnown ~= true or book.ratingSyncedKnown ~= true or book.reviewSyncedKnown ~= true
     local extract = nil
@@ -1373,6 +1373,7 @@ function BookOrbitSweep.run(opts)
         plugin = opts.plugin,
         -- An interactive run is no longer a reason on its own: "Sync all books"
         -- is incremental, and the full rematch is its own explicit action.
+        recheck_uploads = opts.full_recheck == true and opts.interactive == true,
         full_recheck = opts.full_recheck == true or state.global.needsFullRecheck or false,
         on_finish = opts.on_finish,
         counts = { books_matched = 0, page_stats = 0, annotations = 0, ann_applied = 0, ann_deleted = 0 },

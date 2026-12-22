@@ -156,6 +156,12 @@ function BookOrbitState:setMatched(md5, book_file_id, book_id, file, verified_ve
     book.annCount = book.annCount or 0
     book.matchVerifiedAt = os.time()
     book.matchVerifiedVersion = verified_version or (self.global and self.global.libraryVersion) or nil
+    -- An incompatible copy may have recorded its mtime without uploading anything.
+    if book.positionIncompatible and position_compatible ~= false then
+        book.sidecarMtime = nil
+        book.annSignature = nil
+        book.bmSignature = nil
+    end
     book.positionIncompatible = position_compatible == false or nil
     self.books[md5] = book
     self.unmatched[md5] = nil

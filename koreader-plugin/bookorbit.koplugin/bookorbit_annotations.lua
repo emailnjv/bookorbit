@@ -869,7 +869,6 @@ function BookOrbitAnnotations.exchangeBook(opts)
     local function rememberComplete()
         if upload_failed or result.had_errors or result.failed > 0 or result.unverified > 0 then return end
         if not keys_complete then return end
-        if checked_keys then book.annKeysChecked = true end
         BookOrbitAnnotations.rememberExchanged(book, opts.ann_signature)
     end
 

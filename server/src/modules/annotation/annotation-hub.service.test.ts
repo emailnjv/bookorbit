@@ -77,7 +77,7 @@ function makeService(rebuilderRegistered = false) {
   const rebuilder = { rebuildCanonicalPositions: vi.fn().mockResolvedValue({ rebuilt: true }) };
   const rebuilderRegistry = new DevicePositionRebuilderRegistry();
   if (rebuilderRegistered) rebuilderRegistry.register(rebuilder);
-  const libraryService = { findAccessibleLibraryIds: vi.fn().mockResolvedValue([3]) };
+  const libraryScope = { visibleIds: vi.fn().mockResolvedValue([3]) };
   const bookService = { verifyBookAccess: vi.fn().mockResolvedValue(undefined) };
   const koreaderDevices = {
     describeDevices: vi.fn().mockResolvedValue(new Map()),
@@ -89,7 +89,7 @@ function makeService(rebuilderRegistered = false) {
     syncRepo as never,
     conversionService as never,
     rebuilderRegistry,
-    libraryService as never,
+    libraryScope as never,
     bookService as never,
     koreaderDevices as never,
   );
@@ -101,7 +101,7 @@ function makeService(rebuilderRegistered = false) {
     conversionService,
     rebuilder,
     rebuilderRegistry,
-    libraryService,
+    libraryScope,
     bookService,
     koreaderDevices,
   };
@@ -109,6 +109,14 @@ function makeService(rebuilderRegistered = false) {
 
 describe('AnnotationHubService', () => {
   describe('countActive', () => {
+    it('includes visible managed libraries while preserving the user scope', async () => {
+      const { service, annotationRepo, libraryScope } = makeService();
+      libraryScope.visibleIds.mockResolvedValue([3, 42]);
+      await service.countActive(USER);
+      expect(libraryScope.visibleIds).toHaveBeenCalledWith(USER);
+      expect(annotationRepo.countHub).toHaveBeenCalledWith(10, { status: 'active', access: { ...ACCESS, libraryIds: [3, 42] } });
+    });
+
     it('counts the annotations the hub lists by default, excluding the trash', async () => {
       const { service, annotationRepo } = makeService();
 

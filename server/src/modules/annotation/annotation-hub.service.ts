@@ -14,10 +14,10 @@ import type {
 import { ANNOTATION_PURGE_PENDING_DEVICE_SYNC } from '@bookorbit/types';
 import { KoreaderDeviceDirectoryService, type KoreaderDeviceDescription } from '../../common/koreader-devices/koreader-device-directory.service';
 import { EXCHANGE_DEVICE_ID_PREFIX } from '../../common/utils/koreader-exchange-device.utils';
+import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { BookService } from '../book/book.service';
-import { LibraryService } from '../library/library.service';
 import { foldActivityWeeks, longestQuietWeeks } from './annotation-stats.utils';
 import { AnnotationConversionService } from './annotation-conversion.service';
 import { AnnotationExportService, type AnnotationExportFormat, type AnnotationExportResult } from './annotation-export.service';
@@ -49,7 +49,7 @@ export class AnnotationHubService {
     private readonly syncRepo: AnnotationSyncRepository,
     private readonly conversionService: AnnotationConversionService,
     private readonly rebuilderRegistry: DevicePositionRebuilderRegistry,
-    private readonly libraryService: LibraryService,
+    private readonly libraryScope: LibraryScopeService,
     private readonly bookService: BookService,
     private readonly koreaderDevices: KoreaderDeviceDirectoryService,
   ) {}
@@ -80,7 +80,8 @@ export class AnnotationHubService {
   // Highlights on books the user can no longer open (library access revoked, content rules) stay
   // stored but leave the hub, as they leave the Notebook; they come back with the access.
   private async access(user: RequestUser): Promise<HubAccess> {
-    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    // Highlights also belong to managed libraries such as Wallabag Articles.
+    const libraryIds = await this.libraryScope.visibleIds(user);
     return { libraryIds, contentFilters: user.isSuperuser ? undefined : user.contentFilters };
   }
 

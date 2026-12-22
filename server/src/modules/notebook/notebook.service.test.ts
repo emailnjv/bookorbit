@@ -84,14 +84,14 @@ function makeService(libraryIds = [1, 2]) {
     findReviews: vi.fn().mockResolvedValue([]),
     findLabels: vi.fn().mockImplementation((ids: number[]) => Promise.resolve(ids.map(labelRow))),
   };
-  const libraryService = { findAccessibleLibraryIds: vi.fn().mockResolvedValue(libraryIds) };
+  const libraryScope = { visibleIds: vi.fn().mockResolvedValue(libraryIds) };
   const coverStore = {
     facesFor: vi.fn((ids: number[]) =>
       Promise.resolve(new Map(ids.map((id) => [id, { coverVersion: `legacy:${at.toISOString()}`, coverAspectRatio: id === 6 ? '1/1' : '2/3' }]))),
     ),
   };
-  const service = new NotebookService(repo as never, libraryService as never, coverStore as never);
-  return { service, repo, libraryService, coverStore };
+  const service = new NotebookService(repo as never, libraryScope as never, coverStore as never);
+  return { service, repo, libraryScope, coverStore };
 }
 
 describe('NotebookService.entries', () => {
@@ -103,8 +103,9 @@ describe('NotebookService.entries', () => {
   });
 
   it('pages newest first by default with the scope, filters and one extra row', async () => {
-    const { service, repo } = makeService();
+    const { service, repo, libraryScope } = makeService();
     await service.entries(user, { hasNote: false, starred: true, q: '  50%  ' });
+    expect(libraryScope.visibleIds).toHaveBeenCalledWith(user);
     expect(repo.findEntryKeys).toHaveBeenCalledWith(
       { userId: 8, libraryIds: [1, 2], contentFilters: user.contentFilters },
       expect.objectContaining({

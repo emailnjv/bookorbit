@@ -23,11 +23,11 @@ import {
   type NotebookTrashResponse,
 } from '@bookorbit/types';
 
+import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import { buildSearchPattern } from '../../common/utils/accent-insensitive-search.utils';
 import { resolveTimeZone } from '../../common/utils/timezone.utils';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
-import { LibraryService } from '../library/library.service';
 import type {
   NotebookBooksQueryDto,
   NotebookEntriesQueryDto,
@@ -75,7 +75,7 @@ function inStatus(deletedAt: Date | null, status: LoadOptions['status']): boolea
 export class NotebookService {
   constructor(
     private readonly repo: NotebookRepository,
-    private readonly libraryService: LibraryService,
+    private readonly libraryScope: LibraryScopeService,
     private readonly coverStore: BookCoverStore,
   ) {}
 
@@ -231,7 +231,8 @@ export class NotebookService {
   }
 
   private async scope(user: RequestUser): Promise<NotebookScope> {
-    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    // Highlights also belong to managed libraries such as Wallabag Articles.
+    const libraryIds = await this.libraryScope.visibleIds(user);
     return { userId: user.id, libraryIds, contentFilters: user.isSuperuser ? undefined : user.contentFilters };
   }
 
