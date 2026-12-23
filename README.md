@@ -80,6 +80,8 @@ SETUP_BOOTSTRAP_TOKEN=     # one-time setup wizard token - openssl rand -hex 16
 
 If your local book folder is owned by a user other than UID 1000, also set `PUID` and `PGID` to match that owner. Getting these wrong is the most common cause of permission errors on first scan.
 
+If you use [Wallabag](docs/WALLABAG.md), set `WALLABAG_ENCRYPTION_KEY` in `.env`. For a new connection, generate it once with `openssl rand -hex 32`. Keep the existing key on upgrades. Only private-network servers need `WALLABAG_PRIVATE_URL`.
+
 Then start:
 
 ```bash

@@ -2,10 +2,18 @@
 
 ## Set up the integration
 
-1. Generate a key with `openssl rand -hex 32`. Set `WALLABAG_ENCRYPTION_KEY` in the server environment or the Docker Compose `.env` file. Keep the key with your backups. Changing it requires users to reconnect.
+1. Set `WALLABAG_ENCRYPTION_KEY` in the server environment or in `.env` beside `docker-compose.yml`. For a new installation, run `openssl rand -hex 32` once and paste the 64 hexadecimal characters as the value. Back up the key and reuse it on upgrades. Changing it requires users to reconnect.
 2. For a Wallabag server on a private network, set `WALLABAG_PRIVATE_URL` to the exact HTTPS base URL, including the port and any path prefix. Use a certificate trusted by the BookOrbit server. Redirects are disabled. External article images cannot use this exception.
 3. Apply the database migrations and restart the server. Grant the **Wallabag sync** permission to each participating user. Kobo requires its own sync permission and a paired device.
 4. Create an API client in Wallabag. Open **Settings > Wallabag** in BookOrbit and enter the base URL, client ID, client secret, username and password. BookOrbit uses the password to obtain tokens and stores encrypted credentials for refresh. Reconnect with the same account if authorization expires.
+
+### Apply Docker Compose settings
+
+The `app` service reads both settings. Leave `WALLABAG_PRIVATE_URL` empty for a public Wallabag instance. If you host Wallabag privately at `https://reader.example.org:8443/wallabag`, use that same URL in both `WALLABAG_PRIVATE_URL` and **Settings > Wallabag**.
+
+After editing `.env`, run `docker compose config --quiet` to check the Compose file without printing secrets. Run `docker compose up -d app` to apply the new environment. Check the last sync and preparation counts in **Articles**.
+
+Metadata, covers and EPUB preparation run automatically. No additional environment variable enables backfill. For optional [AI author detection](AI_PROVIDERS.md#article-author-detection), configure a vision model and budget separately. Set a distinct `AI_ENCRYPTION_KEY` if the provider requires stored credentials.
 
 ## Read and manage articles
 
@@ -63,13 +71,13 @@ Create a **read-only** API key with **Wallabag sync**. If limiting the key to se
 
 Run **Diagnose article access** in the Obsidian command palette. It sends only GET requests. It does not download EPUBs, modify notes or start a sync.
 
-| Result | Next check |
-| --- | --- |
-| 401 | Check the server URL, account and key validity. |
-| 403 | Verify the account permission, key grant and library selection. A valid account alone does not grant Wallabag access. |
-| 404 | Check the server version and API prefix. Older versions may lack just the access diagnostic. |
-| 200 without entries | Check the connection, last sync, filters, pending jobs and permissions on the private library. |
-| Articles visible without highlights | Check an article known to have highlights and the key's library scope. |
-| Download denied | Check the separate library download permission. |
+| Result                              | Next check                                                                                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 401                                 | Check the server URL, account and key validity.                                                                       |
+| 403                                 | Verify the account permission, key grant and library selection. A valid account alone does not grant Wallabag access. |
+| 404                                 | Check the server version and API prefix. Older versions may lack just the access diagnostic.                          |
+| 200 without entries                 | Check the connection, last sync, filters, pending jobs and permissions on the private library.                        |
+| Articles visible without highlights | Check an article known to have highlights and the key's library scope.                                                |
+| Download denied                     | Check the separate library download permission.                                                                       |
 
 `GET /api/v1/wallabag/access` reports the effective permission and library checks without exposing article content. `GET /api/v1/wallabag/articles` returns ready articles and old active versions. Use `includePending=true` to include entries without file IDs. Preserve the nullable `source` object for attribution. Never treat an unavailable or filtered record as a deletion in Obsidian.

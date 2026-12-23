@@ -21,8 +21,6 @@ services:
       POSTGRES_USER: ${POSTGRES_USER?required}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD?required}
       POSTGRES_DB: ${POSTGRES_DB?required}
-      WALLABAG_PRIVATE_URL: ${WALLABAG_PRIVATE_URL:-}
-      WALLABAG_ENCRYPTION_KEY: ${WALLABAG_ENCRYPTION_KEY:-}
       JWT_SECRET: ${JWT_SECRET?required}
       SETUP_BOOTSTRAP_TOKEN: ${SETUP_BOOTSTRAP_TOKEN?required}
       APP_URL: ${APP_URL?required}
@@ -34,6 +32,13 @@ services:
       BOOK_DOCK_PATH: ${BOOK_DOCK_PATH:-}
       LIBRARY_BROWSE_ROOT: ${LIBRARY_BROWSE_ROOT:-}
       DISABLE_LOCAL_AUTH: ${DISABLE_LOCAL_AUTH:-false}
+
+      # Wallabag (optional). See docs/WALLABAG.md.
+      # Required to connect. Generate once with `openssl rand -hex 32` and keep it across upgrades.
+      WALLABAG_ENCRYPTION_KEY: ${WALLABAG_ENCRYPTION_KEY:-}
+      # Only for private networks. Match the exact HTTPS base URL in Settings > Wallabag.
+      WALLABAG_PRIVATE_URL: ${WALLABAG_PRIVATE_URL:-}
+
       READ_ALOUD_WORKER_URL: ${READ_ALOUD_WORKER_URL:-}
       READ_ALOUD_WORKER_TOKEN: ${READ_ALOUD_WORKER_TOKEN:-}
       READ_ALOUD_WORKER_TOKEN_FILE: ${READ_ALOUD_WORKER_TOKEN_FILE:-}
