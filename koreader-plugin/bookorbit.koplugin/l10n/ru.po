@@ -5727,3 +5727,151 @@ msgstr "Автосинхронизация выключена"
 #: main.lua
 msgid "Auto sync on"
 msgstr "Автосинхронизация включена"
+
+#: bookorbit_article_sync.lua bookorbit_catalog_articles.lua
+msgid "Could not save article changes."
+msgstr "Не удалось сохранить изменения статей."
+
+#: bookorbit_article_sync.lua
+msgid "Some article changes could not sync. Check access and retry sync."
+msgstr "Не удалось синхронизировать часть изменений статей. Проверьте доступ и повторите синхронизацию."
+
+#: bookorbit_article_sync.lua
+msgid "Article changes"
+msgstr "Изменения статей"
+
+#: bookorbit_board_edit.lua
+msgid "Articles"
+msgstr "Статьи"
+
+#: bookorbit_board_edit.lua
+msgid "Your saved articles from Wallabag"
+msgstr "Ваши статьи из Wallabag"
+
+#: bookorbit_board_widgets.lua
+msgid "Archived articles"
+msgstr "Архивные статьи"
+
+#: bookorbit_board_widgets.lua
+msgid "Unread articles"
+msgstr "Непрочитанные статьи"
+
+#: bookorbit_board_widgets.lua
+msgid "All articles"
+msgstr "Все статьи"
+
+#: bookorbit_board_widgets.lua
+msgid "Favorite articles"
+msgstr "Избранные статьи"
+
+#: bookorbit_board_widgets.lua
+msgid "View all"
+msgstr "Показать все"
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "No articles in this filter."
+msgstr "По этому фильтру нет статей."
+
+#: bookorbit_board_widgets.lua
+msgid "Connect to BookOrbit to load articles."
+msgstr "Подключитесь к BookOrbit, чтобы загрузить статьи."
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Loading articles…"
+msgstr "Загрузка статей…"
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Connect Wallabag in BookOrbit to see articles."
+msgstr "Подключите Wallabag в BookOrbit, чтобы видеть статьи."
+
+#: bookorbit_catalog_articles.lua bookorbit_detail_view.lua
+msgid "Archived"
+msgstr "В архиве"
+
+#: bookorbit_catalog_articles.lua
+msgid "Favorites"
+msgstr "Избранное"
+
+#: bookorbit_catalog_articles.lua
+msgid "Compact"
+msgstr "Компактный"
+
+#: bookorbit_catalog_articles.lua
+msgid "Detailed"
+msgstr "Подробный"
+
+#: bookorbit_catalog_articles.lua
+msgid "Thumbnail"
+msgstr "Миниатюра"
+
+#: bookorbit_catalog_articles.lua
+msgid "Article filter"
+msgstr "Фильтр статей"
+
+#: bookorbit_catalog_articles.lua
+msgid "Article layout"
+msgstr "Вид статей"
+
+#: bookorbit_catalog_articles.lua
+msgid "Previous articles"
+msgstr "Предыдущие статьи"
+
+#: bookorbit_catalog_articles.lua
+msgid "Pending"
+msgstr "Ожидает"
+
+#: bookorbit_catalog_articles.lua
+msgid "No cached articles in this filter."
+msgstr "В кеше нет статей по этому фильтру."
+
+#: bookorbit_catalog_articles.lua
+msgid "More articles"
+msgstr "Ещё статьи"
+
+#: bookorbit_catalog_articles.lua
+msgid "Articles · %1"
+msgstr "Статьи · %1"
+
+#: bookorbit_catalog_articles.lua
+msgid "Articles require a compatible BookOrbit server."
+msgstr "Для статей нужен совместимый сервер BookOrbit."
+
+#: bookorbit_catalog_articles.lua
+msgid "Article access denied."
+msgstr "Нет доступа к статье."
+
+#: bookorbit_catalog_articles.lua
+msgid "Opening article…"
+msgstr "Открытие статьи…"
+
+#: bookorbit_catalog_board.lua
+msgid "Edit"
+msgstr "Изменить"
+
+#: bookorbit_catalog_detail.lua
+msgid "Favorite"
+msgstr "В избранное"
+
+#: bookorbit_catalog_detail.lua
+msgid "Remove favorite"
+msgstr "Убрать из избранного"
+
+#: bookorbit_catalog_detail.lua
+msgid "Archive"
+msgstr "В архив"
+
+#: bookorbit_catalog_detail.lua
+msgid "Mark unread"
+msgstr "Отметить непрочитанной"
+
+#: bookorbit_detail_data.lua
+msgid "Download unavailable"
+msgstr "Скачивание недоступно"
+
+#: bookorbit_main_menu.lua
+msgid "Pending article changes"
+msgstr "Изменения статей в очереди"
+
+#: bookorbit_main_menu.lua
+msgid "Article changes needing attention"
+msgstr "Изменения статей, требующие внимания"

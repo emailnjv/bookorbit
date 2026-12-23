@@ -194,6 +194,19 @@ assertEqual(captured_body.buckets, "1", "flags keep their query-string form")
 assertEqual(captured_body.not_on_device_filter, nil, "local flags stay out of the body")
 assertEqual(captured_body.on_device_filter, nil, "every local flag stays out of the body")
 
+filtered_client:catalogArticles("favorites", 4, 22)
+assertEqual(captured_method, "GET", "article list")
+assertEqual(captured_path, "/koreader/plugin/catalog/articles?before=22&filter=favorites&limit=4", "article pagination")
+filtered_client:catalogArticle(12, "original")
+assertEqual(captured_path, "/koreader/plugin/catalog/articles/12?variant=original", "article details")
+filtered_client:catalogEditArticle(12, "favorite", { value = false, baseVersion = 3, attempts = 4 })
+assertEqual(captured_method, "PUT", "article edit")
+assertEqual(captured_path, "/koreader/plugin/catalog/articles/12/state", "article state path")
+assertEqual(captured_body.value, false, "can remove favorite")
+assertEqual(captured_body.baseVersion, 3, "field version")
+assertEqual(captured_body.editedAt, require("rapidjson").null, "unreliable clock")
+assertEqual(captured_body.attempts, nil, "local retry state stays on device")
+
 local loopback_client = BookOrbitApi.new{
     server_url = "http://localhost:3000/api/v1",
 }

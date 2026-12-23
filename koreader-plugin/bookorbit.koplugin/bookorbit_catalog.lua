@@ -252,6 +252,7 @@ CatalogFocus.install(BookOrbitCatalog)
 CatalogThumbnails.install(BookOrbitCatalog)
 -- The list pages (books, authors, series, shelves, search) draw themselves.
 CatalogLists.install(BookOrbitCatalog)
+require("bookorbit_catalog_articles").install(BookOrbitCatalog)
 
 local Menu_recalculateDimen = Menu._recalculateDimen
 local Menu_updateItems = Menu.updateItems
@@ -472,7 +473,11 @@ end
 function BookOrbitCatalog:refreshCurrent()
     self.thumbnail_failures = {}
     local context = self.current_context or {}
-    if context.kind == "books" then
+    if context.kind == "articles" then
+        return self:loadArticles(context.filter, context.before, context.history, false)
+    elseif context.kind == "detail" and context.detail and context.detail.article then
+        return self:openArticle(context.detail.article)
+    elseif context.kind == "books" then
         self:evictCachedCovers(context.books)
         local params = cloneParams(context.params or {})
         params.page = context.page or 1
@@ -854,6 +859,7 @@ function BookOrbitCatalog:switchTo(title, item_table, context, push)
             -- Where the cursor was when this page was left, so returning to it
             -- lands back on the row the reader was working in.
             focus = self:captureFocus(),
+            article_page = self.current_context.kind == "articles" and self.page or nil,
         })
     end
     self:updateReturnPath()
@@ -2384,7 +2390,9 @@ function BookOrbitCatalog:onLastPage()
 end
 
 function BookOrbitCatalog:onMenuSelect(item)
-    if item.kind == "section" then
+    if item.kind == "article" or (item.kind and item.kind:match("^article%-")) then
+        self:articleAction(item)
+    elseif item.kind == "section" then
         self:loadSection(item.section)
     elseif item.kind == "dashboard-book" then
         -- Continue-reading heroes resume the book directly when it is on the
@@ -2464,8 +2472,14 @@ function BookOrbitCatalog:onReturn()
         if self.bulkHandleContextChange then
             self:bulkHandleContextChange(self.current_context)
         end
+        if self.current_context.kind == "articles" then
+            previous.item_table = self:articleItems(self.current_context)
+        end
         self:resetTitleBar(previous.title, previous.subtitle or "")
         self:switchItemTable(previous.title, previous.item_table, nil, nil, previous.subtitle or "")
+        if previous.article_page and previous.article_page > 1 then
+            self:onGotoPage(math.min(previous.article_page, self.page_num or 1))
+        end
         if self.current_context.kind == "books" then
             self:scheduleThumbnailDownloads(self.current_context.books or {})
         elseif self.current_context.kind == "detail" then

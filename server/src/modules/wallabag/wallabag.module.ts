@@ -1,3 +1,4 @@
+import { ArticleCatalogService } from './article-catalog.service';
 import { Module } from '@nestjs/common';
 import { UserModule } from '../user/user.module';
 import { MetadataModule } from '../metadata/metadata.module';
@@ -14,6 +15,7 @@ import { WallabagClientService } from './wallabag-client.service';
 @Module({
   imports: [UserModule, MetadataModule, BookCoverStoreModule, ArticleDetectionModule],
   controllers: [WallabagController, ArticleJobsController],
-  providers: [WallabagClientService, WallabagRepository, WallabagService, ArticleWorker, ArticleMetadata, ArticleRecovery],
+  exports: [ArticleCatalogService],
+  providers: [ArticleCatalogService, WallabagClientService, WallabagRepository, WallabagService, ArticleWorker, ArticleMetadata, ArticleRecovery],
 })
 export class WallabagModule {}

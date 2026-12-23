@@ -702,6 +702,10 @@ function DetailData.build(catalog, context, now)
         downloading = context.downloading,
     }, d.usable, d.other)
 
+    d.article = detail.article
+    if d.article and not d.article.canDownload and not d.on_device then
+        d.primary = { kind = "none", icon = "x", labels = { _("Download unavailable") } }
+    end
     d.pager = DetailData.pager(catalog:detailListPosition())
     d.back = context.back_label
     return d

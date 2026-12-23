@@ -996,6 +996,71 @@ BoardWidgets.shelfTitle = function(props)
     return f and f() or _("Shelf")
 end
 
+local articleTitles = {
+    unread = _("Unread articles"), archived = _("Archived articles"),
+    favorites = _("Favorite articles"), all = _("All articles"),
+}
+
+W.articles = function(ctx, w, hh, props)
+    local pad, iw = px(12), w - 2 * px(12)
+    local filter = props.filter or "unread"
+    local page = ctx.d.articles and ctx.d.articles[filter]
+    local rows = page and page.rows or {}
+    local compact, thumb = props.layout == "compact", props.layout == "thumbnail"
+    local avail = hh - pad * 2 - lh1(13) - px(6)
+    local min_h = compact and math.max(px(36), lh1(14) + px(8)) or math.max(px(54), lh1(14) + lh1(12) + px(13))
+    local n = math.min(#rows, math.floor(avail / min_h))
+    local all = hstack({ gap = px(2) }, { text(_("View all"), { s = 13, b = true }), icon("chevron-right", px(15)) })
+    local parts = { head(iw, articleTitles[filter], all), space(nil, px(6)) }
+    if n < 1 then
+        local label = _("No articles in this filter.")
+        if not page then label = ctx.d.loading and _("Loading articles…") or _("Connect to BookOrbit to load articles.")
+        elseif not page.connected then label = _("Connect Wallabag in BookOrbit to see articles.") end
+        table.insert(parts, hint(label, iw, avail, { sizes = { 13, 12, 11 } }))
+    else
+        local rh = math.min(min_h + px(10), math.floor(avail / n))
+        local covers = {}
+        for i = 1, n do
+            local a = rows[i]
+            local tail = {}
+            if a.pending then table.insert(tail, icon("refresh-cw", px(13))) end
+            if not a.on_device then table.insert(tail, icon("download", px(14))) end
+            if a.progressPercentage and a.progressPercentage > 0 then
+                table.insert(tail, text(BoardData.pctLabel(a), { s = 12, b = true }))
+            end
+            local right = #tail > 0 and hstack({ gap = px(4) }, tail)
+            local cw = thumb and math.floor((rh - px(10)) * 2 / 3) or 0
+            local tw = iw - (thumb and cw + px(8) or 0) - (right and right:getSize().w + px(8) or 0)
+            local lines = { text((a.favorite and "★ " or "") .. a.title, { s = 14, b = true, w = tw, data = true }) }
+            if not compact then
+                local meta = a.publisher or ""
+                if a.publishedDate then meta = meta .. (meta ~= "" and " · " or "") .. a.publishedDate end
+                if meta ~= "" then
+                    table.insert(lines, space(nil, px(2)))
+                    table.insert(lines, text(meta, { s = 12, col = INK.g4, w = tw, data = true }))
+                end
+                if (a.progressPercentage or 0) > 0 then
+                    table.insert(lines, space(nil, px(3)))
+                    table.insert(lines, bar(tw, px(3), a.progressPercentage, { track = INK.gc, fill = INK.black }))
+                end
+            end
+            local sep = i > 1 and math.max(1, px(0.75)) or 0
+            if sep > 0 then table.insert(parts, rect(iw, sep, INK.gc)) end
+            local row = hstack({ w = iw, h = rh - sep, gap = px(8) }, {
+                thumb and cover(ctx, a, cw, rh - px(10), { border = thin() }) or false,
+                vstack({ w = tw }, lines), right,
+            })
+            table.insert(parts, BoardUI.hit(row, { kind = "article", article = a }))
+            if thumb then table.insert(covers, a) end
+        end
+        if thumb and ctx.d.online and ctx.menu and not ctx.menu.board_edit then
+            ctx.menu:scheduleThumbnailDownloads(covers)
+        end
+    end
+    table.insert(parts, flex(0))
+    return vstack({ w = w, h = hh, pad = pad }, parts)
+end
+
 W.shelf = function(ctx, w, hh, props, item)
     local d = ctx.d
     local pad = px(12)

@@ -349,6 +349,7 @@ function makeService(
     koreaderService as never,
     pluginService as never,
     authorImageStorage as never,
+    { assertDownload: vi.fn() } as never,
     undefined,
     achievementService as never,
   );

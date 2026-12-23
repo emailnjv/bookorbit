@@ -537,7 +537,11 @@ end
 
 function CatalogDetail:detailMenuItems(d, detail)
     local items = {}
-    if d.status == "read" then
+    if detail.article then
+        local a = detail.article
+        table.insert(items, { icon = "star", label = a.favorite and _("Remove favorite") or _("Favorite"), action = { kind = "article-edit", field = "favorite" } })
+        table.insert(items, { icon = "bookmark", label = a.archived and _("Mark unread") or _("Archive"), action = { kind = "article-edit", field = "archived" } })
+    elseif d.status == "read" then
         table.insert(items, { icon = "rotate-ccw", label = _("Mark as unread"), action = { kind = "status", value = "unread" } })
     else
         table.insert(items, { icon = "book-check", label = _("Mark as read"), action = { kind = "status", value = "read" } })
@@ -670,6 +674,9 @@ function CatalogDetail:detailRun(action, region, hold)
         if context.detail_shelf == action.value then return end
         context.detail_shelf = action.value
         return self:updateItems(nil, true)
+    elseif kind == "article-edit" and detail.article then
+        context.detail_sheet = nil
+        return self:changeArticle(action.field)
     elseif kind == "verdict" then
         return self:detailSetSheet("verdict")
     elseif kind == "page" then

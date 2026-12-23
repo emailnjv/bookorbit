@@ -191,6 +191,10 @@ export class WallabagRepository {
         .update(e)
         .set({
           archived: dto.archived ?? undefined,
+          archivedVersion: dto.archived == null ? undefined : sql`${e.archivedVersion}+1`,
+          archivedUpdatedAt: dto.archived == null ? undefined : new Date(),
+          favoriteVersion: dto.favorite == null ? undefined : sql`${e.favoriteVersion}+1`,
+          favoriteUpdatedAt: dto.favorite == null ? undefined : new Date(),
           favorite: dto.favorite ?? undefined,
           tags: dto.tags ? [...new Set(dto.tags.map((t) => t.trim()).filter(Boolean))].sort() : undefined,
           dirty: true,
@@ -306,7 +310,13 @@ export class WallabagRepository {
   async captureFinished(userId: number) {
     await this.db
       .update(e)
-      .set({ archived: true, dirty: true, revision: sql`${e.revision}+1` })
+      .set({
+        archived: true,
+        archivedVersion: sql`${e.archivedVersion}+1`,
+        archivedUpdatedAt: new Date(),
+        dirty: true,
+        revision: sql`${e.revision}+1`,
+      })
       .from(status)
       .where(and(statusJoin, eq(e.userId, userId), eq(e.archived, false), eq(status.status, 'read')));
   }
@@ -346,7 +356,12 @@ export class WallabagRepository {
       const changed = entry.digest !== previous.digest || entry.leadImage !== previous.leadImage || !isDeepStrictEqual(entry.source, previous.source);
       const [row] = await tx
         .update(e)
-        .set({ ...values, ...(changed ? { job: 'queued' as const, attempts: 0, nextRun: new Date(), claimToken: null, staged: null } : {}) })
+        .set({
+          ...values,
+          ...(state.favorite !== previous.favorite ? { favoriteVersion: sql`${e.favoriteVersion}+1`, favoriteUpdatedAt: null } : {}),
+          ...(state.archived !== previous.archived ? { archivedVersion: sql`${e.archivedVersion}+1`, archivedUpdatedAt: null } : {}),
+          ...(changed ? { job: 'queued' as const, attempts: 0, nextRun: new Date(), claimToken: null, staged: null } : {}),
+        })
         .where(and(scope(userId, previous.bookId), eq(e.revision, previous.revision)))
         .returning({ id: e.bookId });
       if (!row) throw new ConflictException('Article changed during sync');

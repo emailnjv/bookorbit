@@ -34,6 +34,8 @@ BoardEdit.LIBRARY = {
     { type = "toggles", name = function() return _("Quick settings") end, desc = function() return _("Wi-Fi, light, night mode, rotate, sync") end, sizes = { "M", "S" }, tab = "device", new = true },
     { type = "records", name = function() return _("Reading records") end, desc = function() return _("Your longest and average sessions") end, sizes = { "L", "M" }, tab = "stats", new = true },
     { type = "hours", name = function() return _("When you read") end, desc = function() return _("Your reading by hour of the day") end, sizes = { "M", "L" }, tab = "stats", new = true },
+    { type = "articles", name = function() return _("Articles") end, desc = function() return _("Your saved articles from Wallabag") end,
+        sizes = { "XL", "L" }, tab = "library", props = { filter = "unread", layout = "detailed" } },
     { type = "shelf", name = function() return _("Finished this year") end, desc = function() return _("Covers of the books you finished") end, sizes = { "L", "XL" }, tab = "stats", new = true, props = { source = "finished" } },
     { type = "shelf", name = function() return _("Pick back up") end, desc = function() return _("Books you put down a while ago") end, sizes = { "XL", "L" }, tab = "library", new = true, props = { source = "pick-back-up" } },
     { type = "shelf", name = function() return _("Want to read") end, desc = function() return _("Books waiting for their turn") end, sizes = { "L", "XL" }, tab = "library", new = true, props = { source = "want-to-read" } },
@@ -206,8 +208,12 @@ end
 function BoardEdit:boardRefreshIfMissing()
     self:updateItems(nil, true)
     local body = self.current_context and self.current_context.dashboard
-    local sources, names = self:boardSources()
+    local sources, names, articles = self:boardSources()
     local missing = body == nil
+    for filter, thumbnails in pairs(articles or {}) do
+        local page = body and body.boardArticles and body.boardArticles[filter]
+        if not page or (thumbnails and not page.thumbnails) then missing = true end
+    end
     for source in pairs(sources) do
         if source ~= "in-progress" and not (body and type(body.boardShelves) == "table" and body.boardShelves[source]) then missing = true end
     end
@@ -233,6 +239,8 @@ function BoardEdit:boardEditRun(action)
     local kind = action.kind
     if kind == "edit-done" then
         return self:boardExitEdit()
+    elseif kind == "edit-articles" then
+        return self:configureArticles(items[edit.selected])
     elseif kind == "edit-select" then
         edit.selected = edit.selected == action.index and nil or action.index
     elseif kind == "edit-move" then
@@ -313,6 +321,10 @@ function BoardEdit:boardEditRun(action)
         edit.sheet = false
         edit.selected = #items
         edit.changed = true
+        if item.type == "articles" then
+            self:updateItems(nil, true)
+            return self:configureArticles(item)
+        end
     elseif kind == "edit-pages" then
         return self:boardShowPagesMenu()
     end

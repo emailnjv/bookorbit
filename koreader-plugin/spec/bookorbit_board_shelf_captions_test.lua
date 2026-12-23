@@ -10,7 +10,7 @@ package.loaded["device"] = { screen = {
     getDPI = function() return 300 end,
 } }
 package.loaded["bookorbit_board_store"] = { shelfKey = function(props) return props.source end }
-package.loaded["bookorbit_board_data"] = {}
+package.loaded["bookorbit_board_data"] = { pctLabel = function() return "17%" end }
 local Metrics = require("bookorbit_board_metrics")
 local function node(w, h, children, label)
     return { w = w, h = h, children = children, label = label,
@@ -39,7 +39,9 @@ package.loaded["bookorbit_board_ui"] = {
     space = function(w, h) return node(w or 0, h or 0) end,
     flex = function() return node(0, 0) end,
     cover = function(_, w, h) assert(w > 0 and h > 0) return node(w, h) end,
-    hit = function(child) return child end,
+    hit = function(child, action) child.action = action; return child end,
+    rect = function(w, h) return node(w, h) end,
+    bar = function(w, h) assert(w > 0); return node(w, h) end,
     spread = function(w, left, right, h) return node(w, h, { left, right }) end,
     vstack = function(options, items) return stack(options, items, true) end,
     hstack = function(options, items) return stack(options, items, false) end,
@@ -50,6 +52,16 @@ local book = { id = "book", title = "A visible book title", authors = { "An auth
 for _, scale in ipairs(Metrics.UI_SCALES) do
     Metrics.setUserScale(scale)
     for _, size in ipairs({ { 580, 384, 2 }, { 580, 440, 2 }, { 1180, 440, 4 }, { 1180, 440, 2 }, { Metrics.px(240), Metrics.px(178), 2 } }) do
+        for _, filter in ipairs({ "unread", "favorites", "archived", "all" }) do
+            for _, layout in ipairs({ "compact", "detailed", "thumbnail" }) do
+                local a = { title = string.rep("Long title ", 12), bookId = 1, favorite = true, pending = true,
+                    publisher = "Publisher", publishedDate = "2026-12-01", progressPercentage = 17 }
+                local b = { title = "Missing metadata", bookId = 2, on_device = true }
+                local page = { connected = true, rows = { a, b, b, b, b, b } }
+                local result = Widgets.W.articles({ d = { articles = { [filter] = page } } }, size[1], size[2], { filter = filter, layout = layout })
+                assert(result.children[3].action.article == a, "row opens the correct article")
+            end
+        end
         for _, source in ipairs(sources) do
             local result = Widgets.W.shelf({ d = { online = true, goal = { year = 2026 },
                 shelves = { [source] = { book, book, book, book } } } }, size[1], size[2], { source = source }, { cw = size[3] })

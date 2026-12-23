@@ -520,6 +520,7 @@ export interface KoreaderAchievementSummary {
 }
 
 export interface KoreaderCatalogDashboardResponse {
+  articlesAllowed?: boolean;
   generatedAt: string;
   username: string;
   displayName: string;
@@ -606,7 +607,57 @@ export type KoreaderPluginCapability =
   | "catalogPublishedSort"
   | "sidecarState"
   | "annotationPendingBooks"
-  | "catalogBooksQuery";
+  | "catalogBooksQuery"
+  | "catalogArticles";
+
+export const KOREADER_ARTICLE_FILTERS = ["unread", "favorites", "archived", "all"] as const;
+export type KoreaderArticleFilter = (typeof KOREADER_ARTICLE_FILTERS)[number];
+export type KoreaderArticleField = "archived" | "favorite";
+
+export interface KoreaderArticle {
+  bookId: number;
+  fileId: number;
+  title: string;
+  publisher: string | null;
+  publishedDate: string | null;
+  updatedAt: string | null;
+  thumbnailUrl: string | null;
+  progressPercentage: number | null;
+  favorite: boolean;
+  archived: boolean;
+  favoriteVersion: number;
+  archivedVersion: number;
+}
+
+export interface KoreaderArticlePage {
+  articles: KoreaderArticle[];
+  nextBefore: number | null;
+  serverTime: string;
+  canDownload: boolean;
+  connected: boolean;
+}
+
+export interface KoreaderArticleDetail {
+  article: KoreaderArticle & { tags: string[] };
+  book: KoreaderCatalogBookDetail;
+  serverTime: string;
+  canDownload: boolean;
+}
+
+export interface KoreaderArticleEdit {
+  field: KoreaderArticleField;
+  value: boolean;
+  baseVersion: number;
+  editedAt: string | null;
+}
+
+export interface KoreaderArticleResult {
+  field: KoreaderArticleField;
+  value: boolean;
+  version: number;
+  editedAt: string | null;
+  outcome: "applied" | "unchanged" | "keptServer";
+}
 
 export interface KoreaderPluginVersionInfo {
   pluginVersion: string;

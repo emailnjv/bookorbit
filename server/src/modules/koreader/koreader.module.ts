@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { WallabagModule } from '../wallabag/wallabag.module';
 import { CommonModule } from '../../common/common.module';
 import { AchievementModule } from '../achievement/achievement.module';
 import { AppSettingsModule } from '../app-settings/app-settings.module';
@@ -43,6 +44,7 @@ import { KoreaderSyncEstimateCleanupService } from './koreader-sync-estimate-cle
 @Module({
   imports: [
     CommonModule,
+    WallabagModule,
     UserModule,
     UserBookNoteModule,
     UserBookStatusModule,

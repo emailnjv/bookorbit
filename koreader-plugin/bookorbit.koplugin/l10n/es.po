@@ -5619,3 +5619,151 @@ msgstr "Sincronización automática desactivada"
 #: main.lua
 msgid "Auto sync on"
 msgstr "Sincronización automática activada"
+
+#: bookorbit_article_sync.lua bookorbit_catalog_articles.lua
+msgid "Could not save article changes."
+msgstr "No se pudieron guardar los cambios en los artículos."
+
+#: bookorbit_article_sync.lua
+msgid "Some article changes could not sync. Check access and retry sync."
+msgstr "No se pudieron sincronizar algunos cambios. Comprueba el acceso y vuelve a sincronizar."
+
+#: bookorbit_article_sync.lua
+msgid "Article changes"
+msgstr "Cambios en artículos"
+
+#: bookorbit_board_edit.lua
+msgid "Articles"
+msgstr "Artículos"
+
+#: bookorbit_board_edit.lua
+msgid "Your saved articles from Wallabag"
+msgstr "Tus artículos guardados en Wallabag"
+
+#: bookorbit_board_widgets.lua
+msgid "Archived articles"
+msgstr "Artículos archivados"
+
+#: bookorbit_board_widgets.lua
+msgid "Unread articles"
+msgstr "Artículos sin leer"
+
+#: bookorbit_board_widgets.lua
+msgid "All articles"
+msgstr "Todos los artículos"
+
+#: bookorbit_board_widgets.lua
+msgid "Favorite articles"
+msgstr "Artículos favoritos"
+
+#: bookorbit_board_widgets.lua
+msgid "View all"
+msgstr "Ver todos"
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "No articles in this filter."
+msgstr "No hay artículos con este filtro."
+
+#: bookorbit_board_widgets.lua
+msgid "Connect to BookOrbit to load articles."
+msgstr "Conéctate a BookOrbit para cargar artículos."
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Loading articles…"
+msgstr "Cargando artículos…"
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Connect Wallabag in BookOrbit to see articles."
+msgstr "Conecta Wallabag en BookOrbit para ver artículos."
+
+#: bookorbit_catalog_articles.lua bookorbit_detail_view.lua
+msgid "Archived"
+msgstr "Archivados"
+
+#: bookorbit_catalog_articles.lua
+msgid "Favorites"
+msgstr "Favoritos"
+
+#: bookorbit_catalog_articles.lua
+msgid "Compact"
+msgstr "Compacto"
+
+#: bookorbit_catalog_articles.lua
+msgid "Detailed"
+msgstr "Detallado"
+
+#: bookorbit_catalog_articles.lua
+msgid "Thumbnail"
+msgstr "Miniatura"
+
+#: bookorbit_catalog_articles.lua
+msgid "Article filter"
+msgstr "Filtro de artículos"
+
+#: bookorbit_catalog_articles.lua
+msgid "Article layout"
+msgstr "Diseño de artículos"
+
+#: bookorbit_catalog_articles.lua
+msgid "Previous articles"
+msgstr "Artículos anteriores"
+
+#: bookorbit_catalog_articles.lua
+msgid "Pending"
+msgstr "Pendiente"
+
+#: bookorbit_catalog_articles.lua
+msgid "No cached articles in this filter."
+msgstr "No hay artículos en caché con este filtro."
+
+#: bookorbit_catalog_articles.lua
+msgid "More articles"
+msgstr "Más artículos"
+
+#: bookorbit_catalog_articles.lua
+msgid "Articles · %1"
+msgstr "Artículos · %1"
+
+#: bookorbit_catalog_articles.lua
+msgid "Articles require a compatible BookOrbit server."
+msgstr "Los artículos requieren un servidor BookOrbit compatible."
+
+#: bookorbit_catalog_articles.lua
+msgid "Article access denied."
+msgstr "Acceso al artículo denegado."
+
+#: bookorbit_catalog_articles.lua
+msgid "Opening article…"
+msgstr "Abriendo artículo…"
+
+#: bookorbit_catalog_board.lua
+msgid "Edit"
+msgstr "Editar"
+
+#: bookorbit_catalog_detail.lua
+msgid "Favorite"
+msgstr "Añadir a favoritos"
+
+#: bookorbit_catalog_detail.lua
+msgid "Remove favorite"
+msgstr "Quitar de favoritos"
+
+#: bookorbit_catalog_detail.lua
+msgid "Archive"
+msgstr "Archivar"
+
+#: bookorbit_catalog_detail.lua
+msgid "Mark unread"
+msgstr "Marcar como no leído"
+
+#: bookorbit_detail_data.lua
+msgid "Download unavailable"
+msgstr "Descarga no disponible"
+
+#: bookorbit_main_menu.lua
+msgid "Pending article changes"
+msgstr "Cambios en artículos pendientes"
+
+#: bookorbit_main_menu.lua
+msgid "Article changes needing attention"
+msgstr "Cambios en artículos que requieren atención"

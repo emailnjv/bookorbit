@@ -44,6 +44,16 @@ The plugin extends KOReader's live menu order to keep its Tools entry below Cali
 
 Settings > About & updates checks for plugin updates; an available update also shows in the BookOrbit menu. Sync status shows whether sync is working, recent sync activity, and Technical details for bug reports.
 
+## Articles
+
+Connect Wallabag in BookOrbit and use a server that advertises `catalogArticles`. In KOReader, hold a dashboard widget to enter **Customize**, then choose **Add widget → Library → Articles**. Select **Unread**, **Favorites**, **Archived** or **All**, then choose **Compact**, **Detailed** or **Thumbnail**. Add more widgets to keep different lists side by side. In Customize, select a widget and tap **Edit** to change its filter or layout.
+
+**View all** opens a paged list. Switching filters there leaves the dashboard unchanged. Tap a title to see details, download its EPUB when permitted or resume reading. Use the star to favorite an article and the status button to archive it or mark it unread. Both actions are also in the details menu.
+
+Offline, you can read downloaded articles and browse cached pages. A sync icon marks pending edits. Changes survive a restart and sync when Wi-Fi returns if auto sync is enabled. Use manual sync to send them sooner or retry a failed change. The queue keeps up to 256 articles per account and reports a save error if all slots contain pending changes.
+
+BookOrbit resolves favorite and archive edits separately. The latest reliable edit wins. If the same field changed elsewhere and timing is uncertain, BookOrbit keeps its current value. BookOrbit sends accepted changes to Wallabag during its next sync.
+
 ## How syncing works
 
 - With auto sync on: progress pulls on open (with conflict prompts), pushes every N page turns (debounced, skipped offline), and the whole book state (progress, highlights, status, rating, reading time) uploads from live memory on close and suspend.

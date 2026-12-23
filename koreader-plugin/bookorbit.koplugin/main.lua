@@ -51,7 +51,7 @@ local BookOrbitSidecar = require("bookorbit_sidecar")
 local BookOrbitSweep = require("bookorbit_sweep")
 local BookOrbitUpdater = require("bookorbit_updater")
 
-local PLUGIN_VERSION = "2.7.0"
+local PLUGIN_VERSION = "2.7.1"
 
 local SYNC_STRATEGY = {
     PROMPT = 1,
@@ -198,6 +198,7 @@ function BookOrbit:init()
     self:onStart()
     UIManager:scheduleIn(5, function()
         self:requestLifecycleOutboxDrain("startup")
+        self:syncArticles("startup")
         self:requestUpdateCheck(false, "startup")
     end)
 end
@@ -1234,6 +1235,18 @@ function BookOrbit:browseCatalog(prefer_cached_dashboard)
     self:openCatalogBrowser(prefer_cached_dashboard == true)
 end
 
+function BookOrbit:articleCounts()
+    if not self:isLoggedIn() then return 0, 0 end
+    return require("bookorbit_article_outbox").forAccount(self:newClient()):count()
+end
+
+function BookOrbit:syncArticles(source)
+    if not self:isLoggedIn() then return end
+    if source ~= "manual" and source ~= "edit" and not self.settings.auto_sync then return end
+    if self:articleCounts() == 0 then return end
+    require("bookorbit_article_sync").request(self, source, SYNC_JOB_PRIORITY)
+end
+
 -- Manual sync triggers
 
 function BookOrbit:startSweep(opts)
@@ -1242,6 +1255,7 @@ function BookOrbit:startSweep(opts)
         return
     end
     self:requestLifecycleOutboxDrain("manual", true)
+    self:syncArticles("manual")
     self:requestSweep(true, "manual", opts)
 end
 
@@ -1277,6 +1291,7 @@ function BookOrbit:onBookOrbitSyncBook(opts)
     end
 
     self:requestLifecycleOutboxDrain("manual", true)
+    self:syncArticles("manual")
     self:requestManualBookSync(snap, opts)
 end
 
@@ -1348,6 +1363,7 @@ function BookOrbit:_onNetworkConnected()
     UIManager:scheduleIn(0.5, function()
         if self:shouldSkipAutoSyncOffline("network_connected") then return end
         self:requestLifecycleOutboxDrain("network_connected")
+        self:syncArticles("network_connected")
         self:requestProgressPull(false, false, "network_connected")
         self:requestUpdateCheck(false, "network_connected")
     end)

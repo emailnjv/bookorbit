@@ -196,8 +196,15 @@ function CatalogDashboard:dashboardRootFetch(opts)
 
         -- The board asks only for the shelves and names its pages show. A
         -- source that failed is left empty rather than failing the dashboard.
-        local sources, names = {}, {}
-        if self.boardSources then sources, names = self:boardSources() end
+        local sources, names, articles = {}, {}, {}
+        if self.boardSources then sources, names, articles = self:boardSources() end
+        self.articles_denied = body.articlesAllowed == false
+        if not self.articles_denied and articles and next(articles) then
+            local pages, article_err = self:fetchArticlePreviews(articles, cached, opts)
+            if article_err or not requestIsCurrent() then return nil, "cancelled" end
+            if self.articles_denied then body.articlesAllowed = false end
+            body.boardArticles = pages
+        end
         body.boardShelves = {}
         for key, props in pairs(sources) do
             if not requestIsCurrent() then return nil, "cancelled" end

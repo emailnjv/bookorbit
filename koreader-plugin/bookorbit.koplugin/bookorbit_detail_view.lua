@@ -241,6 +241,17 @@ end
 -- Stars, then the status pill; the stars shrink and the pill loses its icon
 -- before anything collides.
 local function verdictRow(d, w)
+    if d.article then
+        local a = d.article
+        local fav = icon("star", px(24), { sw = 2, fill = a.favorite })
+        local status = pill({ kind = "outline", label = a.archived and _("Archived") or _("Unread"), h = px(36), s = 13 })
+        return hstack({ w = w, gap = px(8) }, {
+            region(fav, { kind = "article-edit", field = "favorite" }, "verdict"),
+            a.pending and icon("refresh-cw", px(15)) or false,
+            flex(0),
+            region(status, { kind = "article-edit", field = "archived" }, "verdict", "status-pill"),
+        })
+    end
     local function build(star, no_icon, live)
         local stars = starsRow(d, px(star), px(star >= 20 and 4 or 3), live and "verdict" or nil)
         local status = statusPill(d, { h = px(36), s = 13, no_icon = no_icon })

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookorbit.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookorbit/bookorbit/issues\n"
-"POT-Creation-Date: 2026-11-25 00:19+0000\n"
+"POT-Creation-Date: 2026-12-23 06:24+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -160,6 +160,18 @@ msgstr ""
 
 #: bookorbit_activity.lua bookorbit_menu_sheet.lua
 msgid "Sync failed"
+msgstr ""
+
+#: bookorbit_article_sync.lua bookorbit_catalog_articles.lua
+msgid "Could not save article changes."
+msgstr ""
+
+#: bookorbit_article_sync.lua
+msgid "Some article changes could not sync. Check access and retry sync."
+msgstr ""
+
+#: bookorbit_article_sync.lua
+msgid "Article changes"
 msgstr ""
 
 #. TRANSLATORS: weekday, day of the month, then the month as it reads inside a date.
@@ -751,6 +763,14 @@ msgstr ""
 
 #: bookorbit_board_edit.lua
 msgid "Your reading by hour of the day"
+msgstr ""
+
+#: bookorbit_board_edit.lua
+msgid "Articles"
+msgstr ""
+
+#: bookorbit_board_edit.lua
+msgid "Your saved articles from Wallabag"
 msgstr ""
 
 #: bookorbit_board_edit.lua
@@ -1453,6 +1473,42 @@ msgid "Shelf"
 msgstr ""
 
 #: bookorbit_board_widgets.lua
+msgid "Archived articles"
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "Unread articles"
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "All articles"
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "Favorite articles"
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "View all"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "No articles in this filter."
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "Connect to BookOrbit to load articles."
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Loading articles…"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Connect Wallabag in BookOrbit to see articles."
+msgstr ""
+
+#: bookorbit_board_widgets.lua
 msgid "Finished in %1"
 msgstr ""
 
@@ -2051,7 +2107,8 @@ msgstr ""
 msgid "Refreshing..."
 msgstr ""
 
-#: bookorbit_catalog.lua bookorbit_catalog_detail.lua
+#: bookorbit_catalog.lua bookorbit_catalog_articles.lua
+#: bookorbit_catalog_detail.lua
 msgid "Offline cache"
 msgstr ""
 
@@ -2120,7 +2177,7 @@ msgstr ""
 msgid "Part of a name"
 msgstr ""
 
-#: bookorbit_catalog.lua
+#: bookorbit_catalog.lua bookorbit_catalog_articles.lua
 msgid "Filter"
 msgstr ""
 
@@ -2168,7 +2225,8 @@ msgstr ""
 msgid "Title, author, series or ISBN"
 msgstr ""
 
-#: bookorbit_catalog.lua bookorbit_catalog_lists.lua bookorbit_catalog_util.lua
+#: bookorbit_catalog.lua bookorbit_catalog_articles.lua
+#: bookorbit_catalog_lists.lua bookorbit_catalog_util.lua
 #: bookorbit_detail_view.lua
 msgid "All"
 msgstr ""
@@ -2306,6 +2364,76 @@ msgstr ""
 msgid "Loading the next page…"
 msgstr ""
 
+#: bookorbit_catalog_articles.lua bookorbit_detail_view.lua
+msgid "Archived"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Favorites"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua bookorbit_catalog_lists.lua
+#: bookorbit_catalog_util.lua bookorbit_detail_data.lua
+#: bookorbit_detail_view.lua
+msgid "Unread"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Compact"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Detailed"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Thumbnail"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Article filter"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Article layout"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua bookorbit_catalog_dashboard.lua
+msgid "Updating Home…"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Previous articles"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Pending"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "No cached articles in this filter."
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "More articles"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Article access denied."
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Articles · %1"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Articles require a compatible BookOrbit server."
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Opening article…"
+msgstr ""
+
 #: bookorbit_catalog_board.lua
 msgid "%1 widget does not fit at this interface size"
 msgid_plural "%1 widgets do not fit at this interface size"
@@ -2342,6 +2470,10 @@ msgstr ""
 
 #: bookorbit_catalog_board.lua bookorbit_update_sheet.lua
 msgid "Later"
+msgstr ""
+
+#: bookorbit_catalog_board.lua
+msgid "Edit"
 msgstr ""
 
 #: bookorbit_catalog_board.lua
@@ -2611,10 +2743,6 @@ msgid "Failed downloads"
 msgstr ""
 
 #: bookorbit_catalog_dashboard.lua
-msgid "Updating Home…"
-msgstr ""
-
-#: bookorbit_catalog_dashboard.lua
 msgid "Home needs a newer BookOrbit server. Showing the catalog instead."
 msgstr ""
 
@@ -2703,6 +2831,22 @@ msgstr ""
 
 #: bookorbit_catalog_detail.lua bookorbit_highlight_sheet.lua
 msgid "Book details"
+msgstr ""
+
+#: bookorbit_catalog_detail.lua
+msgid "Favorite"
+msgstr ""
+
+#: bookorbit_catalog_detail.lua
+msgid "Remove favorite"
+msgstr ""
+
+#: bookorbit_catalog_detail.lua
+msgid "Archive"
+msgstr ""
+
+#: bookorbit_catalog_detail.lua
+msgid "Mark unread"
 msgstr ""
 
 #: bookorbit_catalog_detail.lua
@@ -2858,11 +3002,6 @@ msgstr ""
 #: bookorbit_catalog_lists.lua bookorbit_catalog_util.lua
 #: bookorbit_list_data.lua
 msgid "Reading"
-msgstr ""
-
-#: bookorbit_catalog_lists.lua bookorbit_catalog_util.lua
-#: bookorbit_detail_data.lua
-msgid "Unread"
 msgstr ""
 
 #: bookorbit_catalog_lists.lua
@@ -3579,6 +3718,10 @@ msgstr[1] ""
 msgid "%1 p/h"
 msgstr ""
 
+#: bookorbit_detail_data.lua
+msgid "Download unavailable"
+msgstr ""
+
 #: bookorbit_detail_view.lua bookorbit_download_sheet.lua
 #: bookorbit_update_sheet.lua
 msgid "Downloading"
@@ -4271,6 +4414,14 @@ msgstr ""
 
 #: bookorbit_main_menu.lua
 msgid "Unmatched local books"
+msgstr ""
+
+#: bookorbit_main_menu.lua
+msgid "Pending article changes"
+msgstr ""
+
+#: bookorbit_main_menu.lua
+msgid "Article changes needing attention"
 msgstr ""
 
 #: bookorbit_main_menu.lua

@@ -1331,6 +1331,13 @@
       "when": 1797999860236,
       "tag": "0189_article_recovery_history",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1798005901201,
+      "tag": "0190_article_field_versions",
+      "breakpoints": true
     }
   ]
 }

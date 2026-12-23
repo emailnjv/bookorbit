@@ -69,7 +69,7 @@ function MenuSheet.data(plugin, catalog)
         synced = last_sync.event ~= "connection_test" and MenuUI.ago(last_sync.at, now) or nil,
         signed_in = plugin:isLoggedIn(),
         sync_error = last_error.event ~= "connection_test" and (tonumber(last_error.at) or 0) > (last_sync.event ~= "connection_test" and tonumber(last_sync.at) or 0),
-        waiting = (outbox.count or 0) + (coordinator.pending_count or 0),
+        waiting = (outbox.count or 0) + (plugin.articleCounts and plugin:articleCounts() or 0) + (coordinator.pending_count or 0),
         clock = datetime.secondsToHour(now, G_reader_settings:isTrue("twelve_hour_clock")),
         counts = {
             library = tonumber(body.totalBooks or body.bookCount),

@@ -34,7 +34,7 @@ function Status.data(plugin)
         online = NetworkMgr:isConnected(),
         matched = summary.matched or 0,
         unmatched = summary.unmatched or 0,
-        waiting = (outbox.count or 0) + (coordinator.pending_count or 0),
+        waiting = (outbox.count or 0) + (plugin.articleCounts and plugin:articleCounts() or 0) + (coordinator.pending_count or 0),
         synced = last_sync.event ~= "connection_test" and MenuUI.ago(last_sync.at) or nil,
         last_message = last_sync.event ~= "connection_test" and (Activity.detailText(last_sync.detail) or last_sync.message) or nil,
         user = settings.username or "",

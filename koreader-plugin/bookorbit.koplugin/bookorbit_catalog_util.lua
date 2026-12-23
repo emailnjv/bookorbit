@@ -195,6 +195,8 @@ local function parseIsoTimestamp(value)
     return as_local + offset
 end
 
+CatalogUtil.parseIsoTimestamp = parseIsoTimestamp
+
 -- A coarse relative label for a UTC timestamp: "just now", "12 min ago",
 -- "3 h ago", "yesterday", "5 days ago". Nil when the value cannot be parsed.
 function CatalogUtil.formatRelativeTime(value, now)

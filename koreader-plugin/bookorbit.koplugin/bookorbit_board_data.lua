@@ -683,6 +683,10 @@ function BoardData.build(catalog, context, now)
         return out
     end
 
+    d.articles = {}
+    for filter, page in pairs(body.boardArticles or {}) do
+        d.articles[filter] = { rows = decorateAll(catalog:articlePreview(page, filter)), connected = page.connected }
+    end
     d.continue_reading = decorateAll(body.continueReading)
     local shelves = type(body.boardShelves) == "table" and body.boardShelves or {}
     d.shelves = {}

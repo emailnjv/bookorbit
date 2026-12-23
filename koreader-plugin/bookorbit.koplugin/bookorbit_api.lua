@@ -712,6 +712,20 @@ function BookOrbitApi:catalogSection(section, params)
     return self:request("GET", self:query("/koreader/plugin/catalog/sections/" .. util.urlEncode(section), params))
 end
 
+function BookOrbitApi:catalogArticles(filter, limit, before)
+    return self:request("GET", self:query("/koreader/plugin/catalog/articles", { filter = filter, limit = limit, before = before }))
+end
+
+function BookOrbitApi:catalogArticle(id, variant)
+    return self:request("GET", self:query("/koreader/plugin/catalog/articles/" .. id, { deviceId = self.device_id, variant = variant }))
+end
+
+function BookOrbitApi:catalogEditArticle(id, field, edit)
+    return self:request("PUT", "/koreader/plugin/catalog/articles/" .. id .. "/state", {
+        field = field, value = edit.value, baseVersion = edit.baseVersion, editedAt = edit.editedAt or rapidjson.null,
+    })
+end
+
 function BookOrbitApi:catalogSetReadStatus(book_id, status)
     return self:request("PUT", "/koreader/plugin/catalog/books/" .. tostring(book_id) .. "/read-status", { status = status })
 end

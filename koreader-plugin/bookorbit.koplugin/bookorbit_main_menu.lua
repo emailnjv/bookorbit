@@ -149,7 +149,11 @@ function MainMenu:diagnosticsSections()
         { _("Matched local books"), tostring(status.matched or 0) },
         { _("Unmatched local books"), tostring(status.unmatched or 0) },
     } })
+    local pending, blocked = 0, 0
+    if self.articleCounts then pending, blocked = self:articleCounts() end
     table.insert(sections, { title = _("Sync"), rows = {
+        { _("Pending article changes"), tostring(pending) },
+        { _("Article changes needing attention"), tostring(blocked) },
         { _("Auto sync"), formatBool(self.settings.auto_sync) },
         { _("Two-way highlights & bookmarks"), formatBool(self.settings.annotation_sync) },
         { _("Skip offline auto-sync"), formatBool(self.settings.skip_sync_when_offline) },

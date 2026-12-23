@@ -247,6 +247,8 @@ function CatalogBoard:boardItemAction(item, d)
         return { kind = "books", params = { sort = "recently_read", readStatus = "reading" }, title = _("In progress") }
     elseif t == "highlight" and d.highlight then
         return { kind = "highlight", highlight = d.highlight }
+    elseif t == "articles" then
+        return { kind = "articles", filter = item.props.filter }
     elseif t == "shelf" then
         local source = item.props and item.props.source
         if source == "want-to-read" and not (item.props and item.props.params) then return nil end
@@ -305,11 +307,12 @@ end
 
 function CatalogBoard:boardEditBar(item, index, g)
     local bar_h = px(52)
+    local compact = item.type == "articles" and g.w < px(500)
     local function button(name, label, action)
         local inner = vstack({ align = "center" }, {
             icon(name, px(19), { col = "white", sw = 2.25 }),
-            space(nil, px(2)),
-            text(label, { s = 11, b = true, col = INK.white }),
+            not compact and space(nil, px(2)) or false,
+            not compact and text(label, { s = 11, b = true, col = INK.white }) or false,
         })
         return BoardUI.hit(hstack({ h = bar_h }, { space(px(10), 1), inner, space(px(10), 1) }), action)
     end
@@ -343,6 +346,7 @@ function CatalogBoard:boardEditBar(item, index, g)
         hstack({ h = bar_h, gap = px(5) }, { space(px(8) - px(5), 1), unpack(segs) }),
         space(px(8), 1),
         divider(),
+        item.type == "articles" and button("menu", _("Edit"), { kind = "edit-articles" }) or false,
         button("layout-grid", _("Page"), { kind = "edit-page" }),
         button("x", _("Remove"), { kind = "edit-remove", index = index }),
         space(px(6) - px(2), 1),
@@ -382,7 +386,9 @@ function CatalogBoard:boardSheet(ctx, g, screen_w, screen_h)
     local entries, new_count = {}, 0
     for _i, entry in ipairs(BoardEdit.LIBRARY) do
         if entry.new then new_count = new_count + 1 end
-        if (edit.sheet_tab == "new" and entry.new) or entry.tab == edit.sheet_tab then table.insert(entries, entry) end
+        if (entry.type ~= "articles" or self:articlesAvailable()) and ((edit.sheet_tab == "new" and entry.new) or entry.tab == edit.sheet_tab) then
+            table.insert(entries, entry)
+        end
     end
     local tabs = {}
     for _i, tab in ipairs(BoardEdit.TABS) do
@@ -909,6 +915,11 @@ function CatalogBoard:boardRun(action, tile)
         require("bookorbit_highlight_sheet").open(self, action.highlight)
     elseif kind == "books" then
         self:loadBooks(action.params or {}, action.title)
+    elseif kind == "articles" then
+        if not self:articlesAvailable() then return end
+        return self:loadArticles(action.filter)
+    elseif kind == "article" then
+        return self:openArticle(action.article)
     elseif kind == "shelf" then
         self:boardOpenShelf(action)
     elseif kind == "shuffle" then
@@ -1063,7 +1074,7 @@ end
 function CatalogBoard:boardSources()
     local m = BoardMetrics.get()
     local cols = BoardLayout.columnsFor(m.LW)
-    local sources, names = {}, {}
+    local sources, names, articles = {}, {}, {}
     local all_pages = {}
     for _i, page in ipairs(self:boardPages(cols)) do table.insert(all_pages, page) end
     -- Before the first run every starter layout is previewed, so each one
@@ -1080,7 +1091,10 @@ function CatalogBoard:boardSources()
     for _i, page in ipairs(all_pages) do
         for _i, list in ipairs({ page.base, page.extras }) do
             for _i, item in ipairs(list or {}) do
-                if item.type == "shelf" and item.props and item.props.source then
+                if item.type == "articles" and item.props then
+                    local filter = item.props.filter
+                    articles[filter] = articles[filter] or item.props.layout == "thumbnail"
+                elseif item.type == "shelf" and item.props and item.props.source then
                     sources[BoardStore.shelfKey(item.props)] = item.props
                 elseif item.type == "link" and item.props then
                     if item.props.link == "collections" or item.props.link == "scopes" then names[item.props.link] = true end
@@ -1094,7 +1108,7 @@ function CatalogBoard:boardSources()
             end
         end
     end
-    return sources, names
+    return sources, names, articles
 end
 
 -- ------------------------------------------------------------ parity dump

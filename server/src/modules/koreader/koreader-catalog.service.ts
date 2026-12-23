@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 
-import { appendToPathStem, DEFAULT_KOREADER_DEVICE_PATTERN, resolveUploadPath } from '@bookorbit/types';
+import { Permission, appendToPathStem, DEFAULT_KOREADER_DEVICE_PATTERN, resolveUploadPath } from '@bookorbit/types';
 import { buildPatternTokens } from '../../common/utils/pattern-tokens.utils';
 import type {
   AchievementItem,
@@ -62,6 +62,9 @@ import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
 import { DeliverySelectionService } from '../book/delivery-selection.service';
 import type { ReadAloudDeliveryVariant } from '@bookorbit/types';
 import { BookReadService } from '../book/book-read.service';
+import { ArticleCatalogService } from '../wallabag/article-catalog.service';
+import type { KoreaderArticlePage, KoreaderArticleDetail, KoreaderArticleEdit } from '@bookorbit/types';
+import type { KoreaderArticlesQueryDto } from './dto/koreader-articles.dto';
 import { BookService } from '../book/book.service';
 import { BrowseCountsService } from '../browse-counts/browse-counts.service';
 import type { BookDetailDto } from '../book/dto/book-detail.dto';
@@ -228,6 +231,7 @@ export class KoreaderCatalogService {
     private readonly koreaderService: KoreaderService,
     private readonly pluginService: KoreaderPluginService,
     private readonly authorImageStorage: AuthorImageStorageService,
+    private readonly articleCatalog: ArticleCatalogService,
     @Optional() private readonly deliverySelection?: DeliverySelectionService,
     @Optional() private readonly achievementService?: AchievementService,
   ) {}
@@ -277,6 +281,7 @@ export class KoreaderCatalogService {
 
     return {
       generatedAt: new Date().toISOString(),
+      articlesAllowed: user.isSuperuser || user.permissions?.includes(Permission.WallabagSync) === true,
       username: user.username,
       displayName: user.name || user.username,
       totalBooks,
@@ -717,6 +722,45 @@ export class KoreaderCatalogService {
     return { userId: value.u, filterKey: value.k, manifestVersion: value.m, afterId: value.a };
   }
 
+  async articles(user: RequestUser, query: KoreaderArticlesQueryDto): Promise<KoreaderArticlePage> {
+    const page = await this.articleCatalog.list(user, query);
+    const progress = await this.findBestProgressMap(
+      user.id,
+      page.articles.map((a) => a.bookId),
+    );
+    return {
+      ...page,
+      serverTime: new Date().toISOString(),
+      articles: page.articles.map(({ coverUpdatedAt, ...a }) => ({
+        ...a,
+        updatedAt: coverUpdatedAt?.toISOString() ?? null,
+        thumbnailUrl: coverUpdatedAt ? `${CATALOG_BASE}/books/${a.bookId}/thumbnail` : null,
+        progressPercentage: progress.get(a.bookId)?.percentage ?? null,
+      })),
+    };
+  }
+
+  async article(user: RequestUser, bookId: number, query: { deviceId?: string; variant?: ReadAloudDeliveryVariant }): Promise<KoreaderArticleDetail> {
+    const { article, canDownload } = await this.articleCatalog.detail(user, bookId);
+    const book = await this.getBookDetail(user, bookId, query.deviceId, query.variant);
+    const { coverUpdatedAt, ...summary } = article;
+    return {
+      article: {
+        ...summary,
+        updatedAt: coverUpdatedAt?.toISOString() ?? null,
+        thumbnailUrl: book.thumbnailUrl,
+        progressPercentage: book.progressPercentage,
+      },
+      book,
+      canDownload,
+      serverTime: new Date().toISOString(),
+    };
+  }
+
+  editArticle(user: RequestUser, bookId: number, edit: KoreaderArticleEdit) {
+    return this.articleCatalog.edit(user, bookId, edit);
+  }
+
   async getBookDetail(user: RequestUser, bookId: number, deviceId?: string, variant?: ReadAloudDeliveryVariant): Promise<KoreaderCatalogBookDetail> {
     const [detail, related, userDefaultPattern, sanitizeForCrossPlatform] = await Promise.all([
       this.bookService.getDetail(bookId, user),
@@ -785,6 +829,7 @@ export class KoreaderCatalogService {
 
   async streamFile(user: RequestUser, fileId: number, reply: FastifyReply, variant?: ReadAloudDeliveryVariant, selection?: string): Promise<void> {
     const file = await this.bookService.verifyFileAccess(fileId, user);
+    await this.articleCatalog.assertDownload(user, file.bookId);
     if (file.role !== 'content') {
       throw new NotFoundException('File not found');
     }
