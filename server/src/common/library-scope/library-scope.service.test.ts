@@ -12,6 +12,7 @@ const GRANTS: { id: number; accessLevel: AccessLevel }[] = [
 
 function makeService() {
   const repo = {
+    deniedArticleLibraries: vi.fn(() => Promise.resolve<number[]>([])),
     findAllIds: vi.fn(() => Promise.resolve([...ALL_LIBRARIES])),
     findExistingIds: vi.fn((ids: readonly number[]) => Promise.resolve(ALL_LIBRARIES.filter((id) => ids.includes(id)))),
     findGrantedLevels: vi.fn((_userId: number, levels?: readonly AccessLevel[]) =>
@@ -40,6 +41,17 @@ describe('LibraryScopeService', () => {
     expect(await service.visibleIds(superuser)).toEqual(ALL_LIBRARIES);
     expect(await service.levelFor(superuser, 3)).toBe('owner');
     expect(repo.findGrantedLevel).not.toHaveBeenCalled();
+  });
+
+  it('does not expose another account’s article library even through unrestricted superuser scope', async () => {
+    const { service, repo } = makeService();
+    repo.deniedArticleLibraries.mockResolvedValue([2]);
+    expect(await service.visibleIdsOrAll(superuser)).toEqual([1, 3]);
+    expect(await service.visibleIds(superuser)).toEqual([1, 3]);
+    expect(await service.levelFor(superuser, 2)).toBeNull();
+    expect(await service.visibleLevels(superuser)).toHaveLength(2);
+    expect(await service.canSee({ ...regular, credential: key() }, 2)).toBe(false);
+    expect(repo.deniedArticleLibraries).toHaveBeenLastCalledWith(5, false, 2);
   });
 
   it('limits a regular user to their grants', async () => {

@@ -176,6 +176,7 @@ describe('VisionScanService', () => {
     const settings: AiFeatureConfiguration = {
       features: {
         'story-guides': defaultFeatureSettings('story-guides'),
+        'article-author': defaultFeatureSettings('article-author'),
         'vision-scan': { ...defaultFeatureSettings('vision-scan'), enabled },
         'reading-help': defaultFeatureSettings('reading-help'),
       },

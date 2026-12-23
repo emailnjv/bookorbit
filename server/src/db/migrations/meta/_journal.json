@@ -1310,6 +1310,27 @@
       "when": 1797834061679,
       "tag": "0186_wallabag_checkpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1797992249077,
+      "tag": "0187_wallabag_article_source",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1797999703294,
+      "tag": "0188_wallabag_article_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1797999860236,
+      "tag": "0189_article_recovery_history",
+      "breakpoints": true
     }
   ]
 }

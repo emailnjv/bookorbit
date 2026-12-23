@@ -48,6 +48,8 @@ function openUpload() {
 const {
   sections,
   tabs,
+  contentType,
+  canSearchArticles,
   isSearching,
   loading,
   settled,
@@ -82,7 +84,7 @@ watch(flatItems, () => {
   activeIndex.value = 0
 })
 
-watch(query, () => {
+watch([query, contentType], () => {
   if (!searchingDock.value) tab.value = 'all'
 })
 
@@ -328,6 +330,15 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
         </div>
 
         <div v-if="tabs.length" class="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-2 scrollbar-none">
+          <select
+            v-if="canSearchArticles && !searchingDock"
+            v-model="contentType"
+            :aria-label="t('discovery.type')"
+            class="rounded-md border border-border bg-background p-1 text-sm"
+            @keydown.stop
+          >
+            <option v-for="kind in ['all', 'book', 'article']" :key="kind" :value="kind">{{ t(`discovery.${kind}`) }}</option>
+          </select>
           <button
             v-for="option in tabs"
             :key="option.id"
@@ -397,6 +408,7 @@ const highlightClass = 'rounded-[2px] bg-(--shell-accent-tint) font-semibold tex
                 />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[14px] font-medium text-foreground">
+                    <span v-if="item.book.contentType === 'article'" class="me-1 text-xs text-primary">{{ t('discovery.articleLabel') }}</span>
                     <template v-for="(seg, i) in segments(item.book.title)" :key="i">
                       <span v-if="seg.match" :class="highlightClass">{{ seg.text }}</span>
                       <template v-else>{{ seg.text }}</template>

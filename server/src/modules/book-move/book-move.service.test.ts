@@ -86,6 +86,7 @@ function scopeFromGrants(): LibraryScopeService {
   const grants = async () => (await moveRepo.findLibraryAccess([])) as GrantRow[];
   return new LibraryScopeService({
     findAllIds: () => Promise.resolve([1, 2, 3]),
+    deniedArticleLibraries: () => Promise.resolve([]),
     findGrantedLevels: async (userId: number, levels?: readonly AccessLevel[]) =>
       (await grants())
         .filter((row) => row.userId === userId && (!levels || levels.includes(row.accessLevel)))

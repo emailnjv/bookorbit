@@ -2,7 +2,10 @@ import { Test } from '@nestjs/testing';
 import { ValidationPipe } from '@nestjs/common';
 import { Open } from 'unzipper';
 import { XMLValidator } from 'fast-xml-parser';
-import { articleEpub } from './article-epub';
+import { articleEpub, embeddedImages } from './article-epub';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { WallabagClientService, mergeState } from './wallabag-client.service';
 import { appConfig } from '../../config/config';
 import { safeFetch } from '../../common/utils/safe-fetch';
@@ -35,6 +38,41 @@ it('generates a standalone EPUB, stripping active markup and embedding available
     }
   }
 });
+it('keeps saved images and chapter positions during offline metadata and cover upgrades', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'article-assets-'));
+  try {
+    const path = join(dir, 'active.epub');
+    const source = '<p>By Jane</p><img src="gone.png" alt="caption"><img src="credit.png" alt="byline">';
+    const url = 'https://example.org/page';
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response('credit', { headers: { 'content-type': 'image/png' } }));
+    const before = await articleEpub('wallabag:1:2', 'A & B', source, url);
+    await writeFile(path, before);
+    fetchMock.mockReset();
+    const after = await articleEpub('wallabag:1:2', 'A & B', source, url, {
+      images: await embeddedImages(path),
+      byline: ['Jane & Jo'],
+      publisher: 'Example Press',
+      publishedDate: '2025-01-02',
+      language: 'en',
+      cover: Buffer.from('cover'),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    const read = async (bytes: Buffer, name: string) => (await (await Open.buffer(bytes)).files.find((f) => f.path === name)!.buffer()).toString();
+    expect(await read(after, 'article.xhtml')).toEqual(await read(before, 'article.xhtml'));
+    expect(await read(after, 'img1.png')).toEqual('credit');
+    const opf = await read(after, 'book.opf');
+    expect(XMLValidator.validate(opf)).toBe(true);
+    expect(opf).toContain('<dc:creator>Jane &amp; Jo</dc:creator>');
+    expect(opf).toContain('<dc:publisher>Example Press</dc:publisher>');
+    expect(opf).toContain('properties="cover-image"');
+    expect(opf).toContain('<spine><itemref idref="article"/></spine>');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 it('merges independent edits and preserves tag removals', () => {
   const base = { archived: false, favorite: false, tags: ['old', 'remove'] };
   expect(mergeState(base, { ...base, favorite: true, tags: ['local', 'old'] }, { ...base, archived: true, tags: ['remove', 'remote'] })).toEqual({

@@ -97,7 +97,9 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
   const dock = usePaletteDockSearch(computed(() => (isOpen.value && searchingDock.value && isSearching.value ? trimmed.value : '')))
 
   // One result per title: linked books (an ebook and its audiobook) share a row.
-  const books = useGlobalSearch(libraryQuery, { collapseLinked: true })
+  const contentType = ref<'book' | 'article' | 'all'>('all')
+  const canSearchArticles = computed(() => hasPermission('wallabag_sync'))
+  const books = useGlobalSearch(libraryQuery, { collapseLinked: true, contentType })
 
   const authors = ref<AuthorSummary[]>([])
   const authorTotal = ref(0)
@@ -109,8 +111,10 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
 
   async function loadEntities(q: string, generation: number) {
     const [authorResult, seriesResult] = await Promise.allSettled([
-      fetchAuthors({ q, page: 0, size: TAB_PAGE_SIZE, sort: 'name', order: 'asc' }),
-      fetchSeries({ q, page: 0, size: TAB_PAGE_SIZE, sort: 'name', order: 'asc' }),
+      fetchAuthors({ q, contentType: contentType.value, page: 0, size: TAB_PAGE_SIZE, sort: 'name', order: 'asc' }),
+      contentType.value === 'article'
+        ? Promise.resolve({ items: [], total: 0 })
+        : fetchSeries({ q, page: 0, size: TAB_PAGE_SIZE, sort: 'name', order: 'asc' }),
     ])
     if (generation !== entityGeneration) return
     authors.value = authorResult.status === 'fulfilled' ? authorResult.value.items : []
@@ -120,7 +124,7 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
     entitiesLoading.value = false
   }
 
-  watch(libraryQuery, (q) => {
+  watch([libraryQuery, contentType], ([q]) => {
     if (entityTimer) clearTimeout(entityTimer)
     entityGeneration += 1
     authors.value = []
@@ -260,7 +264,11 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
     if (!isSearching.value) return canSearchDock.value ? [library, ...dockTabs] : []
     if (searchingDock.value) return [library, ...dockTabs]
     const options = [
-      { id: 'books', label: t('commandPalette.tabs.books'), count: books.bookTotal.value },
+      {
+        id: 'books',
+        label: canSearchArticles.value ? t(`discovery.${contentType.value}`) : t('commandPalette.tabs.books'),
+        count: books.bookTotal.value,
+      },
       { id: 'authors', label: t('commandPalette.tabs.authors'), count: authorTotal.value },
       { id: 'series', label: t('commandPalette.tabs.series'), count: seriesTotal.value },
       { id: 'settings', label: t('commandPalette.tabs.settings'), count: settingsHits.value.length },
@@ -305,7 +313,15 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
     const authorItems: PaletteItem[] = authors.value.map((author) => ({ kind: 'author', key: `author:${author.id}`, author }))
     const seriesItems: PaletteItem[] = series.value.map((entry) => ({ kind: 'series', key: `series:${entry.id}`, series: entry }))
 
-    if (tab.value === 'books') return [{ id: 'books', label: t('commandPalette.sections.books'), count: books.bookTotal.value, items: bookItems }]
+    if (tab.value === 'books')
+      return [
+        {
+          id: 'books',
+          label: canSearchArticles.value ? t(`discovery.${contentType.value}`) : t('commandPalette.sections.books'),
+          count: books.bookTotal.value,
+          items: bookItems,
+        },
+      ]
     if (tab.value === 'authors') return [{ id: 'authors', label: t('commandPalette.sections.authors'), count: authorTotal.value, items: authorItems }]
     if (tab.value === 'series') return [{ id: 'series', label: t('commandPalette.sections.series'), count: seriesTotal.value, items: seriesItems }]
     if (tab.value === 'settings')
@@ -316,7 +332,12 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
       const ranked = rankBooks(books.results.value, trimmed.value).slice(0, ALL_TAB_LIMITS.books)
       const items: PaletteItem[] = ranked.map((book) => ({ kind: 'book', key: `book:${book.id}`, book }))
       if (books.total.value > ALL_TAB_LIMITS.books) items.push(moreRow(t('commandPalette.showAllBooks', { count: books.bookTotal.value }), 'books'))
-      result.push({ id: 'books', label: t('commandPalette.sections.books'), count: books.bookTotal.value, items })
+      result.push({
+        id: 'books',
+        label: canSearchArticles.value ? t(`discovery.${contentType.value}`) : t('commandPalette.sections.books'),
+        count: books.bookTotal.value,
+        items,
+      })
     }
     if (authorItems.length) {
       const items = authorItems.slice(0, ALL_TAB_LIMITS.authors)
@@ -355,6 +376,8 @@ export function useCommandPaletteResults(query: Ref<string>, tab: Ref<PaletteTab
   return {
     sections,
     tabs,
+    contentType,
+    canSearchArticles,
     isSearching,
     loading,
     settled,

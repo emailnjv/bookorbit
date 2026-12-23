@@ -41,6 +41,7 @@ describe('SearchService', () => {
     expect(result.authors.items[0]).toMatchObject({ item: author, matchedField: 'name', matchedText: 'Frank Herbert' });
     expect(result.series.items[0]).toMatchObject({ item: series, matchedField: 'name', matchedText: 'Dune' });
     expect(bookService.globalQuery).toHaveBeenCalledWith(user, {
+      contentType: 'all',
       q: 'dune',
       sort: [{ field: 'relevance', dir: 'desc' }],
       pagination: { page: 0, size: 5 },

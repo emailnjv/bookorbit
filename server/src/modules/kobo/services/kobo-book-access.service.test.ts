@@ -36,6 +36,7 @@ describe('KoboBookAccessService', () => {
 
     const libraryScope = new LibraryScopeService({
       findIsSuperuser: () => Promise.resolve(options.user?.isSuperuser === true),
+      deniedArticleLibraries: () => Promise.resolve([]),
       findGrantedLevels: () => Promise.resolve((options.accessRows ?? []).map(({ libraryId }) => ({ id: libraryId, accessLevel: 'viewer' }))),
     } as never);
 

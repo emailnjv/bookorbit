@@ -60,7 +60,7 @@ export interface AiJobSlotModel {
   effort?: AiEffort;
 }
 
-export type AiJobModels = Partial<Record<"fast" | "careful", AiJobSlotModel>>;
+export type AiJobModels = Partial<Record<"fast" | "careful" | "vision", AiJobSlotModel>>;
 
 export interface AiJobEstimate {
   words: number;

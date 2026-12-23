@@ -193,7 +193,7 @@ function handlePrivacyCancel() {
 /** What the privacy confirmation says leaves the server; story guides have the original keys. */
 function privacyText(key: 'privacyBody' | 'privacyConfirmed', values: Record<string, unknown> = {}): string {
   const own = `settings.admin.ai.features.privacy.${props.feature.id}.${key}`
-  return te(own) ? t(own, values) : t(`settings.admin.ai.features.${key}`, values)
+  return props.feature.id === 'article-author' || te(own) ? t(own, values) : t(`settings.admin.ai.features.${key}`, values)
 }
 
 const stateLabel = computed(() => {

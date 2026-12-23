@@ -444,6 +444,7 @@ function handleRowAuxClick(event: MouseEvent) {
       />
     </BookCoverSurface>
 
+    <span v-if="book.contentType === 'article'" class="text-xs text-primary">{{ t('discovery.articleLabel') }}</span>
     <!-- Main info -->
     <div class="flex flex-col min-w-0 flex-1 gap-0.5">
       <ActivateLink

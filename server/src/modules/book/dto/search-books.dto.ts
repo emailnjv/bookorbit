@@ -1,7 +1,11 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class SearchBooksDto {
+  @IsOptional()
+  @IsIn(['book', 'article', 'all'])
+  contentType?: 'book' | 'article' | 'all';
+
   @IsString()
   @MinLength(1)
   @MaxLength(500)

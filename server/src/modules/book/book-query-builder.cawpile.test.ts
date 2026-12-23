@@ -33,8 +33,11 @@ function compileWhere(filter: GroupRule, userId: number | undefined): { predicat
   const builder = new BookQueryBuilder(db as never, new BookSortBuilder());
   const where = builder.buildWhere(filter, { accessibleLibraryIds: [1], ...(userId === undefined ? {} : { userId }) });
   const { sql, params } = db.select({ id: books.id }).from(books).where(where).toSQL();
-  const marker = 'and ';
-  return { predicate: sql.slice(sql.indexOf(marker, sql.indexOf('library_id')) + marker.length, sql.length - 1), params: params.slice(1) };
+  // The outer library guard itself contains AND. Pin its exclusion of managed libraries
+  // before examining the exact predicate that follows it.
+  const marker = 'not exists (select 1 from "wallabag_connections" where "wallabag_connections"."library_id" = "books"."library_id")) and ';
+  expect(sql).toContain(marker);
+  return { predicate: sql.slice(sql.indexOf(marker) + marker.length, sql.length - 1), params: params.slice(1) };
 }
 
 function compileRule(rule: RuleInput) {

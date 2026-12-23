@@ -1,8 +1,15 @@
+import { isDeepStrictEqual } from 'node:util';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { buildContentFilterClauses } from '../../common/utils/content-filter-sql.utils';
+import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
+import { type RequestUser } from '../../common/types/request-user';
+import { authors, bookAuthors, collectionBooks, collections } from '../../db/schema';
 import { Inject, Injectable, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Permission, type ArticlePage, type ArticleState } from '@bookorbit/types';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { and, eq, lt, gt, or, isNull, sql, desc, ilike, arrayContains, inArray } from 'drizzle-orm';
-import { bumpKoreaderHashRevisions, recordBookFileHashHistory } from '../../db/book-file-hash-history';
+import { getTableColumns, and, eq, lt, gt, or, isNull, sql, desc, ilike, arrayContains, inArray } from 'drizzle-orm';
+import { bumpKoreaderHashRevisions } from '../../db/book-file-hash-history';
 import { writeKoboTombstones } from '../../db/kobo-entitlement-tombstones';
 import { DB } from '../../db';
 import * as schema from '../../db/schema';
@@ -24,13 +31,50 @@ import type { ListArticlesDto, UpdateArticleDto } from './dto';
 type Db = NodePgDatabase<typeof schema>;
 export type Connection = typeof c.$inferSelect;
 export type StoredEntry = typeof e.$inferSelect;
+const entrySummary = { ...getTableColumns(e), savedHtml: sql<null>`null` };
 const available = () => or(isNull(c.leaseUntil), lt(c.leaseUntil, new Date()));
 const lease = () => new Date(Date.now() + 10 * 60000);
 const statusJoin = and(eq(e.bookId, status.bookId), eq(e.userId, status.userId));
 const scope = (userId: number, bookId: number) => and(eq(e.userId, userId), eq(e.bookId, bookId));
 @Injectable()
 export class WallabagRepository {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    private readonly libraries: LibraryScopeService,
+  ) {}
+  async access(user: RequestUser) {
+    const [row] = await this.db
+      .select({ library: c.libraryId, admin: users.isSuperuser, grant: userPermissions.permissionName })
+      .from(users)
+      .leftJoin(c, eq(c.userId, users.id))
+      .leftJoin(userPermissions, and(eq(users.id, userPermissions.userId), eq(userPermissions.permissionName, Permission.WallabagSync)))
+      .where(and(eq(users.id, user.id), eq(users.active, true)));
+    const ownerAllowed = !!(row?.admin || row?.grant);
+    const syncAllowed = ownerAllowed && (user.isSuperuser || user.permissions.includes(Permission.WallabagSync));
+    const libraryAllowed = !!(syncAllowed && row?.library && (await this.libraries.canSee(user, row.library)));
+    return {
+      ownerAllowed,
+      syncAllowed,
+      libraryAllowed,
+      libraryId: libraryAllowed ? row.library : null,
+      connected: syncAllowed && !!row?.library,
+      downloadAllowed: libraryAllowed && (user.isSuperuser || user.permissions.includes(Permission.LibraryDownload)),
+    };
+  }
+  async assertAccess(user: RequestUser, bookId?: number) {
+    const a = await this.access(user);
+    if (!a.syncAllowed || (a.connected && !a.libraryAllowed)) throw new ForbiddenException('Check Wallabag sync and Articles library access');
+    if (bookId !== undefined) {
+      if (!a.libraryId) throw new ForbiddenException();
+      const [ok] = await this.db
+        .select({ id: e.bookId })
+        .from(e)
+        .innerJoin(books, eq(books.id, e.bookId))
+        .where(and(scope(user.id, bookId), eq(books.libraryId, a.libraryId), ...buildContentFilterClauses(user.contentFilters, this.db)));
+      if (!ok) throw new ForbiddenException();
+    }
+    return a;
+  }
   async connect(userId: number, root: string, account: Pick<Connection, 'credentials' | 'url' | 'remoteUser'>) {
     await this.db.transaction(async (tx) => {
       const [existing] = await tx.select().from(c).where(eq(c.userId, userId)).for('update');
@@ -51,10 +95,15 @@ export class WallabagRepository {
       await tx.insert(c).values({ userId, libraryId, ...account });
     });
   }
-  async list(userId: number, dto: ListArticlesDto): Promise<ArticlePage> {
+  async list(user: RequestUser, dto: ListArticlesDto): Promise<ArticlePage> {
+    const userId = user.id;
+    const { libraryId } = await this.assertAccess(user);
+    if (!libraryId) return { status: null, articles: [], hasMore: false };
+    const visible = and(eq(e.userId, userId), eq(books.libraryId, libraryId), ...buildContentFilterClauses(user.contentFilters, this.db));
     const [account] = await this.db
       .select({
         url: c.url,
+        paused: c.paused,
         lastSync: c.lastSync,
         leaseUntil: c.leaseUntil,
         processed: c.processed,
@@ -65,22 +114,55 @@ export class WallabagRepository {
       .from(c)
       .where(eq(c.userId, userId));
     if (!account) return { status: null, articles: [], hasMore: false };
+    const ready = sql<boolean>`${books.status}='present' and ${books.primaryFileId} is not null and coalesce(${e.staged}->>'activeMissing','false') <> 'true'`;
+    const jobs = dto.before
+      ? []
+      : await this.db
+          .select({ job: e.job, n: sql<number>`count(*)::int` })
+          .from(e)
+          .innerJoin(books, eq(books.id, e.bookId))
+          .where(visible)
+          .groupBy(e.job);
     const rows = await this.db
       .select({
         bookId: e.bookId,
         fileId: sql<number>`${books.primaryFileId}`,
-        title: e.title,
+        title: sql<string>`coalesce(${bookMetadata.title},${e.title})`,
+        contentType: sql<'article'>`'article'`,
+        libraryId: books.libraryId,
+        job: e.job,
+        epubVersion: e.epubVersion,
+        epubReady: ready,
+        publisher: bookMetadata.publisher,
+        publisherId: e.publisherId,
+        suggestedPublisher: e.suggestedPublisher,
+        authorAmbiguous: e.authorAmbiguous,
+        lockedFields: bookMetadata.lockedFields,
+        language: bookMetadata.language,
+        publishedDate: bookMetadata.publishedDate,
+        description: bookMetadata.description,
+        coverUpdatedAt: sql<string | null>`${bookMetadata.coverUpdatedAt}::text`,
+        authors: sql<
+          { id: number; name: string }[]
+        >`coalesce((select json_agg(json_build_object('id',a.id,'name',a.name) order by ba.display_order) from ${bookAuthors} ba join ${authors} a on a.id=ba.author_id where ba.book_id=${e.bookId}),'[]')`,
+        collections: sql<
+          { id: number; name: string }[]
+        >`coalesce((select json_agg(json_build_object('id',cl.id,'name',cl.name) order by cl.id) from ${collectionBooks} cb join ${collections} cl on cl.id=cb.collection_id where cb.book_id=${e.bookId} and cl.user_id=${userId}),'[]')`,
+        source: e.source,
         archived: e.archived,
         favorite: e.favorite,
         tags: e.tags,
       })
       .from(e)
       .innerJoin(books, eq(e.bookId, books.id))
+      .innerJoin(bookMetadata, eq(bookMetadata.bookId, e.bookId))
       .where(
         and(
-          eq(e.userId, userId),
+          visible,
+          dto.includePending ? undefined : ready,
+          dto.job ? eq(e.job, dto.job) : undefined,
           dto.before ? lt(e.bookId, dto.before) : undefined,
-          dto.q ? ilike(e.title, '%' + dto.q + '%') : undefined,
+          dto.q ? ilike(bookMetadata.title, '%' + dto.q + '%') : undefined,
           dto.tag ? arrayContains(e.tags, [dto.tag]) : undefined,
           dto.filter === 'favorites'
             ? eq(e.favorite, true)
@@ -95,7 +177,12 @@ export class WallabagRepository {
     return {
       articles: rows.slice(0, 30),
       hasMore: rows.length > 30,
-      status: { ...rest, lastSync: lastSync?.toISOString() ?? null, running: !!leaseUntil && leaseUntil > new Date() },
+      status: {
+        ...rest,
+        jobs: Object.fromEntries(jobs.map((x) => [x.job, x.n])),
+        lastSync: lastSync?.toISOString() ?? null,
+        running: !!leaseUntil && leaseUntil > new Date(),
+      },
     };
   }
   async edit(userId: number, bookId: number, dto: UpdateArticleDto) {
@@ -139,21 +226,26 @@ export class WallabagRepository {
   async claim(userId: number) {
     const [row] = await this.db
       .update(c)
-      .set({ leaseUntil: lease(), processed: 0, failed: 0, error: null })
+      .set({ workerToken: randomUUID(), leaseUntil: lease(), processed: 0, failed: 0, error: null })
       .where(and(eq(c.userId, userId), available()))
       .returning();
     if (!row) throw new ConflictException('Connect Wallabag or wait for the current sync');
     return row;
   }
   async progress(
-    userId: number,
-    changes: Partial<Pick<Connection, 'credentials' | 'checkpoint' | 'lastSync' | 'lastFull' | 'processed' | 'total' | 'failed' | 'error'>>,
+    account: Connection,
+    changes: Partial<
+      Pick<Connection, 'metadataVersion' | 'credentials' | 'checkpoint' | 'lastSync' | 'lastFull' | 'processed' | 'total' | 'failed' | 'error'>
+    >,
     done = false,
   ) {
-    await this.db
+    if (!account.workerToken) throw new ConflictException('Missing Wallabag lease');
+    const [claimed] = await this.db
       .update(c)
-      .set({ ...changes, leaseUntil: done ? null : lease() })
-      .where(eq(c.userId, userId));
+      .set({ ...changes, workerToken: done ? null : account.workerToken, leaseUntil: done ? null : lease() })
+      .where(and(eq(c.userId, account.userId), eq(c.workerToken, account.workerToken), gt(c.leaseUntil, new Date())))
+      .returning({ userId: c.userId });
+    if (!claimed) throw new ConflictException('Wallabag lease expired');
   }
   async folder(account: Connection) {
     const [folder] = await this.db.select().from(libraryFolders).where(eq(libraryFolders.libraryId, account.libraryId)).limit(1);
@@ -186,9 +278,15 @@ export class WallabagRepository {
   }
   async batch(userId: number, ids: number[]) {
     return this.db
-      .select()
+      .select({ ...entrySummary })
       .from(e)
       .where(and(eq(e.userId, userId), inArray(e.remoteId, ids)));
+  }
+  async saveSource(userId: number, bookId: number, source: StoredEntry['source'], savedHtml?: string | null, leadImage?: string | null) {
+    await this.db
+      .update(e)
+      .set({ source, savedHtml, leadImage, job: 'queued', claimToken: null, staged: null, nextRun: new Date(), attempts: 0 })
+      .where(scope(userId, bookId));
   }
   async markSeen(userId: number, ids: number[], seen: Date) {
     if (ids.length)
@@ -199,7 +297,7 @@ export class WallabagRepository {
   }
   async pending(userId: number, after: number, unseenBefore?: Date) {
     return this.db
-      .select()
+      .select({ ...entrySummary })
       .from(e)
       .where(and(eq(e.userId, userId), gt(e.bookId, after), unseenBefore ? lt(e.seen, unseenBefore) : eq(e.dirty, true)))
       .orderBy(e.bookId)
@@ -228,70 +326,35 @@ export class WallabagRepository {
   async store(
     account: Connection,
     previous: StoredEntry | undefined,
-    entry: Pick<StoredEntry, 'remoteId' | 'title' | 'digest'>,
+    entry: Pick<StoredEntry, 'remoteId' | 'title' | 'source' | 'digest' | 'savedHtml' | 'leadImage'>,
     state: ArticleState,
     seen: Date,
-    file?: Pick<typeof bookFiles.$inferInsert, 'absolutePath' | 'libraryFolderId' | 'sizeBytes' | 'mtime' | 'ino' | 'relPath'> & {
-      folderPath: string;
-      fileHash: string;
-    },
+    folder: Awaited<ReturnType<WallabagRepository['folder']>>,
   ) {
-    const { userId, libraryId } = account;
     await this.db.transaction(async (tx) => {
-      let bookId = previous?.bookId;
-      if (file) {
-        const { folderPath, ...attributes } = file;
-        if (!bookId) {
-          const [book] = await tx.insert(books).values({ libraryId, libraryFolderId: file.libraryFolderId, folderPath }).returning({ id: books.id });
-          bookId = book.id;
-          const [created] = await tx
-            .insert(bookFiles)
-            .values({ ...attributes, bookId, format: 'epub' })
-            .returning({ id: bookFiles.id });
-          await tx.update(books).set({ primaryFileId: created.id }).where(eq(books.id, bookId));
-          await bumpKoreaderHashRevisions(tx, [libraryId]);
-        } else {
-          const [prior] = await tx
-            .select({ id: bookFiles.id, hash: bookFiles.fileHash })
-            .from(bookFiles)
-            .where(
-              and(eq(bookFiles.bookId, bookId), eq(bookFiles.libraryFolderId, file.libraryFolderId), eq(bookFiles.absolutePath, file.absolutePath)),
-            )
-            .limit(1);
-          if (!prior) throw new NotFoundException('Article file not found');
-          if (prior.hash && prior.hash !== attributes.fileHash) await recordBookFileHashHistory(tx, prior.id, prior.hash, 'rescan');
-          else if (!prior.hash) await bumpKoreaderHashRevisions(tx, [libraryId]);
-          await tx.update(bookFiles).set(attributes).where(eq(bookFiles.id, prior.id));
-          await tx
-            .update(books)
-            .set({ updatedAt: new Date() })
-            .where(and(eq(books.id, bookId), eq(books.libraryId, libraryId)));
-        }
-        await tx
-          .insert(bookMetadata)
-          .values({ bookId, title: entry.title })
-          .onConflictDoUpdate({ target: bookMetadata.bookId, set: { title: entry.title } });
-      }
-      if (!bookId) throw new NotFoundException();
+      const { userId, libraryId } = account;
       const values = { ...entry, ...state, base: state, dirty: false, seen };
       if (!previous) {
-        await tx.insert(e).values({ ...values, userId, bookId });
+        const [book] = await tx
+          .insert(books)
+          .values({ libraryId, libraryFolderId: folder.id, folderPath: join(folder.path, String(entry.remoteId)), status: 'processing' })
+          .returning({ id: books.id });
+        await tx.insert(bookMetadata).values({ bookId: book.id, title: entry.title });
+        await tx.insert(e).values({ ...values, userId, bookId: book.id });
         return;
       }
-      const [saved] = await tx
+      const changed = entry.digest !== previous.digest || entry.leadImage !== previous.leadImage || !isDeepStrictEqual(entry.source, previous.source);
+      const [row] = await tx
         .update(e)
-        .set(values)
-        .where(and(scope(userId, bookId), eq(e.revision, previous.revision)))
+        .set({ ...values, ...(changed ? { job: 'queued' as const, attempts: 0, nextRun: new Date(), claimToken: null, staged: null } : {}) })
+        .where(and(scope(userId, previous.bookId), eq(e.revision, previous.revision)))
         .returning({ id: e.bookId });
-      if (!saved) {
-        await tx.update(e).set({ base: state, seen }).where(scope(userId, bookId));
-        return;
-      }
+      if (!row) throw new ConflictException('Article changed during sync');
       if (previous.archived && !state.archived)
         await tx
           .update(status)
           .set({ status: 'unread', source: 'auto', finishedAt: null })
-          .where(and(eq(status.userId, userId), eq(status.bookId, bookId), eq(status.status, 'read')));
+          .where(and(eq(status.userId, userId), eq(status.bookId, previous.bookId), eq(status.status, 'read')));
     });
   }
 }

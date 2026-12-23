@@ -163,7 +163,7 @@ export function defaultFeatureSettings(feature: AiFeatureId): AiFeatureSettings 
     enabled: false,
     limits: Object.fromEntries(Object.entries(definition.limits).map(([name, range]) => [name, range.default])) as AiFeatureLimits,
     monthlyBudget: null,
-    buildsPerMonth: null,
+    buildsPerMonth: feature === 'article-author' ? 100 : null,
     ...(definition.perReader ? { ...AI_READER_CAP_DEFAULTS } : {}),
   };
 }
@@ -227,7 +227,7 @@ function decodeFeature(feature: AiFeatureId, raw: unknown): AiFeatureSettings {
     enabled: record.enabled === true,
     limits,
     monthlyBudget: nonNegative(record.monthlyBudget),
-    buildsPerMonth: positiveInt(record.buildsPerMonth),
+    buildsPerMonth: 'buildsPerMonth' in record ? positiveInt(record.buildsPerMonth) : defaults.buildsPerMonth,
   };
   if ((AI_FEATURE_DEFINITIONS[feature] as AiFeatureDefinition).perReader) {
     // Absent means never saved, so the default cap; null means the admin cleared it.

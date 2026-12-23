@@ -85,9 +85,10 @@ export class CollectionService {
   }
 
   private async buildViewerBookWhere(user: RequestUser): Promise<SQL | undefined> {
-    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user, 'all');
     const timeZone = resolveTimeZone((user.settings as { timezone?: unknown } | undefined)?.timezone, 'UTC');
     return this.queryBuilder.buildWhere(undefined, {
+      contentType: 'all',
       accessibleLibraryIds: libraryIds,
       userId: user.id,
       timeZone,
@@ -117,7 +118,7 @@ export class CollectionService {
   }
 
   private async resolveSelectionBookIds(dto: CollectionBooksDto, user: RequestUser): Promise<number[]> {
-    const ids = await this.bookService.resolveSelectionToIds(dto, user);
+    const ids = await this.bookService.resolveSelectionToIds(dto, user, 'viewer', true);
     return [...new Set(ids)];
   }
 
@@ -323,9 +324,10 @@ export class CollectionService {
 
   private async buildBooksWhere(id: number, user: RequestUser, query: BookQuery): Promise<SQL | undefined> {
     await this.getReadableCollectionOrThrow(id, user);
-    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user, query.contentType ?? 'all');
     const timeZone = resolveTimeZone((user.settings as { timezone?: unknown } | undefined)?.timezone, 'UTC');
     const filterWhere = this.queryBuilder.buildWhere(query.filter, {
+      contentType: query.contentType ?? 'all',
       accessibleLibraryIds: libraryIds,
       userId: user.id,
       q: query.q,

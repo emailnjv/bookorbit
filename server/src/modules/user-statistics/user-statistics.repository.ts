@@ -70,6 +70,7 @@ type SessionTimelineConflictRow = {
   endedAt: Date;
 };
 export type ActivitySessionRow = {
+  contentType?: 'article' | 'book';
   syncSessionId?: string;
   id: number;
   bookId: number;
@@ -210,6 +211,7 @@ export class UserStatisticsRepository {
     return this.db
       .select({
         id: readingSessions.id,
+        contentType: sql<'book' | 'article'>`case when ${ordinaryLibrary(books.libraryId)} then 'book' else 'article' end`,
         bookId: readingSessions.bookId,
         bookFileId: readingSessions.bookFileId,
         bookTitle: bookMetadata.title,
@@ -522,7 +524,7 @@ export class UserStatisticsRepository {
     endDay: string,
     goalBooks: number | null,
   ): Promise<FinishedInPeriod> {
-    const filters = this.finishedInPeriodFilter(userId, libraryIds, startDay, endDay);
+    const filters = and(this.finishedInPeriodFilter(userId, libraryIds, startDay, endDay), ordinaryLibrary(books.libraryId));
     const [countRow] = await this.db
       .select({ count: sql<number>`count(*)::int` })
       .from(readingAttempts)

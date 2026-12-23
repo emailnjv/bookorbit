@@ -36,7 +36,7 @@ import { STORY_TEXT_KEY_MOVES, type StoryTextKeyMoves } from './story-text.types
 
 /**
  * Story guides, and the AI jobs engine bound to the AI connection. The engine is registered here,
- * once, since story guides are its only feature.
+ * once and shared with article author detection.
  */
 @Module({
   imports: [
@@ -79,7 +79,7 @@ import { STORY_TEXT_KEY_MOVES, type StoryTextKeyMoves } from './story-text.types
       inject: [AiJobsService, StoryGuideFixesRepository, StoryGuideCopiesRepository],
     },
   ],
-  exports: [StoryGuidesService],
+  exports: [StoryGuidesService, AiJobsModule],
 })
 export class StoryGuidesModule implements OnModuleInit {
   constructor(

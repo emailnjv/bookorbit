@@ -948,8 +948,13 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
       const timeZone = period.timezone;
       const range = getDayRangeForDateKeys([period.previousStartDay, period.endDay], timeZone)!;
       const secondsByDay = new Map<string, number>();
+      const booksRead = new Set<number>();
+      const articlesRead = new Set<number>();
       await this.forEachActivitySession(user.id, libraryIds, range.start, range.end, (session) => {
         for (const segment of splitReadingSessionByDay(session, timeZone)) {
+          if (segment.day >= period.startDay && segment.day <= period.endDay && segment.readingSeconds > 0) {
+            (session.contentType === 'article' ? articlesRead : booksRead).add(session.bookId);
+          }
           if (segment.day < period.previousStartDay || segment.day > period.endDay) continue;
           secondsByDay.set(segment.day, (secondsByDay.get(segment.day) ?? 0) + segment.readingSeconds);
         }
@@ -981,6 +986,8 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
         availableYears: [...new Set([...availableYearsRaw, currentYear])].sort((a, b) => b - a),
         totalSeconds,
         previousTotalSeconds,
+        booksRead: booksRead.size,
+        articlesRead: articlesRead.size,
         finishedCount: finished.finishedCount,
         goalBooks,
         goalReachedOn: finished.goalReachedOn,

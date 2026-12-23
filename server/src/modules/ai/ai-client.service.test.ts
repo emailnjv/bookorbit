@@ -88,6 +88,7 @@ function setup(
     slotHealth: {},
     features: {
       'story-guides': { ...defaultFeatureSettings('story-guides'), enabled: options.enabled ?? true },
+      'article-author': defaultFeatureSettings('article-author'),
       'vision-scan': { ...defaultFeatureSettings('vision-scan'), enabled: options.enabled ?? true },
       'reading-help': { ...defaultFeatureSettings('reading-help'), enabled: options.enabled ?? true },
     },

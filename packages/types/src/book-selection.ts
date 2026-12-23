@@ -1,6 +1,7 @@
 import type { GroupRule, SortSpec } from "./query";
 
 export type BookSelectionQuery = {
+  contentType?: "book" | "article" | "all";
   libraryId?: number;
   filter?: GroupRule;
   q?: string;

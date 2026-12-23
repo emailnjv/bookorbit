@@ -730,16 +730,24 @@ export class BookService {
     return file;
   }
 
-  async resolveSelectionToIds(dto: BulkSelectionDto, user: RequestUser, required: AccessLevel = 'viewer'): Promise<number[]> {
+  async resolveSelectionToIds(dto: BulkSelectionDto, user: RequestUser, required: AccessLevel = 'viewer', collection = false): Promise<number[]> {
     if (dto.bookIds && dto.query) {
       throw new BadRequestException('bookIds and query are mutually exclusive');
     }
     if (dto.bookIds) {
+      if (collection && required === 'viewer') {
+        const ids = [...new Set(dto.bookIds)];
+        const visible = await this.accessibleBooksWhere(user, 'all');
+        const matches = await this.bookRepo.findIdsByWhere(and(visible, inArray(books.id, ids)));
+        if (matches.length !== ids.length) throw new NotFoundException('One or more items were not found');
+        return ids;
+      }
       await this.verifyLibraryAccessForBookIds(dto.bookIds, user, required);
       return dto.bookIds;
     }
     if (dto.query) {
-      let accessibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+      const contentType = collection && required === 'viewer' ? dto.query.contentType : undefined;
+      let accessibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user, contentType);
       const timeZone = this.resolveUserTimeZone(user);
       if (dto.query.libraryId !== undefined) {
         if (!accessibleLibraryIds.includes(dto.query.libraryId)) {
@@ -748,6 +756,7 @@ export class BookService {
         accessibleLibraryIds = [dto.query.libraryId];
       }
       const where = this.queryBuilder.buildWhere(dto.query.filter, {
+        contentType,
         accessibleLibraryIds,
         implicitLibraryId: dto.query.libraryId,
         userId: user.id,
@@ -1266,6 +1275,7 @@ export class BookService {
     await this.libraryService.verifyAccess(user, libraryId);
     const timeZone = this.resolveUserTimeZone(user);
     const where = this.queryBuilder.buildWhere(query.filter, {
+      contentType: query.contentType,
       accessibleLibraryIds: [libraryId],
       implicitLibraryId: libraryId,
       userId: user.id,
@@ -1320,10 +1330,11 @@ export class BookService {
 
   async globalQuery(user: RequestUser, query: BookQuery): Promise<BooksPage> {
     this.assertPaginationWindow(query.pagination.page, query.pagination.size);
-    const accessibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    const accessibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user, query.contentType);
     const timeZone = this.resolveUserTimeZone(user);
     const where = this.queryBuilder.buildWhere(query.filter, {
       accessibleLibraryIds,
+      contentType: query.contentType,
       userId: user.id,
       q: query.q,
       timeZone,
@@ -1333,9 +1344,10 @@ export class BookService {
   }
 
   /** Every book this user may see: their libraries and, unless a superuser, their content filters. */
-  async accessibleBooksWhere(user: RequestUser): Promise<SQL | undefined> {
-    const accessibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+  async accessibleBooksWhere(user: RequestUser, contentType?: BookQuery['contentType']): Promise<SQL | undefined> {
+    const accessibleLibraryIds = await this.libraryService.findAccessibleLibraryIds(user, contentType);
     return this.queryBuilder.buildWhere(undefined, {
+      contentType,
       accessibleLibraryIds,
       userId: user.id,
       timeZone: this.resolveUserTimeZone(user),
@@ -2061,8 +2073,8 @@ export class BookService {
     }
   }
 
-  async searchAcrossLibraries(q: string, limit: number, user: RequestUser) {
-    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+  async searchAcrossLibraries(q: string, limit: number, user: RequestUser, contentType?: BookQuery['contentType']) {
+    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user, contentType);
     const contentFilters = this.isSuperuser(user) ? undefined : user.contentFilters;
     return this.bookRepo.searchAcrossLibraries(libraryIds, q, limit, contentFilters);
   }
@@ -4042,6 +4054,7 @@ export class BookService {
     return {
       id: book.books.id,
       libraryId: book.books.libraryId,
+      contentType: book.contentType,
       libraryReadOnly: book.libraries?.readOnly ?? false,
       libraryName: book.libraries?.name ?? '',
       status: book.books.status,

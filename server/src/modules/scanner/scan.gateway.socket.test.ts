@@ -50,6 +50,7 @@ describe('scan gateway over socket.io behind the global guards', () => {
   let token: string;
   const authService = { validateSessionUser: vi.fn<(...args: unknown[]) => Promise<RequestUser | null>>() };
   const scopeRepo = {
+    deniedArticleLibraries: () => Promise.resolve([]),
     findGrantedLevel: vi.fn((_userId: number, libraryId: number) => Promise.resolve(libraryId === READABLE_LIBRARY ? 'viewer' : null)),
   };
   const clients: ClientSocket[] = [];

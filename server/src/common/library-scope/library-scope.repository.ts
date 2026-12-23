@@ -1,8 +1,8 @@
 import { ordinaryLibrary } from '../../db/managed-library';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { AccessLevel } from '@bookorbit/types';
+import { Permission, type AccessLevel } from '@bookorbit/types';
 
 import { DB } from '../../db/db.module';
 import * as schema from '../../db/schema';
@@ -15,6 +15,24 @@ import { libraries, userLibraryAccess } from '../../db/schema';
 @Injectable()
 export class LibraryScopeRepository {
   constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
+
+  async deniedArticleLibraries(userId: number, permitted: boolean | undefined, libraryId?: number): Promise<number[]> {
+    const c = schema.wallabagConnections;
+    const p = schema.userPermissions;
+    // Device sessions supply only the account id. A narrowed API key must never inherit a grant.
+    if (permitted === undefined) {
+      const grant = await this.db.query.userPermissions.findFirst({
+        where: and(eq(p.userId, userId), eq(p.permissionName, Permission.WallabagSync)),
+        columns: { userId: true },
+      });
+      permitted = !!grant;
+    }
+    const rows = await this.db
+      .select({ id: c.libraryId })
+      .from(c)
+      .where(and(libraryId !== undefined ? eq(c.libraryId, libraryId) : undefined, permitted ? ne(c.userId, userId) : undefined));
+    return rows.map((row) => row.id);
+  }
 
   async findAllIds(booksOnly = false): Promise<number[]> {
     const rows = await this.db

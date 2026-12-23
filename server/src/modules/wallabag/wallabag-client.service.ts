@@ -6,6 +6,11 @@ import { safeFetch } from '../../common/utils/safe-fetch';
 import { encryptAesGcm, decryptAesGcm, parseAesGcmKey } from '../../common/secrets/aes-gcm-secret';
 
 export interface Entry {
+  preview_picture?: string | null;
+  published_by?: string[] | string | null;
+  published_at?: string | null;
+  domain_name?: string | null;
+  language?: string | null;
   id: number;
   title: string | null;
   content: string | null;

@@ -22,6 +22,7 @@ function normalizeLockedFields(raw: string[] | null | undefined): BookMetadataLo
 
 type BookRow = {
   id: number;
+  contentType?: 'book' | 'article';
   libraryId?: number;
   status: string;
   coverAspectRatio: string;
@@ -250,6 +251,7 @@ export function assembleBookCards(
     return {
       id: row.id,
       libraryId: row.libraryId,
+      contentType: row.contentType ?? 'book',
       status: row.status,
       coverAspectRatio: normalizeCoverAspectRatio(row.coverAspectRatio),
       title: row.title ?? basename(row.folderPath),

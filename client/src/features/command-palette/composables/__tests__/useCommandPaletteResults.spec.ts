@@ -201,7 +201,7 @@ describe('useCommandPaletteResults', () => {
 
     await vi.runAllTimersAsync()
 
-    expect(mocks.fetchAuthors).toHaveBeenCalledWith({ q: 'king', page: 0, size: 20, sort: 'name', order: 'asc' })
+    expect(mocks.fetchAuthors).toHaveBeenCalledWith({ q: 'king', contentType: 'all', page: 0, size: 20, sort: 'name', order: 'asc' })
     const authorSection = sections.value.find((section) => section.id === 'authors')
     expect(authorSection?.items.map((item) => item.key)).toEqual(['author:1', 'author:2', 'author:3', 'more:authors'])
     expect(tabs.value.map((option) => [option.id, option.count])).toEqual([

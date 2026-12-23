@@ -58,6 +58,7 @@ export function slotDotClass(slot: string): string {
 
 export const FEATURE_ICONS: Record<AiFeatureId, Component> = {
   'story-guides': Network,
+  'article-author': ScanLine,
   'vision-scan': ScanLine,
   'reading-help': MessagesSquare,
 }

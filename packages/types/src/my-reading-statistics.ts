@@ -30,6 +30,9 @@ export interface ReadingStatsPeriod {
 
 /** The band of four tiles at the top of the tab. */
 export interface ReadingYearResponse {
+  /** Distinct works with positive session time in this period. */
+  booksRead?: number;
+  articlesRead?: number;
   period: ReadingStatsPeriod;
   /** Years with any reading, newest first, always including the current year. */
   availableYears: number[];

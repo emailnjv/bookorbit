@@ -88,6 +88,9 @@ const elapsed = computed(() =>
           >
             {{ formatHours(data.totalSeconds) }}
           </div>
+          <div v-if="data.booksRead != null && data.articlesRead != null" class="text-muted-foreground text-xs leading-4">
+            {{ t('discovery.counts', { books: formatCount(data.booksRead), articles: formatCount(data.articlesRead) }) }}
+          </div>
           <div class="text-muted-foreground text-xs leading-4">
             <template v-if="noTimeYet">{{ t('statistics.myReading.band.timeEmpty') }}</template>
             <i18n-t v-else keypath="statistics.myReading.band.timeDelta" tag="span" scope="global">

@@ -9,6 +9,10 @@ export type SortDirection = (typeof SORT_DIRECTIONS)[number];
 
 export class ListAuthorsDto {
   @IsOptional()
+  @IsIn(['book', 'article', 'all'])
+  contentType?: 'book' | 'article' | 'all';
+
+  @IsOptional()
   @IsString()
   @MaxLength(500)
   q?: string;

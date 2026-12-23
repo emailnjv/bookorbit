@@ -274,6 +274,10 @@ function handleSubmit() {
           <fieldset v-if="!admin" class="space-y-2">
             <legend class="settings-label">{{ t('apiKeys.create.permissions') }}</legend>
             <p class="settings-hint">{{ t('apiKeys.create.permissionsHint') }}</p>
+            <p v-if="!issuing" class="settings-hint">
+              For BookOrbit Literature, select Wallabag sync to include articles. Include My Wallabag articles if limiting libraries. Add library
+              download only for EPUB downloads. A read-only key is sufficient.
+            </p>
             <p v-if="!hasGrantablePermissions" class="text-sm text-muted-foreground">{{ t('apiKeys.create.noPermissions') }}</p>
             <div v-else class="grid gap-2 sm:grid-cols-2">
               <div v-for="group in permissionGroups" :key="group.id" class="rounded-lg border border-border px-3 pb-2 pt-1.5">

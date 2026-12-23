@@ -140,7 +140,7 @@ export class AuthorsService {
 
   async findAll(user: RequestUser, dto: ListAuthorsDto): Promise<AuthorsPage> {
     this.assertPaginationWindow(dto.page ?? 0, dto.size ?? 50);
-    const libraryIds = await this.resolveLibraryIds(user, dto.libraryId);
+    const libraryIds = await this.resolveLibraryIds(user, dto.libraryId, dto.contentType);
     if (libraryIds.length === 0) {
       return { items: [], total: 0, page: dto.page ?? 0, size: dto.size ?? 50 };
     }
@@ -206,7 +206,7 @@ export class AuthorsService {
 
   /** Total authors the user can browse; matches the unfiltered total of {@link findAll}. */
   async countAll(user: RequestUser): Promise<number> {
-    const libraryIds = await this.libraryService.findAccessibleLibraryIds(user);
+    const libraryIds = await this.resolveLibraryIds(user);
     if (libraryIds.length === 0) return 0;
     return this.authorsRepo.countAuthors({ libraryIds, contentFilters: user.isSuperuser ? undefined : user.contentFilters });
   }
@@ -806,8 +806,8 @@ export class AuthorsService {
     await this.sleep(previousOutboundRequests === 0 ? CACHE_ONLY_ITEM_YIELD_MS : this.getBulkAudnexusDelayMs());
   }
 
-  private async resolveLibraryIds(user: RequestUser, scopedLibraryId?: number): Promise<number[]> {
-    const accessibleIds = await this.libraryService.findAccessibleLibraryIds(user);
+  private async resolveLibraryIds(user: RequestUser, scopedLibraryId?: number, contentType: 'book' | 'article' | 'all' = 'all'): Promise<number[]> {
+    const accessibleIds = await this.libraryService.findAccessibleLibraryIds(user, contentType);
 
     if (!scopedLibraryId) return accessibleIds;
     return accessibleIds.includes(scopedLibraryId) ? [scopedLibraryId] : [];

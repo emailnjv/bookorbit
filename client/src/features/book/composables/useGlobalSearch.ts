@@ -8,6 +8,7 @@ const GLOBAL_SEARCH_DEBOUNCE_MS = 300
 export type GlobalSearchResult = BookCard
 
 export interface GlobalSearchOptions {
+  contentType?: Ref<NonNullable<BookQuery['contentType']>>
   /**
    * Shows linked books as one result. Only for browsing; a picker that must offer every record,
    * such as matching a device's book or a replacement, leaves it off.
@@ -40,6 +41,7 @@ export function useGlobalSearch(query: Ref<string>, options: GlobalSearchOptions
     try {
       const body: BookQuery = {
         q,
+        contentType: options.contentType?.value,
         sort: [{ field: 'title', dir: 'asc' }],
         pagination: { page, size: GLOBAL_SEARCH_PAGE_SIZE },
         ...(options.collapseLinked ? { collapseLinked: true } : {}),
@@ -76,10 +78,11 @@ export function useGlobalSearch(query: Ref<string>, options: GlobalSearchOptions
     }
   }
 
-  watch(query, (q) => {
+  watch([query, () => options.contentType?.value], ([q]) => {
     if (timer) clearTimeout(timer)
     controller?.abort()
     generation += 1
+    loadingMore.value = false
     settled.value = false
     activeQuery = q.trim()
     nextPage = 0

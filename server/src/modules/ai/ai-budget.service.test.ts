@@ -74,6 +74,7 @@ function snapshot(
         monthlyBudget: overrides.featureBudget ?? null,
         buildsPerMonth: overrides.featureBuilds ?? null,
       },
+      'article-author': defaultFeatureSettings('article-author'),
       'vision-scan': defaultFeatureSettings('vision-scan'),
       'reading-help': defaultFeatureSettings('reading-help'),
     },
@@ -101,6 +102,20 @@ describe('AiBudgetService', () => {
     vi.setSystemTime(NOVEMBER);
   });
   afterEach(() => vi.useRealTimers());
+
+  it('counts an unpriced article once and resumes the next scan when the month changes', async () => {
+    const settings = snapshot({ prices: false });
+    settings.features['article-author'].buildsPerMonth = 1;
+    const { service } = setup(settings);
+    const first = { jobId: 'one', feature: 'article-author', amount: null };
+    const second = { ...first, jobId: 'two' };
+    expect(await service.reserve(first)).toEqual({ ok: true });
+    expect(await service.reserve(first)).toEqual({ ok: true });
+    await service.release(first.jobId);
+    expect(await service.reserve(second)).toEqual({ ok: false, reason: 'budget' });
+    vi.setSystemTime(DECEMBER);
+    expect(await service.reserve(second)).toEqual({ ok: true });
+  });
 
   describe('a job that does not fit', () => {
     it('is refused when its estimate is more than the budget less spending and other reservations', async () => {

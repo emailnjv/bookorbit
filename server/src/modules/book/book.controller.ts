@@ -156,7 +156,22 @@ export class BookController {
   // Must be before @Get(':id') so NestJS does not treat 'search' as an :id param
   @Get('search')
   searchBooks(@Query() dto: SearchBooksDto, @CurrentUser() user: RequestUser) {
-    return this.bookService.searchAcrossLibraries(dto.q, dto.limit ?? 10, user);
+    return this.bookService.searchAcrossLibraries(dto.q, dto.limit ?? 10, user, dto.contentType);
+  }
+
+  @Post('publisher/query')
+  @KeyReadSafe()
+  publisherQuery(@Query('name') name: string, @Body(BookQueryPipe) query: BookQuery, @CurrentUser() user: RequestUser) {
+    if (typeof name !== 'string' || !name.trim() || name.length > 1024) throw new BadRequestException('Invalid publisher');
+    return this.bookService.globalQuery(user, {
+      ...query,
+      contentType: query.contentType ?? 'all',
+      filter: {
+        type: 'group',
+        join: 'AND',
+        rules: [{ type: 'rule', field: 'publisher', operator: 'eq', value: name }, ...(query.filter ? [query.filter] : [])],
+      },
+    });
   }
 
   @Post('query')

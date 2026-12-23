@@ -694,6 +694,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: (to) => fallbackById('titles.collection', numericParam(to, 'id')) },
       },
       {
+        path: '/publishers',
+        name: 'publisher',
+        component: () => import('@/views/PublisherView.vue'),
+        meta: { title: (to) => String(to.query.name || t('book.detail.details.publisher')) },
+      },
+      {
         path: '/authors',
         name: 'authors',
         component: () => import('@/features/author/views/AuthorsView.vue'),

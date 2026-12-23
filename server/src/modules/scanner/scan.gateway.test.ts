@@ -10,7 +10,7 @@ function makeGateway() {
   const jwtService = { verify: vi.fn() };
   const authService = { validateSessionUser: vi.fn() };
   const scanJobStore = { get: vi.fn(), isRunning: vi.fn() };
-  const scopeRepo = { findGrantedLevel: vi.fn().mockResolvedValue(null) };
+  const scopeRepo = { deniedArticleLibraries: () => Promise.resolve([]), findGrantedLevel: vi.fn().mockResolvedValue(null) };
   const achievementEvents = new AchievementEventsService();
   const appConfiguration = { appUrl: 'http://localhost:6263' };
   const bookChanges = new BookChangesService();

@@ -25,6 +25,7 @@ export class SearchService {
     const query = dto.q.trim();
     const limit = dto.limit ?? 5;
     const bookQuery = {
+      contentType: dto.contentType ?? ('all' as const),
       q: query,
       sort: [{ field: 'relevance' as const, dir: 'desc' as const }],
       pagination: { page: 0, size: limit },
@@ -33,6 +34,7 @@ export class SearchService {
     const [books, authors, series] = await Promise.all([
       dto.libraryId ? this.bookService.queryForLibrary(user, dto.libraryId, bookQuery) : this.bookService.globalQuery(user, bookQuery),
       this.authorsService.findAll(user, {
+        contentType: dto.contentType ?? ('all' as const),
         q: query,
         page: 0,
         size: limit,
@@ -40,14 +42,16 @@ export class SearchService {
         order: 'desc',
         libraryId: dto.libraryId,
       }),
-      this.seriesService.findAll(user, {
-        q: query,
-        page: 0,
-        size: limit,
-        sort: 'relevance',
-        order: 'desc',
-        libraryId: dto.libraryId,
-      }),
+      dto.contentType === 'article'
+        ? { items: [], total: 0 }
+        : this.seriesService.findAll(user, {
+            q: query,
+            page: 0,
+            size: limit,
+            sort: 'relevance',
+            order: 'desc',
+            libraryId: dto.libraryId,
+          }),
     ]);
 
     return {

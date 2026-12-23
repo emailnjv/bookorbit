@@ -1,9 +1,13 @@
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsBoolean, IsInt, IsObject, IsOptional, IsString, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Min, ValidateIf, ValidateNested } from 'class-validator';
 
 import type { GroupRule, SortSpec } from '@bookorbit/types';
 
 export class BulkQuerySelectionDto {
+  @IsOptional()
+  @IsIn(['book', 'article', 'all'])
+  contentType?: 'book' | 'article' | 'all';
+
   @IsOptional()
   @IsInt()
   @Min(1)

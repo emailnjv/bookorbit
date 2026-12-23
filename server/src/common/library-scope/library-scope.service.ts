@@ -1,11 +1,11 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import type { AccessLevel } from '@bookorbit/types';
+import { Permission, type AccessLevel } from '@bookorbit/types';
 
 import { apiKeyCredentialOf, type RequestUser } from '../types/request-user';
 import { LibraryScopeRepository } from './library-scope.repository';
 
 /** The fields library visibility depends on. A full `RequestUser` always satisfies it. */
-export type LibraryScopeSubject = Pick<RequestUser, 'id' | 'isSuperuser'> & Partial<Pick<RequestUser, 'credential'>>;
+export type LibraryScopeSubject = Pick<RequestUser, 'id' | 'isSuperuser'> & Partial<Pick<RequestUser, 'credential' | 'permissions'>>;
 
 const ACCESS_RANK: Record<AccessLevel, number> = { viewer: 1, editor: 2, owner: 3 };
 const EDITOR_LEVELS: readonly AccessLevel[] = ['editor', 'owner'];
@@ -34,16 +34,26 @@ export class LibraryScopeService {
     return credential.ownerIsSuperuser && credential.libraryIds === null;
   }
 
+  private async deniedArticles(user: LibraryScopeSubject, libraryId?: number): Promise<Set<number>> {
+    const permitted = user.isSuperuser || (user.permissions?.includes(Permission.WallabagSync) ?? (apiKeyCredentialOf(user) ? false : undefined));
+    return new Set(await this.repo.deniedArticleLibraries(user.id, permitted, libraryId));
+  }
+
   /** Visible library ids in display order. */
   async visibleIds(user: LibraryScopeSubject, booksOnly = false): Promise<number[]> {
-    if (this.seesAllLibraries(user)) return this.repo.findAllIds(booksOnly);
-    return this.limitedIds(user, undefined, booksOnly);
+    const ids = this.seesAllLibraries(user) ? await this.repo.findAllIds(booksOnly) : await this.limitedIds(user, undefined, booksOnly);
+    if (booksOnly) return ids;
+    const denied = await this.deniedArticles(user);
+    return ids.filter((id) => !denied.has(id));
   }
 
   /** Visible library ids, or null when the principal sees every library and no filter is needed. */
   async visibleIdsOrAll(user: LibraryScopeSubject): Promise<number[] | null> {
-    if (this.seesAllLibraries(user)) return null;
-    return this.limitedIds(user);
+    const denied = await this.deniedArticles(user);
+    const all = this.seesAllLibraries(user);
+    if (all && denied.size === 0) return null;
+    const ids = all ? await this.repo.findAllIds() : await this.limitedIds(user);
+    return ids.filter((id) => !denied.has(id));
   }
 
   /**
@@ -67,6 +77,7 @@ export class LibraryScopeService {
     const credential = apiKeyCredentialOf(user);
     if (credential?.libraryIds && !credential.libraryIds.includes(libraryId)) return null;
     const ownerIsSuperuser = credential ? credential.ownerIsSuperuser : user.isSuperuser;
+    if ((await this.deniedArticles(user, libraryId)).has(libraryId)) return null;
     const level: AccessLevel | null = ownerIsSuperuser ? 'owner' : await this.repo.findGrantedLevel(user.id, libraryId);
     return this.capped(level, credential?.access);
   }
@@ -109,7 +120,10 @@ export class LibraryScopeService {
         rows = rows.filter(({ id }) => allowed.has(id));
       }
     }
-    return rows.map(({ id, accessLevel }) => ({ id, accessLevel: this.capped(accessLevel, credential?.access)! }));
+    const denied = await this.deniedArticles(user);
+    return rows
+      .filter((row) => !denied.has(row.id))
+      .map(({ id, accessLevel }) => ({ id, accessLevel: this.capped(accessLevel, credential?.access)! }));
   }
 
   private async limitedIds(user: LibraryScopeSubject, levels?: readonly AccessLevel[], booksOnly = false): Promise<number[]> {

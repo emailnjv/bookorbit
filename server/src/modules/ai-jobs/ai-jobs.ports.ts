@@ -6,7 +6,7 @@ import type { AiEffort, AiJobModels, AiJobPauseReason, AiJobSlotModel } from '@b
  * the engine never reaches past them, so it runs the same against a fake in tests.
  */
 
-export type AiSlot = 'fast' | 'careful';
+export type AiSlot = 'fast' | 'careful' | 'vision';
 
 /** A JSON schema object, passed through to the client unchanged. */
 export type AiJsonSchema = Record<string, unknown>;
@@ -15,6 +15,8 @@ export interface AiRequest {
   /** For the ledger and the budget. */
   feature: string;
   slot: AiSlot;
+  userId?: number;
+  images?: { mediaType: 'image/jpeg' | 'image/png' | 'image/webp'; width: number; height: number; data: string }[];
   system?: string;
   user: string;
   /** When set, the client parses and validates the reply into `json`. */

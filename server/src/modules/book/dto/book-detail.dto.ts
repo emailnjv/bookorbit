@@ -44,6 +44,7 @@ export class AudioMetadataDto {
 }
 
 export class BookDetailDto {
+  contentType?: 'book' | 'article';
   id: number;
   libraryId: number;
   libraryName: string;

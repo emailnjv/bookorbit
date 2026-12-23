@@ -2,7 +2,7 @@ import { ordinaryLibrary } from '../../db/managed-library';
 import { patternSeriesMemberships } from '../../db/book-pattern-series';
 import { recordBookFileHashHistory, deleteBookFilesWithHashInvalidation, deleteBooksWithHashInvalidation } from '../../db/book-file-hash-history';
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
-import { SQL, and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { getTableColumns, SQL, and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { SUPPORTED_BOOK_FORMATS } from '../upload/upload-validator.service';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
@@ -103,6 +103,7 @@ type BookRepositoryTx = Parameters<Parameters<NodePgDatabase<typeof schema>['tra
 type CollapsedRawRow = {
   id: number | null;
   library_id: number;
+  content_type: 'article' | 'book';
   status: string;
   cover_aspect_ratio: string;
   primary_file_id: number | null;
@@ -598,6 +599,10 @@ export class BookRepository {
     return this.db.transaction((tx) => callback(tx));
   }
 
+  private contentType() {
+    return sql<'book' | 'article'>`case when ${ordinaryLibrary(books.libraryId)} then 'book' else 'article' end`;
+  }
+
   async findCards(opts: { where: SQL | undefined; orderBy: SQL[]; limit: number; offset: number; userId: number }) {
     const { where, orderBy, limit, offset, userId } = opts;
     const visibleWhere = this.visibleWhere(where);
@@ -606,6 +611,7 @@ export class BookRepository {
       .select({
         id: books.id,
         libraryId: books.libraryId,
+        contentType: this.contentType(),
         status: books.status,
         coverAspectRatio: libraries.coverAspectRatio,
         primaryFileId: books.primaryFileId,
@@ -1133,6 +1139,7 @@ export class BookRepository {
         SELECT
           books.id,
           books.library_id,
+          ${this.contentType()} AS content_type,
           books.status,
           libraries.cover_aspect_ratio,
           books.primary_file_id,
@@ -1277,6 +1284,7 @@ export class BookRepository {
         SELECT
           base.id,
           base.library_id,
+          base.content_type,
           base.status,
           base.cover_aspect_ratio,
           base.primary_file_id,
@@ -1372,6 +1380,7 @@ export class BookRepository {
     const mappedRows = rawRows.map((r) => ({
       id: r.id,
       libraryId: r.library_id,
+      contentType: r.content_type,
       status: r.status,
       coverAspectRatio: r.cover_aspect_ratio,
       primaryFileId: r.primary_file_id,
@@ -1715,7 +1724,12 @@ export class BookRepository {
 
   async findById(id: number) {
     const [book] = await this.db
-      .select()
+      .select({
+        books: getTableColumns(books),
+        book_metadata: getTableColumns(bookMetadata),
+        libraries: getTableColumns(libraries),
+        contentType: this.contentType(),
+      })
       .from(books)
       .leftJoin(bookMetadata, eq(bookMetadata.bookId, books.id))
       .leftJoin(libraries, eq(libraries.id, books.libraryId))
@@ -2256,6 +2270,7 @@ export class BookRepository {
         seriesName: bookMetadata.seriesName,
         libraryId: books.libraryId,
         libraryName: libraries.name,
+        contentType: this.contentType(),
         updatedAt: books.updatedAt,
       })
       .from(books)
@@ -2326,6 +2341,7 @@ export class BookRepository {
         seriesName: r.seriesName,
         authors: authorsByBook.get(r.id) ?? [],
         libraryId: r.libraryId,
+        contentType: r.contentType,
         libraryName: r.libraryName,
         updatedAt: r.updatedAt?.toISOString() ?? null,
         formats: formatsByBook.get(r.id) ?? [],

@@ -56,6 +56,7 @@ async function createContext(role: AccessLevel | null = 'viewer') {
     [3, 9],
   ]);
   const scopeRepo = {
+    deniedArticleLibraries: vi.fn(() => Promise.resolve<number[]>([])),
     findGrantedLevel: vi.fn((_userId: number, libraryId: number) => roles.get(libraryId) ?? null),
   };
   const bookRepo = {
@@ -223,6 +224,13 @@ describe('library roles for book metadata writes', () => {
   afterEach(async () => {
     await Promise.all(modules.splice(0).map((module) => module.close()));
     vi.restoreAllMocks();
+  });
+
+  it('hides another account’s article library even from a metadata editor with a grant', async () => {
+    const ctx = await context('editor');
+    ctx.scopeRepo.deniedArticleLibraries.mockResolvedValue([7]);
+    await expect(ctx.service.updateMetadata(1, { title: 'Hidden' }, user)).rejects.toThrow(NotFoundException);
+    expectNoWrites(ctx);
   });
 
   it.each(singleWrites)('rejects a viewer before $name has side effects', async ({ run }) => {

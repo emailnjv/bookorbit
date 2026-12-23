@@ -114,8 +114,8 @@ export function useBookBulkActions(
 
   function getSelectionPayload(): BookSelectionPayload {
     if (querySelection?.value) {
-      const { libraryId, filter, q, sort, collapseLinked } = querySelection.value
-      return { query: { libraryId, filter, q, sort, ...(collapseLinked ? { collapseLinked: true } : {}) } }
+      const { libraryId, filter, q, sort, collapseLinked, contentType } = querySelection.value
+      return { query: { libraryId, filter, q, sort, ...(contentType ? { contentType } : {}), ...(collapseLinked ? { collapseLinked: true } : {}) } }
     }
     return { bookIds: [...selectedIds.value] }
   }

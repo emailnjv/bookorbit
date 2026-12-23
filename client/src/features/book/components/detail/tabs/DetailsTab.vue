@@ -2234,7 +2234,9 @@ watch(
             <template v-if="book.publisher">
               <Tooltip>
                 <TooltipTrigger as-child>
-                  <dd class="truncate text-[13px] font-medium cursor-default">{{ book.publisher }}</dd>
+                  <dd class="truncate text-[13px] font-medium">
+                    <RouterLink class="hover:underline" :to="{ name: 'publisher', query: { name: book.publisher } }">{{ book.publisher }}</RouterLink>
+                  </dd>
                 </TooltipTrigger>
                 <TooltipContent>{{ book.publisher }}</TooltipContent>
               </Tooltip>

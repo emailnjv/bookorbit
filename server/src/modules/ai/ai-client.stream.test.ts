@@ -60,6 +60,7 @@ function setup(options: { careful?: boolean } = {}) {
     slotHealth: {},
     features: {
       'story-guides': { ...defaultFeatureSettings('story-guides'), enabled: true },
+      'article-author': defaultFeatureSettings('article-author'),
       'vision-scan': { ...defaultFeatureSettings('vision-scan'), enabled: true },
       'reading-help': { ...defaultFeatureSettings('reading-help'), enabled: true },
     },
@@ -260,6 +261,7 @@ describe('AiClient.stream', () => {
         slotHealth: {},
         features: {
           'story-guides': defaultFeatureSettings('story-guides'),
+          'article-author': defaultFeatureSettings('article-author'),
           'vision-scan': defaultFeatureSettings('vision-scan'),
           'reading-help': { ...defaultFeatureSettings('reading-help'), enabled: false },
         },

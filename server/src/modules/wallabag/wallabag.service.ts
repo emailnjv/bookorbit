@@ -1,17 +1,34 @@
 import { BadGatewayException, Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import type { ConfigType } from '@nestjs/config';
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import { storageConfig } from '../../config/config';
 import { computeFileHash } from '../../common/utils/file-hash.utils';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
-import { articleEpub } from './article-epub';
+import type { RequestUser } from '../../common/types/request-user';
 import { WallabagClientService, mergeState, remoteState, type Entry } from './wallabag-client.service';
 import { WallabagRepository, type Connection, type StoredEntry } from './wallabag.repository';
 import type { ConnectDto, ListArticlesDto, UpdateArticleDto } from './dto';
+
+const metadataVersion = 1;
+
+export function sourceOf(entry: Entry) {
+  const clean = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+  const byline = Array.isArray(entry.published_by) ? entry.published_by : [entry.published_by];
+  const url = URL.canParse(entry.url) ? new URL(entry.url) : null;
+  const safe = url && ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url : null;
+  return {
+    url: safe ? entry.url : null,
+    authors: [...new Set(byline.map(clean).filter((name): name is string => !!name))],
+    publishedAt: clean(entry.published_at),
+    site: clean(entry.domain_name) ?? safe?.hostname ?? null,
+    language: clean(entry.language),
+  };
+}
 
 type SyncContext = {
   account: Connection;
@@ -31,8 +48,14 @@ export class WallabagService {
     private readonly client: WallabagClientService,
     @Inject(storageConfig.KEY) private readonly storage: ConfigType<typeof storageConfig>,
   ) {}
-  list(userId: number, dto: ListArticlesDto) {
-    return this.repo.list(userId, dto);
+  access(user: RequestUser) {
+    return this.repo.access(user);
+  }
+  assertAccess(user: RequestUser, id?: number) {
+    return this.repo.assertAccess(user, id);
+  }
+  list(user: RequestUser, dto: ListArticlesDto) {
+    return this.repo.list(user, dto);
   }
   edit(userId: number, bookId: number, dto: UpdateArticleDto) {
     return this.repo.edit(userId, bookId, dto);
@@ -77,7 +100,7 @@ export class WallabagService {
     const full = !!account.checkpoint || !account.lastFull || !account.lastSync || start.getTime() - account.lastFull.getTime() > 86400000;
     this.logger.log(`[wallabag.sync] [start] userId=${userId} full=${full} - syncing articles`);
     try {
-      const api = this.client.open(account.url, account.credentials, (credentials) => this.repo.progress(userId, { credentials }));
+      const api = this.client.open(account.url, account.credentials, (credentials) => this.repo.progress(account, { credentials }));
       const folder = await this.repo.folder(account);
       const ctx: SyncContext = {
         account,
@@ -94,7 +117,7 @@ export class WallabagService {
       await this.reconcile(ctx, false);
       if (full && !ctx.failed) await this.reconcile(ctx, true);
       await this.repo.progress(
-        userId,
+        account,
         {
           checkpoint: null,
           processed: ctx.processed,
@@ -102,7 +125,7 @@ export class WallabagService {
           total: ctx.total,
           ...(ctx.failed
             ? { error: 'Some articles failed. Sync again to retry.' }
-            : { lastSync: ctx.start, lastFull: full ? ctx.start : account.lastFull }),
+            : { metadataVersion, lastSync: ctx.start, lastFull: full ? ctx.start : account.lastFull }),
         },
         true,
       );
@@ -114,7 +137,7 @@ export class WallabagService {
       this.logger.error(
         `[wallabag.sync] [fail] userId=${userId} durationMs=${Date.now() - start.getTime()} errorClass=${name} error="${sanitizeLogValue(err instanceof BadGatewayException ? err.message : 'Wallabag sync interrupted')}" - sync failed`,
       );
-      await this.repo.progress(userId, { error: 'Sync failed. Check the connection and retry.' }, true);
+      await this.repo.progress(account, { error: 'Sync failed. Check the connection and retry.' }, true);
     }
   }
   private async indexExistingFiles(account: Connection) {
@@ -139,7 +162,7 @@ export class WallabagService {
       );
       after = files[files.length - 1].bookId;
       if (files.length < 50) return;
-      await this.repo.progress(account.userId, {});
+      await this.repo.progress(account, {});
     }
   }
   private async pull(ctx: SyncContext, since: number, full: boolean) {
@@ -148,7 +171,7 @@ export class WallabagService {
     for (let page = ctx.account.checkpoint?.page ?? 1; ; page++) {
       const data = await ctx.api.page(page, since);
       if (ctx.account.checkpoint && data.total !== ctx.account.checkpoint.total) {
-        await this.repo.progress(userId, { checkpoint: null });
+        await this.repo.progress(ctx.account, { checkpoint: null });
         throw new BadGatewayException('Archive changed while paused');
       }
       ctx.total = data.total;
@@ -162,7 +185,7 @@ export class WallabagService {
       const unchanged: number[] = [];
       for (const entry of items.sort((a, b) => Number(a.is_archived) - Number(b.is_archived))) {
         if (Date.now() - lastHeartbeat > 60000) {
-          await this.repo.progress(userId, { processed: ctx.processed });
+          await this.repo.progress(ctx.account, { processed: ctx.processed });
           lastHeartbeat = Date.now();
         }
         const started = Date.now();
@@ -178,6 +201,10 @@ export class WallabagService {
             entry.is_archived != null &&
             entry.is_starred != null
           ) {
+            const source = sourceOf(entry);
+            if (!existing.source || !isDeepStrictEqual(existing.source, source) || (existing.leadImage ?? null) !== (entry.preview_picture ?? null)) {
+              await this.repo.saveSource(userId, existing.bookId, source, entry.content, entry.preview_picture ?? null);
+            }
             unchanged.push(existing.bookId);
           } else await this.apply(ctx, entry, existing);
           ctx.processed++;
@@ -191,9 +218,9 @@ export class WallabagService {
       if (full) await this.repo.markSeen(userId, unchanged, ctx.start);
       const checkpoint =
         full && !ctx.failed && page < data.pages
-          ? { page: page + 1, processed: ctx.processed, total: ctx.total, start: ctx.start.toISOString() }
+          ? { metadataVersion, page: page + 1, processed: ctx.processed, total: ctx.total, start: ctx.start.toISOString() }
           : null;
-      await this.repo.progress(userId, { checkpoint, processed: ctx.processed, total: ctx.total, failed: ctx.failed });
+      await this.repo.progress(ctx.account, { checkpoint, processed: ctx.processed, total: ctx.total, failed: ctx.failed });
       if (page >= data.pages) {
         if (ctx.processed + ctx.failed !== ctx.total) throw new BadGatewayException('Incomplete archive');
         return;
@@ -215,7 +242,7 @@ export class WallabagService {
         } else if (missing && (await this.repo.remove(ctx.account, row)))
           await rm(join(ctx.folder.path, String(row.remoteId), 'article.epub'), { force: true });
       }
-      await this.repo.progress(userId, {});
+      await this.repo.progress(ctx.account, {});
     }
   }
   private digest(entry: Entry) {
@@ -238,32 +265,13 @@ export class WallabagService {
     if (JSON.stringify(state) !== JSON.stringify(remote)) await ctx.api.update(entry, state);
     const title = (entry.title || entry.url).slice(0, 1000);
     const digest = this.digest(entry);
-    const file = previous?.digest === digest ? undefined : await this.convert(ctx, entry, title);
-    await this.repo.store(ctx.account, previous, { remoteId: entry.id, title, digest }, state, ctx.start, file);
-  }
-  private async convert(ctx: SyncContext, entry: Entry, title: string) {
-    const relPath = join(String(entry.id), 'article.epub'),
-      folderPath = join(ctx.folder.path, String(entry.id)),
-      absolutePath = join(ctx.folder.path, relPath);
-    const bytes = await articleEpub('wallabag:' + ctx.account.libraryId + ':' + entry.id, title, entry.content || '', entry.url);
-    await mkdir(folderPath, { recursive: true });
-    const temp = absolutePath + '.' + randomUUID();
-    try {
-      await writeFile(temp, bytes, { flag: 'wx' });
-      await rename(temp, absolutePath);
-    } finally {
-      await rm(temp, { force: true });
-    }
-    const info = await stat(absolutePath, { bigint: true });
-    return {
-      absolutePath,
-      folderPath,
-      relPath,
-      fileHash: await computeFileHash(absolutePath),
-      libraryFolderId: ctx.folder.id,
-      ino: info.ino,
-      mtime: info.mtime,
-      sizeBytes: bytes.length,
-    };
+    await this.repo.store(
+      ctx.account,
+      previous,
+      { remoteId: entry.id, title, digest, source: sourceOf(entry), savedHtml: entry.content, leadImage: entry.preview_picture ?? null },
+      state,
+      ctx.start,
+      ctx.folder,
+    );
   }
 }

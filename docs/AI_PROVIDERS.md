@@ -73,3 +73,11 @@ Reading help writes short answers for readers while they read: who or what a sel
 ## Usage
 
 **View usage** shows this month and the previous eleven: requests, tokens, estimated cost and errors per month, feature and model, the costliest builds and the most recent errors. **Export CSV** downloads the same months. Request-level detail is kept for 90 days, then folded into monthly totals.
+
+## Article author detection
+
+Choose a **Vision** model and set the monthly limit for **Article author detection** in **Spending** before enabling the feature. It starts off with a limit of 100 builds each month. One article scan uses one build. A model without prices still uses this allowance. Budget pauses clear when a higher limit or a new month makes room. Check AI jobs for other pauses.
+
+Enabling this feature allows queued scans of saved Wallabag articles, including archived entries. The provider can receive up to four short credit excerpts, the opening paragraph (up to 600 characters), and a cropped image of a likely byline. BookOrbit excludes reading history and personal notes. An article with no usable credit evidence stays unresolved.
+
+In **Articles**, choose **Review authors** to inspect evidence. Edit the names if needed, then approve and lock them, reject the suggestion, or leave it pending. **Detect author** and **Detect all missing authors** use saved copies. Only **Check original webpage** makes a one-time request to the original site for author evidence. Retrying a paused job uses stored evidence.

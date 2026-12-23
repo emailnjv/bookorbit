@@ -33,6 +33,7 @@ export type AuthorFilterParams = {
 }
 
 type ListAuthorsParams = AuthorFilterParams & {
+  contentType?: 'article' | 'book' | 'all'
   page: number
   size: number
   sort: AuthorListSort
@@ -133,6 +134,7 @@ function toQuery(params: Record<string, string | number | (string | number)[] | 
 
 export async function fetchAuthors(params: ListAuthorsParams): Promise<AuthorsPage> {
   const query = toQuery({
+    contentType: params.contentType,
     page: params.page,
     size: params.size,
     sort: params.sort,

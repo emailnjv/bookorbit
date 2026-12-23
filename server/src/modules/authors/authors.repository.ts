@@ -124,7 +124,7 @@ export class AuthorsRepository {
         description: authors.description,
         bookCount: sql<number>`count(distinct ${books.id})::int`,
         lastAddedAt: lastAddedExpr,
-        coverBookId: this.coverBookIdExpr(params.libraryIds),
+        coverBookId: this.coverBookIdExpr(params.libraryIds, params.contentFilters),
       })
       .from(authors)
       .innerJoin(bookAuthors, eq(bookAuthors.authorId, authors.id))
@@ -510,19 +510,16 @@ export class AuthorsRepository {
    * the libraries the caller can see. Correlated per row rather than joined, so it costs
    * one index lookup per author on the page instead of widening the grouped join.
    */
-  private coverBookIdExpr(libraryIds: number[]): SQL<number | null> {
+  private coverBookIdExpr(libraryIds: number[], contentFilters?: ContentFilterRules): SQL<number | null> {
     return sql<number | null>`(
-      SELECT cb.id
+      SELECT ${books.id}
       FROM ${bookAuthors} cba
-      JOIN ${books} cb ON cb.id = cba.book_id
-      JOIN ${bookMetadata} cm ON cm.book_id = cb.id
+      JOIN ${books} ON ${books.id} = cba.book_id
+      JOIN ${bookMetadata} cm ON cm.book_id = ${books.id}
       WHERE cba.author_id = ${authors.id}
-        AND cb.library_id IN (${sql.join(
-          libraryIds.map((id) => sql`${id}`),
-          sql`, `,
-        )})
+        AND ${this.buildVisibleBooksWhere(libraryIds, contentFilters)}
         AND cm.cover_source IS NOT NULL
-      ORDER BY cb.added_at DESC, cb.id DESC
+      ORDER BY ${books.addedAt} DESC, ${books.id} DESC
       LIMIT 1
     )`;
   }

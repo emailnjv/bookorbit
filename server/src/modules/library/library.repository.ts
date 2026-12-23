@@ -21,6 +21,12 @@ type Db = NodePgDatabase<typeof schema>;
 export class LibraryRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
+  async ownedArticleLibrary(userId: number) {
+    const c = schema.wallabagConnections;
+    const [row] = await this.db.select({ id: c.libraryId }).from(c).where(eq(c.userId, userId));
+    return row?.id;
+  }
+
   findAll() {
     return this.db
       .select({

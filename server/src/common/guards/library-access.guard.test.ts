@@ -48,6 +48,7 @@ function makeGuard(
   };
   const findFirst = vi.fn().mockResolvedValue(overrides.row);
   const db = {
+    select: () => ({ from: () => ({ where: () => Promise.resolve([]) }) }),
     query: {
       userLibraryAccess: {
         findFirst,

@@ -1,7 +1,11 @@
 import { Transform, Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class GlobalSearchDto {
+  @IsOptional()
+  @IsIn(['book', 'article', 'all'])
+  contentType?: 'book' | 'article' | 'all';
+
   @IsString()
   @MinLength(2)
   @MaxLength(200)

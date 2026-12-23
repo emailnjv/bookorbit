@@ -1,4 +1,5 @@
 import { load } from 'cheerio';
+import { Open } from 'unzipper';
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipWriter } from '@zip.js/zip.js';
 import { safeFetch } from '../../common/utils/safe-fetch';
 
@@ -15,7 +16,7 @@ const allowed = new Set(
   ),
 );
 
-async function download(src: string, limit: number) {
+export async function download(src: string, limit: number) {
   const res = await safeFetch(src, { redirect: 'error', signal: AbortSignal.timeout(5000) }, { pinResolvedAddress: true });
   const mime = res.headers.get('content-type')?.split(';')[0];
   if (!res.ok || !mime || !['image/jpeg', 'image/png', 'image/gif'].includes(mime) || !res.body) {
@@ -30,7 +31,40 @@ async function download(src: string, limit: number) {
   }
   return { mime, data: Buffer.concat(parts) };
 }
-export async function articleEpub(id: string, title: string, content: string, url: string) {
+type ArticleImages = Map<number, { mime: string; data: Buffer }>;
+
+// Only reuse assets when the active edition is known to have the same source.
+// Keep the original image ordinals, including any unavailable images replaced by alt text.
+export async function embeddedImages(path: string): Promise<ArticleImages> {
+  const zip = await Open.file(path);
+  const result: ArticleImages = new Map();
+  let budget = 12 * 1024 * 1024;
+  for (const item of zip.files) {
+    const match = /^img(\d{1,2})\.(png|jpeg|gif)$/.exec(item.path);
+    if (!match || Number(match[1]) >= 24) continue;
+    if (item.uncompressedSize > Math.min(budget, 4 * 1024 * 1024)) throw new Error('Invalid saved article image');
+    const data = await item.buffer();
+    if (data.length !== item.uncompressedSize) throw new Error('Incomplete saved article image');
+    budget -= data.length;
+    result.set(Number(match[1]), { mime: 'image/' + match[2], data });
+  }
+  return result;
+}
+
+export async function articleEpub(
+  id: string,
+  title: string,
+  content: string,
+  url: string,
+  meta?: {
+    byline: string[];
+    publisher: string | null;
+    language: string | null;
+    publishedDate: string | null;
+    cover?: Buffer;
+    images?: ArticleImages;
+  },
+) {
   const $ = load(content.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, ''), {}, false);
   $('script,style,iframe,object,embed,svg,math,template,form,noscript').remove();
   for (const el of $('*').toArray()) {
@@ -63,7 +97,11 @@ export async function articleEpub(id: string, title: string, content: string, ur
     budget = 12 * 1024 * 1024;
   for (const [i, img] of $('img').toArray().entries()) {
     const src = $(img).attr('src');
-    const asset = src && i < 24 && budget > 0 ? await download(src, Math.min(budget, 4 * 1024 * 1024)).catch(() => undefined) : undefined;
+    const asset = meta?.images
+      ? meta.images.get(i)
+      : src && i < 24 && budget > 0
+        ? await download(src, Math.min(budget, 4 * 1024 * 1024)).catch(() => undefined)
+        : undefined;
     if (!asset) {
       $(img).replaceWith($('<span>').text($(img).attr('alt') ?? ''));
       continue;
@@ -74,13 +112,24 @@ export async function articleEpub(id: string, title: string, content: string, ur
     $(img).attr('src', name);
     images += '<item id="img' + i + '" href="' + name + '" media-type="' + asset.mime + '"/>';
   }
+  if (meta?.cover) {
+    await add('cover.jpg', meta.cover);
+    images += '<item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>';
+  }
   const label = xml(title);
+  const metadata =
+    (meta?.byline ?? []).map((name) => '<dc:creator>' + xml(name) + '</dc:creator>').join('') +
+    (meta?.publisher ? '<dc:publisher>' + xml(meta.publisher) + '</dc:publisher>' : '') +
+    (meta?.publishedDate ? '<dc:date>' + xml(meta.publishedDate) + '</dc:date>' : '') +
+    '<dc:source>' +
+    xml(url) +
+    '</dc:source>';
   const head = '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>' + label + '</title></head><body>';
   await add('article.xhtml', head + '<h1>' + label + '</h1>' + $.xml() + '</body></html>');
   await add('nav.xhtml', head + '<nav epub:type="toc"><ol><li><a href="article.xhtml">' + label + '</a></li></ol></nav></body></html>');
   await add(
     'book.opf',
-    `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${xml(id)}</dc:identifier><dc:title>${label}</dc:title><dc:language>und</dc:language><meta property="dcterms:modified">${new Date().toISOString().slice(0, 19)}Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="article" href="article.xhtml" media-type="application/xhtml+xml"/>${images}</manifest><spine><itemref idref="article"/></spine></package>`,
+    `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">${xml(id)}</dc:identifier><dc:title>${label}</dc:title><dc:language>${xml(meta?.language || 'und')}</dc:language>${metadata}<meta property="dcterms:modified">${new Date().toISOString().slice(0, 19)}Z</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="article" href="article.xhtml" media-type="application/xhtml+xml"/>${images}</manifest><spine><itemref idref="article"/></spine></package>`,
   );
   return Buffer.from(await zip.close());
 }

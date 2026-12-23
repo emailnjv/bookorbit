@@ -224,6 +224,7 @@ export type BookSeriesMembership = {
 };
 
 export type BookCard = {
+  contentType?: "book" | "article";
   id: number;
   libraryId?: number;
   status: string;
@@ -355,6 +356,7 @@ export type BookFileWriteStatus = {
 };
 
 export type BookDetail = {
+  contentType?: "book" | "article";
   id: number;
   libraryId: number;
   libraryName: string;

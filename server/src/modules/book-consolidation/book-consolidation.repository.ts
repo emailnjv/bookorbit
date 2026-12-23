@@ -1,3 +1,4 @@
+import { ordinaryLibrary } from '../../db/managed-library';
 import { Injectable } from '@nestjs/common';
 import { AUDIO_FORMAT_LIST, BOOK_LINK_MAX_MEMBERS } from '@bookorbit/types';
 import { and, asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
@@ -54,7 +55,7 @@ export class BookConsolidationRepository {
         primaryFileId: schema.books.primaryFileId,
       })
       .from(schema.books)
-      .where(inArray(schema.books.id, bookIds))
+      .where(and(inArray(schema.books.id, bookIds), ordinaryLibrary(schema.books.libraryId)))
       .orderBy(asc(schema.books.id))
       .for('update');
   }

@@ -56,6 +56,7 @@ function setup(options: { enabled?: boolean; fast?: boolean; careful?: boolean; 
     slotHealth: {},
     features: {
       'story-guides': defaultFeatureSettings('story-guides'),
+      'article-author': defaultFeatureSettings('article-author'),
       'vision-scan': defaultFeatureSettings('vision-scan'),
       'reading-help': { ...defaultFeatureSettings('reading-help'), enabled: options.enabled ?? true },
     },

@@ -8,7 +8,13 @@ import { ConfigService } from '@nestjs/config';
 import { readdir, rm, stat } from 'fs/promises';
 import { join } from 'path';
 
-import { DEFAULT_FORMAT_PRIORITY, DEFAULT_UPLOAD_PATTERN_MAGAZINES, isMagazinesRegexMetadata, resolveRegexMetadataConfig } from '@bookorbit/types';
+import {
+  Permission,
+  DEFAULT_FORMAT_PRIORITY,
+  DEFAULT_UPLOAD_PATTERN_MAGAZINES,
+  isMagazinesRegexMetadata,
+  resolveRegexMetadataConfig,
+} from '@bookorbit/types';
 import type {
   AccessLevel,
   LibraryFileSyncProgressEvent,
@@ -119,8 +125,12 @@ export class LibraryService {
     return new Set(rows.map(({ id }) => id));
   }
 
-  async findAccessibleLibraryIds(user: RequestUser): Promise<number[]> {
-    return this.libraryScope.visibleIds(user, true);
+  async findAccessibleLibraryIds(user: RequestUser, contentType: 'book' | 'article' | 'all' = 'book'): Promise<number[]> {
+    const ids = contentType === 'article' ? [] : await this.libraryScope.visibleIds(user, true);
+    if (contentType === 'book' || !(user.isSuperuser || user.permissions?.includes(Permission.WallabagSync))) return ids;
+    // Even administrators and unrestricted API keys may discover only their own private articles.
+    const own = await this.libraryRepo.ownedArticleLibrary(user.id);
+    return own !== undefined && (await this.libraryScope.canSee(user, own)) ? [...ids, own] : ids;
   }
 
   async findEditableLibraryIds(user: RequestUser): Promise<number[]> {

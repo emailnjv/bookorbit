@@ -451,6 +451,7 @@ export function customSortFieldIds(sort: SortSpec[]): number[] {
 }
 
 export type BookQuery = {
+  contentType?: "book" | "article" | "all";
   filter?: GroupRule;
   sort: SortSpec[];
   pagination: { page: number; size: number };

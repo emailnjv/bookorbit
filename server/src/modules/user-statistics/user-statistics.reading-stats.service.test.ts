@@ -93,7 +93,14 @@ describe('UserStatisticsService My Reading routes', () => {
   it('adds up the year band from the same day split as the calendar', async () => {
     repo.getActivitySessionPage.mockResolvedValue([
       session({ id: 1, startedAt: new Date('2025-12-31T23:30:00.000Z'), endedAt: new Date('2026-01-01T00:30:00.000Z'), durationSeconds: 3600 }),
-      session({ id: 2, startedAt: new Date('2026-04-07T20:00:00.000Z'), endedAt: new Date('2026-04-07T20:20:00.000Z'), durationSeconds: 1200 }),
+      session({
+        id: 2,
+        bookId: 11,
+        contentType: 'article',
+        startedAt: new Date('2026-04-07T20:00:00.000Z'),
+        endedAt: new Date('2026-04-07T20:20:00.000Z'),
+        durationSeconds: 1200,
+      }),
       session({
         id: 3,
         startedAt: new Date('2026-04-08T08:00:00.000Z'),
@@ -117,6 +124,8 @@ describe('UserStatisticsService My Reading routes', () => {
       availableYears: [2026, 2025, 2024],
       totalSeconds: 1800 + 1200 + 3600,
       previousTotalSeconds: 1800 + 600,
+      booksRead: 1,
+      articlesRead: 1,
       finishedCount: 3,
       goalBooks: 3,
       goalReachedOn: '2026-03-01',

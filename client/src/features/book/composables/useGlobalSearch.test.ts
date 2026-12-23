@@ -82,6 +82,22 @@ describe('useGlobalSearch', () => {
     vi.useRealTimers()
   })
 
+  it('resets paging and drops stale results when changing the content type', async () => {
+    apiMock.mockResolvedValue({ ok: true, json: async () => pageFor(0, 30) })
+    const query = ref('')
+    const contentType = ref<'article' | 'all'>('all')
+    const search = useGlobalSearch(query, { contentType })
+    query.value = 'science'
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(search.results.value).toHaveLength(20)
+    contentType.value = 'article'
+    await nextTick()
+    expect(search.results.value).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(requestedBodies()[1]).toMatchObject({ contentType: 'article', pagination: { page: 0 } })
+  })
+
   it('loads the first page through the book query endpoint after the debounce', async () => {
     apiMock.mockResolvedValue({
       ok: true,

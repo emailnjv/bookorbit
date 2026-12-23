@@ -75,6 +75,7 @@ function orderText(chain: ChainMock): string {
 function makeScope(): LibraryScopeService {
   return new LibraryScopeService({
     findAllIds: () => Promise.resolve([1, 2, 3, 4]),
+    deniedArticleLibraries: () => Promise.resolve([]),
     findGrantedLevels: () =>
       Promise.resolve([
         { id: 2, accessLevel: 'viewer' },

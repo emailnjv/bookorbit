@@ -584,6 +584,8 @@ function handleDockPrimary(event: MouseEvent) {
 
 function resolveBookLabel(field: GridCardLabelField): string | null {
   if (field === 'hidden') return null
+  if (field === 'book-title' && props.book.contentType === 'article')
+    return [t('discovery.articleLabel'), props.book.title?.trim()].filter(Boolean).join(' · ')
   if (field === 'book-title') return props.book.title?.trim() || null
   if (field === 'series-title') return props.book.seriesName?.trim() || null
   if (field === 'series-title-position') {

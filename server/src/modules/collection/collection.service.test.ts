@@ -117,6 +117,7 @@ describe('CollectionService', () => {
       const result = await service.findAll(user);
 
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, {
+        contentType: 'all',
         accessibleLibraryIds: [100],
         userId: 8,
         timeZone: 'UTC',
@@ -156,7 +157,7 @@ describe('CollectionService', () => {
 
       const result = await service.findAllWithSelectionMembership(selection, user);
 
-      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, user);
+      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, user, 'viewer', true);
       expect(collectionRepo.findAllOwnedForUserWithMembership).toHaveBeenCalledWith(user.id, [10, 11], expect.anything());
       expect(result[0]).toEqual(expect.objectContaining({ memberCount: 2 }));
     });
@@ -474,7 +475,7 @@ describe('CollectionService', () => {
       const user = makeUser();
       const result = await service.addBooks(10, selection, user);
 
-      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, user);
+      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, user, 'viewer', true);
       expect(collectionRepo.addBooks).toHaveBeenCalledWith(10, [7, 8]);
       expect(result).toEqual(expect.objectContaining({ bookCount: 2 }));
     });
@@ -537,7 +538,7 @@ describe('CollectionService', () => {
 
       await service.addBooks(10, selection, makeUser());
 
-      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, expect.objectContaining({ id: 1 }));
+      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, expect.objectContaining({ id: 1 }), 'viewer', true);
       expect(collectionRepo.addBooks).toHaveBeenCalledWith(10, [10, 11, 12]);
     });
   });
@@ -555,6 +556,7 @@ describe('CollectionService', () => {
 
       expect(result).toEqual({ items: [], total: 0, page: 0, size: 50 });
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, {
+        contentType: 'all',
         accessibleLibraryIds: [100],
         userId: 1,
         q: undefined,
@@ -592,6 +594,7 @@ describe('CollectionService', () => {
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(
         { type: 'group', join: 'AND', rules: [{ type: 'rule', field: 'title', operator: 'contains', value: 'Two' }] },
         {
+          contentType: 'all',
           accessibleLibraryIds: [100, 101],
           userId: 1,
           q: 'science',
@@ -634,6 +637,7 @@ describe('CollectionService', () => {
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(
         undefined,
         expect.objectContaining({
+          contentType: 'all',
           accessibleLibraryIds: [100],
           userId: 8,
           contentFilters: EMPTY_CONTENT_FILTER_RULES,
@@ -739,7 +743,7 @@ describe('CollectionService', () => {
 
       const result = await service.removeBooks(10, { bookIds: [7] }, makeUser());
 
-      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith({ bookIds: [7] }, expect.objectContaining({ id: 1 }));
+      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith({ bookIds: [7] }, expect.objectContaining({ id: 1 }), 'viewer', true);
       expect(collectionRepo.removeBooks).toHaveBeenCalledWith(10, [7]);
       expect(result).toEqual(expect.objectContaining({ bookCount: 1 }));
     });
@@ -763,7 +767,7 @@ describe('CollectionService', () => {
 
       await service.removeBooks(10, selection, makeUser());
 
-      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, expect.objectContaining({ id: 1 }));
+      expect(bookService.resolveSelectionToIds).toHaveBeenCalledWith(selection, expect.objectContaining({ id: 1 }), 'viewer', true);
       expect(collectionRepo.removeBooks).toHaveBeenCalledWith(10, [10, 11]);
     });
 

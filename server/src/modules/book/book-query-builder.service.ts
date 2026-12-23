@@ -113,6 +113,7 @@ export class BookQueryBuilder {
   buildWhere(
     filter: GroupRule | null | undefined,
     ctx: {
+      contentType?: 'book' | 'article' | 'all';
       accessibleLibraryIds: number[];
       implicitLibraryId?: number;
       userId?: number;
@@ -126,7 +127,12 @@ export class BookQueryBuilder {
     }
     const timeZone = resolveTimeZone(ctx.timeZone, 'UTC');
 
-    const clauses: SQL[] = [and(inArray(books.libraryId, ctx.accessibleLibraryIds), ordinaryLibrary(books.libraryId))!];
+    const ordinary = ordinaryLibrary(books.libraryId);
+    const entry = schema.wallabagEntries;
+    const ownedArticle =
+      ctx.userId == null ? sql`false` : sql`exists (select 1 from ${entry} where ${entry.bookId} = ${books.id} and ${entry.userId} = ${ctx.userId})`;
+    const kind = ctx.contentType === 'article' ? ownedArticle : ctx.contentType === 'all' ? or(ordinary, ownedArticle) : ordinary;
+    const clauses: SQL[] = [and(inArray(books.libraryId, ctx.accessibleLibraryIds), kind)!];
 
     if (ctx.implicitLibraryId !== undefined) {
       clauses.push(eq(books.libraryId, ctx.implicitLibraryId));

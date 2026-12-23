@@ -12,6 +12,7 @@ const bookQuerySchema = z.object({
   collapseSeries: z.boolean().optional(),
   collapseLinked: z.boolean().optional(),
   filter: groupRuleSchema(5).optional(),
+  contentType: z.enum(['book', 'article', 'all']).optional(),
   q: z.string().max(200).optional(),
   randomSeed: z.number().int().min(0).max(MAX_RANDOM_SORT_SEED).optional(),
   sort: z

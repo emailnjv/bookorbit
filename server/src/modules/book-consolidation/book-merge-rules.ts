@@ -18,6 +18,9 @@ export type BookMergeRuleKind =
   'reparent' | 'repoint' | 'reconcile' | 'fill' | 'union' | 'follow-audio' | 'follow-entitlement' | 'drop' | 'block-if-active' | 'flatten';
 
 export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
+  // Managed articles cannot take part in book merges, even for an administrator.
+  'article_revisions.book_id': 'block-if-active',
+  'wallabag_entries.book_id': 'block-if-active',
   'book_files.book_id': 'reparent',
   'book_files.book_id+library_folder_id': 'reparent',
 

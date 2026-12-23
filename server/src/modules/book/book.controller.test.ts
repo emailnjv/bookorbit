@@ -198,6 +198,19 @@ describe('BookController', () => {
     mockCreateReadStream.mockReturnValue({ stream: true } as never);
   });
 
+  it('scopes publisher profiles to the viewer and keeps user filters inside an AND group', async () => {
+    const { controller, bookService } = makeController();
+    const user = makeUser();
+    const query = { pagination: { page: 1, size: 25 }, sort: [], filter: { type: 'group' as const, join: 'OR' as const, rules: [] } };
+    await controller.publisherQuery('Paper Press', query, user);
+    expect(bookService.globalQuery).toHaveBeenCalledWith(user, {
+      ...query,
+      contentType: 'all',
+      filter: { type: 'group', join: 'AND', rules: [{ type: 'rule', field: 'publisher', operator: 'eq', value: 'Paper Press' }, query.filter] },
+    });
+    expect(() => controller.publisherQuery(' ', query, user)).toThrow();
+  });
+
   it('throws NotFoundException when cover is missing', async () => {
     const { controller, bookService } = makeController();
     const { reply } = makeReply();

@@ -44,6 +44,7 @@ function dirent(name: string, kind: 'file' | 'dir') {
 
 describe('LibraryService', () => {
   const scopeRepo = {
+    deniedArticleLibraries: () => Promise.resolve([]),
     findAllIds: vi.fn(),
     findExistingIds: vi.fn(),
     findGrantedLevels: vi.fn(),
@@ -51,6 +52,7 @@ describe('LibraryService', () => {
     findIsSuperuser: vi.fn(),
   };
   const libraryRepo = {
+    ownedArticleLibrary: vi.fn(),
     findAll: vi.fn(),
     findAllForUser: vi.fn(),
     findAllFolders: vi.fn(),
@@ -158,6 +160,19 @@ describe('LibraryService', () => {
 
     expect(libraryRepo.findAllForUser).toHaveBeenCalledWith(7, EMPTY_CONTENT_FILTER_RULES);
     expect(libraryRepo.findAll).toHaveBeenCalled();
+  });
+
+  it('allows discovery of only the owned article library and respects narrowed permissions and keys', async () => {
+    const user = { id: 42, isSuperuser: true } as any;
+    scopeRepo.findAllIds.mockResolvedValue([1, 2]);
+    libraryRepo.ownedArticleLibrary.mockResolvedValue(9);
+    expect(await service.findAccessibleLibraryIds(user)).toEqual([1, 2]);
+    expect(await service.findAccessibleLibraryIds(user, 'all')).toEqual([1, 2, 9]);
+    expect(await service.findAccessibleLibraryIds(user, 'article')).toEqual([9]);
+    expect(await service.findAccessibleLibraryIds({ ...user, isSuperuser: false, permissions: [] }, 'article')).toEqual([]);
+    expect(
+      await service.findAccessibleLibraryIds({ ...user, credential: { kind: 'api_key', ownerIsSuperuser: true, libraryIds: [1] } }, 'article'),
+    ).toEqual([]);
   });
 
   it('findAccessibleLibraryIds reads all IDs for superusers and scoped IDs for normal users', async () => {

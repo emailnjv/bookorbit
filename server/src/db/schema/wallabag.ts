@@ -1,5 +1,5 @@
-import { boolean, integer, text, timestamp, pgTable, jsonb, index, uniqueIndex } from 'drizzle-orm/pg-core';
-import type { ArticleState } from '@bookorbit/types';
+import { boolean, serial, integer, text, timestamp, pgTable, jsonb, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import type { ArticleJob, ArticleSource, ArticleState } from '@bookorbit/types';
 import { users } from './auth';
 import { books } from './books';
 import { libraries } from './libraries';
@@ -17,13 +17,58 @@ export const wallabagConnections = pgTable('wallabag_connections', {
   credentials: text('credentials').notNull(),
   lastSync: timestamp('last_sync', { withTimezone: true }),
   lastFull: timestamp('last_full', { withTimezone: true }),
-  checkpoint: jsonb('checkpoint').$type<{ start: string; page: number; processed: number; total: number }>(),
+  metadataVersion: integer('metadata_version').notNull().default(0),
+  checkpoint: jsonb('checkpoint').$type<{ metadataVersion?: number; start: string; page: number; processed: number; total: number }>(),
+  workerToken: text('worker_token'),
+  paused: boolean('paused').notNull().default(false),
   leaseUntil: timestamp('lease_until', { withTimezone: true }),
   processed: integer('processed').notNull().default(0),
   failed: integer('failed').notNull().default(0),
   total: integer('total').notNull().default(0),
   error: text('error'),
 });
+export const articleRevisions = pgTable(
+  'article_revisions',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    bookId: integer('book_id')
+      .notNull()
+      .references(() => books.id, { onDelete: 'cascade' }),
+    previous: jsonb('previous').notNull(),
+    publishedPath: text('published_path').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('article_revision_owner').on(t.userId, t.bookId, t.id)],
+);
+export const articlePublishers = pgTable(
+  'article_publishers',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    normalized: text('normalized').notNull(),
+    aliases: text('aliases').array().notNull().default([]),
+  },
+  (t) => [uniqueIndex('ap_name').on(t.userId, t.normalized)],
+);
+export const articleRules = pgTable(
+  'article_rules',
+  {
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    pattern: text('pattern').notNull(),
+    publisherId: integer('publisher_id')
+      .notNull()
+      .references(() => articlePublishers.id, { onDelete: 'cascade' }),
+  },
+  (t) => [uniqueIndex('ar_pattern').on(t.userId, t.pattern)],
+);
 export const wallabagEntries = pgTable(
   'wallabag_entries',
   {
@@ -35,6 +80,26 @@ export const wallabagEntries = pgTable(
       .references(() => wallabagConnections.userId, { onDelete: 'cascade' }),
     remoteId: integer('remote_id').notNull(),
     title: text('title').notNull(),
+    source: jsonb('source').$type<ArticleSource>(),
+    savedHtml: text('saved_html'),
+    leadImage: text('lead_image'),
+    publisherId: integer('publisher_id').references(() => articlePublishers.id, { onDelete: 'set null' }),
+    suggestedPublisher: text('suggested_publisher'),
+    authorAmbiguous: boolean('author_ambiguous').notNull().default(false),
+    job: text('job').$type<ArticleJob>().notNull().default('queued'),
+    attempts: integer('attempts').notNull().default(0),
+    nextRun: timestamp('next_run', { withTimezone: true }).defaultNow().notNull(),
+    claimToken: text('claim_token'),
+    epubVersion: text('epub_version'),
+    staged: jsonb('staged').$type<{
+      path: string;
+      hash: string;
+      version: string;
+      activeHash: string | null;
+      activeMissing?: boolean;
+      revision: number;
+      digest: string;
+    }>(),
     digest: text('digest').notNull(),
     base: jsonb('base').$type<ArticleState>().notNull(),
     archived: boolean('archived').notNull(),
@@ -45,6 +110,7 @@ export const wallabagEntries = pgTable(
     seen: timestamp('seen', { withTimezone: true }).notNull(),
   },
   (t) => [
+    index('wallabag_jobs_idx').on(t.job, t.nextRun, t.userId, t.bookId),
     uniqueIndex('wallabag_remote_idx').on(t.userId, t.remoteId),
     index('wallabag_list_idx').on(t.userId, t.bookId),
     index('wallabag_titles_idx').using('gin', t.title.op('gin_trgm_ops')),

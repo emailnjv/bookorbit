@@ -7608,6 +7608,28 @@ describe('BookService', () => {
   });
 
   describe('resolveSelectionToIds', () => {
+    it('rejects mixed collection selections containing private items before membership changes', async () => {
+      const { service, bookRepo, libraryService, queryBuilder } = makeService();
+      const user = makeUser();
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([2, 3]);
+      bookRepo.findIdsByWhere.mockResolvedValueOnce([7]).mockResolvedValueOnce([8, 7]);
+      await expect(service.resolveSelectionToIds({ bookIds: [7, 8] }, user, 'viewer', true)).rejects.toThrow(NotFoundException);
+      await expect(service.resolveSelectionToIds({ bookIds: [7, 8, 7] }, user, 'viewer', true)).resolves.toEqual([7, 8]);
+      expect(queryBuilder.buildWhere).toHaveBeenCalledWith(undefined, expect.objectContaining({ contentType: 'all', accessibleLibraryIds: [2, 3] }));
+    });
+
+    it('uses article queries only for collection membership, leaving ordinary bulk operations scoped to books', async () => {
+      const { service, bookRepo, libraryService, queryBuilder } = makeService();
+      const user = makeUser();
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([3]);
+      bookRepo.findIdsByWhere.mockResolvedValue([8]);
+      const selection = { query: { contentType: 'article' as const, q: 'science' } };
+      await service.resolveSelectionToIds(selection, user, 'viewer', true);
+      expect(queryBuilder.buildWhere).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ contentType: 'article', q: 'science' }));
+      bookRepo.findDistinctLibraryIdsByWhere.mockResolvedValue([]);
+      await service.resolveSelectionToIds(selection, user, 'editor');
+      expect(queryBuilder.buildWhere).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ contentType: undefined }));
+    });
     it('verifies access and returns explicit book ids', async () => {
       const { service } = makeService();
       const user = makeUser();
@@ -7688,7 +7710,7 @@ describe('BookService', () => {
       bookRepo.findIdsByWhere.mockResolvedValue([10, 11]);
 
       await expect(service.resolveSelectionToIds({ query: { filter, q: 'dune' } }, user)).resolves.toEqual([10, 11]);
-      expect(libraryService.findAccessibleLibraryIds).toHaveBeenCalledWith(user);
+      expect(libraryService.findAccessibleLibraryIds).toHaveBeenCalledWith(user, undefined);
       expect(queryBuilder.buildWhere).toHaveBeenCalledWith(filter, {
         accessibleLibraryIds: [5, 9],
         implicitLibraryId: undefined,

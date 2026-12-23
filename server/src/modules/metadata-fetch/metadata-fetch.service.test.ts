@@ -70,7 +70,7 @@ describe('MetadataFetchService', () => {
   let registry: Mocked<ProviderRegistry>;
   let throttleTracker: Mocked<ProviderThrottleTracker>;
   let metadataFetchRepository: Mocked<MetadataFetchRepository>;
-  let scopeRepo: { findGrantedLevel: ReturnType<typeof vi.fn> };
+  let scopeRepo: { deniedArticleLibraries: () => Promise<number[]>; findGrantedLevel: ReturnType<typeof vi.fn> };
   let service: MetadataFetchService;
   let cacheHarness: TestExecutorHarness;
 
@@ -94,7 +94,7 @@ describe('MetadataFetchService', () => {
     metadataFetchRepository = {
       findStoredProviderIdsRow: vi.fn(),
     } as unknown as Mocked<MetadataFetchRepository>;
-    scopeRepo = { findGrantedLevel: vi.fn().mockResolvedValue(null) };
+    scopeRepo = { deniedArticleLibraries: () => Promise.resolve([]), findGrantedLevel: vi.fn().mockResolvedValue(null) };
 
     cacheHarness = createTestExecutor();
     service = new MetadataFetchService(

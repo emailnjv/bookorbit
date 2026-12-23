@@ -1730,6 +1730,7 @@
           "story-guides": "Story guides for Constellations",
           "connection-test": "Provider tests",
           "try-it": "Try it",
+          "article-author": "Article author detection",
           "vision-scan": "Photo scans",
           "reading-help": "Reading help"
         },
@@ -1944,6 +1945,10 @@
           "privacyTitle": "Turn on {name}?",
           "privacyBody": "The whole text of each book built is sent to the provider you chose. Readers' accounts, reading positions and notes are not.",
           "privacy": {
+            "article-author": {
+              "privacyBody": "The provider receives short byline excerpts, a cropped image when relevant and the opening paragraph from articles missing an author, including archived articles. Each scan counts as one build. Set a monthly limit in Spending before enabling automatic scans. Suggestions require review.",
+              "privacyConfirmed": "Sending article excerpts confirmed by {name}, {time}"
+            },
             "vision-scan": {
               "privacyBody": "Photos readers take of covers and shelves in the iOS app are sent to the provider you chose, without location or camera details. Readers' accounts, reading positions and notes are not.",
               "privacyConfirmed": "Sending photos confirmed by {name}, {time}"
@@ -2013,11 +2018,13 @@
           },
           "shortNames": {
             "story-guides": "Story guides",
+            "article-author": "Article author detection",
             "vision-scan": "Photo scans",
             "reading-help": "Reading help"
           },
           "sends": {
             "story-guides": "sends whole book text",
+            "article-author": "sends byline excerpts, image crops and the opening paragraph",
             "vision-scan": "sends photos",
             "reading-help": "sends passages"
           },
@@ -19909,10 +19916,23 @@
       "bookOption": "{title} · {edition}"
     }
   },
+  "discovery": {
+    "type": "Content type",
+    "all": "Books and articles",
+    "book": "Books",
+    "article": "Articles",
+    "articleLabel": "Article",
+    "bookLabel": "Book",
+    "counts": "Books {books} · Articles {articles}",
+    "total": "Results {total}",
+    "loadMore": "Load more",
+    "failed": "Could not load this publisher. Try again.",
+    "retry": "Try again"
+  },
   "commandPalette": {
     "title": "Search",
-    "description": "Search books, authors, series and settings, jump to a place, or run an action.",
-    "placeholder": "Search books, authors, series, or go to…",
+    "description": "Search books, articles, authors, series and settings, jump to a place, or run an action.",
+    "placeholder": "Search books, articles, authors, series, or go to…",
     "dockPlaceholder": "Search Library Dock filenames…",
     "dockPrompt": "Enter at least two characters to find a file.",
     "dockFiles": "Matching files",
@@ -19946,7 +19966,7 @@
       "setting": "Setting",
       "magazine": "Magazine"
     },
-    "showAllBooks": "{count, plural, one {Show # book} other {Show all # books}}",
+    "showAllBooks": "{count, plural, one {Show # result} other {Show all # results}}",
     "showAllAuthors": "{count, plural, one {Show # author} other {Show all # authors}}",
     "showAllSeries": "{count, plural, one {Show # series} other {Show all # series}}",
     "showAllSettings": "{count, plural, one {Show # setting} other {Show all # settings}}",
@@ -20711,6 +20731,7 @@
       },
       "features": {
         "story-guides": "Story guides",
+        "article-author": "Article author detection",
         "vision-scan": "Vision scan",
         "reading-help": "Reading help"
       },

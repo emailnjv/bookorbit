@@ -93,6 +93,7 @@ function setup(apiType: AiApiType = 'openai-chat', connectionOverrides: Partial<
     slotHealth: {},
     features: {
       'story-guides': defaultFeatureSettings('story-guides'),
+      'article-author': defaultFeatureSettings('article-author'),
       'vision-scan': defaultFeatureSettings('vision-scan'),
       'reading-help': defaultFeatureSettings('reading-help'),
     },
