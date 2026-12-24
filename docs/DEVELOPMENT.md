@@ -350,6 +350,14 @@ For test architecture, suite details, coverage thresholds, the E2E harness, and 
 | `pnpm run format`       | Prettier format across server + client |
 | `pnpm run format:check` | Prettier check (no write)              |
 
+### TypeScript code graph
+
+After `pnpm install`, open this repository as a trusted Codex project. The project configuration registers `bookorbit-graph` and its `inspect_typescript_graph` tool. The first query builds the graph in memory. For example, ask which server methods call `ArticleBrowse.countVisible`.
+
+Other MCP clients can launch `pnpm --workspace-root --silent run graph` from this checkout over stdio. The server waits for MCP requests on standard input.
+
+[`@ttsc/graph`](https://github.com/samchon/ttsc/tree/master/packages/graph) uses the root TypeScript 7 compiler and [tsconfig.graph.json](../tsconfig.graph.json) for the client, server, shared packages and worker. It covers TypeScript files, including tests. Read Vue single-file components and KOReader Lua files directly. Each workspace keeps its own TypeScript 6 build and type checks.
+
 ### Git Hooks
 
 Two hooks run automatically via [Husky](https://typicode.github.io/husky/):

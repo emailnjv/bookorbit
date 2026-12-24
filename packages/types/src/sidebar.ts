@@ -52,6 +52,8 @@ export interface BrowseCounts {
   /** `series` without the magazines, and the magazines. Absent from servers without `magazines`. */
   bookSeries?: number;
   magazines?: number;
+  /** All visible articles, including archived articles and copies awaiting preparation. */
+  articles?: number;
   annotations: number;
   /** Genres with books the viewer can see. Absent from servers that predate genre pages. */
   genres?: number;

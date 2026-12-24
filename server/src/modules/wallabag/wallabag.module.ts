@@ -22,7 +22,7 @@ import { WallabagClientService } from './wallabag-client.service';
 @Module({
   imports: [BookModule, UserModule, MetadataModule, BookCoverStoreModule, ArticleDetectionModule],
   controllers: [ArticleLibraryController, WallabagController, ArticleJobsController],
-  exports: [ArticleCatalogService],
+  exports: [ArticleCatalogService, ArticleBrowse],
   providers: [
     ArticleBrowse,
     ArticleSelections,

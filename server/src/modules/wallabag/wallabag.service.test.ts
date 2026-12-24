@@ -6,9 +6,11 @@ import { WallabagClientService } from './wallabag-client.service';
 import { WallabagService } from './wallabag.service';
 import { WallabagRepository } from './wallabag.repository';
 import { storageConfig } from '../../config/config';
+import { BookChangesService } from '../../common/book-changes/book-changes.service';
 
 async function fixture() {
   const api = { page: vi.fn(), get: vi.fn() };
+  const changes = { notify: vi.fn() };
   const account = { metadataVersion: 1, userId: 1, lastSync: null, lastFull: null, credentials: 'encrypted', url: 'https://example.org' };
   const repository = {
     claim: vi.fn().mockResolvedValue(account),
@@ -21,18 +23,37 @@ async function fixture() {
     pending: vi.fn().mockResolvedValue([]),
     markSeen: vi.fn(),
     saveSource: vi.fn(),
+    store: vi.fn(),
     remove: vi.fn(),
   };
   const mod = await Test.createTestingModule({
     providers: [
       WallabagService,
+      { provide: BookChangesService, useValue: changes },
       { provide: WallabagRepository, useValue: repository },
       { provide: WallabagClientService, useValue: { open: () => api } },
       { provide: storageConfig.KEY, useValue: {} },
     ],
   }).compile();
-  return { service: mod.get(WallabagService), api, repository, account };
+  return { service: mod.get(WallabagService), api, repository, account, changes };
 }
+it('refreshes only the owner’s browse counts once after new articles arrive, including on a partial sync', async () => {
+  const { service, api, changes } = await fixture();
+  const entry = { title: 'One', url: 'https://example.org', content: 'text', tags: [], is_archived: false, is_starred: false };
+  api.page.mockResolvedValueOnce({
+    total: 3,
+    pages: 1,
+    _embedded: {
+      items: [
+        { ...entry, id: 1 },
+        { ...entry, id: 2 },
+        { ...entry, id: 3, tags: null },
+      ],
+    },
+  });
+  await service.start(1, true);
+  expect(changes.notify).toHaveBeenCalledExactlyOnceWith({ userId: 1 });
+});
 it('does not reconcile missing articles or advance the sync cursor on a partial archive', async () => {
   const { service, api, repository } = await fixture();
   api.page.mockResolvedValue({ total: 50, pages: 5, _embedded: { items: [] } });
@@ -73,12 +94,13 @@ it('resumes the full archive with the original start time and cursor', async () 
 });
 
 it('indexes existing articles for KOReader even when Wallabag returns no changes', async () => {
-  const { service, api, repository, account } = await fixture();
+  const { service, api, repository, account, changes } = await fixture();
   const path = __filename;
   repository.missingHashes.mockResolvedValueOnce([{ id: 7, bookId: 8, path }]);
   api.page.mockResolvedValue({ total: 0, pages: 0, _embedded: { items: [] } });
   await service.start(1, true);
   expect(repository.saveHashes).toHaveBeenCalledWith(account, [{ id: 7, hash: await computeFileHash(path) }]);
+  expect(changes.notify).not.toHaveBeenCalled();
 });
 
 it('queues changed bylines independently of the normal incremental cursor', async () => {

@@ -18,6 +18,7 @@
     "dev": "concurrently --names \"types,server,client\" --prefix-colors \"cyan,blue,green\" \"pnpm --filter @bookorbit/types dev\" \"pnpm run dev:server\" \"pnpm run dev:client\"",
     "dev:client": "cd client && pnpm dev -- --host",
     "dev:server": "cd server && pnpm start:dev",
+    "graph": "ttsc-graph --tsconfig tsconfig.graph.json --runExternalCode=false",
     "verify:fast": "pnpm run lint:check && pnpm run typecheck",
     "verify": "pnpm run lint:check && pnpm run typecheck && pnpm run test",
     "verify:strict": "pnpm run format:check && pnpm run lint:check && pnpm run typecheck:full && pnpm run test",
@@ -69,12 +70,15 @@
     "@semantic-release/commit-analyzer": "^13.0.1",
     "@semantic-release/github": "^12.0.11",
     "@semantic-release/release-notes-generator": "^14.1.1",
+    "@ttsc/graph": "0.41.2",
     "concurrently": "^10.1.0",
     "conventional-changelog-conventionalcommits": "^10.4.1",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
-    "semantic-release": "^26.0.2"
+    "semantic-release": "^26.0.2",
+    "ttsc": "0.41.2",
+    "typescript": "7.1.2"
   },
   "lint-staged": {
     "*.{md,json,yml,yaml}": [

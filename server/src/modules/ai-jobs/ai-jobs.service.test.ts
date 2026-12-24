@@ -26,7 +26,6 @@ function makeService() {
     resumePaused: vi.fn((id: string, change: { requestedBy?: number; raiseCap?: boolean } = {}) =>
       Promise.resolve({ ...h.job(1), id, status: 'queued', capRaises: change.raiseCap ? 1 : 0, requestedBy: change.requestedBy } as AiJobRow | null),
     ),
-    setPauseReason: vi.fn((id: string, reason: string) => Promise.resolve({ id, status: 'paused', reason } as AiJobRow | null)),
     switchPauseReason: vi.fn((id: string, _from: string, to: string) =>
       Promise.resolve({ id, status: 'paused', reason: to, pausedAt: new Date() } as AiJobRow | null),
     ),
@@ -225,14 +224,14 @@ describe('AiJobsService.retry', () => {
     s.jobs.findUnfinished.mockResolvedValue(paused);
     s.pauses.blocker.mockResolvedValueOnce('budget');
     expect(await retry(s)).toEqual({ kind: 'still-paused', job: paused, reason: 'budget' });
-    expect(s.jobs.setPauseReason).not.toHaveBeenCalled();
+    expect(s.jobs.switchPauseReason).not.toHaveBeenCalled();
 
     s.pauses.blocker.mockResolvedValueOnce('off');
     expect(await retry(s)).toMatchObject({ kind: 'still-paused', reason: 'off', job: { reason: 'off' } });
-    expect(s.jobs.setPauseReason).toHaveBeenCalledWith(paused.id, 'off');
+    expect(s.jobs.switchPauseReason).toHaveBeenCalledWith(paused.id, 'budget', 'off');
 
     s.pauses.blocker.mockResolvedValueOnce('provider-down');
-    s.jobs.setPauseReason.mockResolvedValueOnce(null);
+    s.jobs.switchPauseReason.mockResolvedValueOnce(null);
     expect(await retry(s)).toMatchObject({ kind: 'still-paused', reason: 'provider-down', job: paused });
   });
 
@@ -246,7 +245,6 @@ describe('AiJobsService.retry', () => {
     s.pauses.blocker.mockResolvedValueOnce(to);
     expect(await retry(s)).toMatchObject({ kind: 'still-paused', reason: to, job: { reason: to } });
     expect(s.jobs.switchPauseReason).toHaveBeenCalledWith(paused.id, from, to);
-    expect(s.jobs.setPauseReason).not.toHaveBeenCalled();
   });
 
   it('keeps the pause clock when a quota pause moves to a cause that is not timed', async () => {
@@ -255,8 +253,7 @@ describe('AiJobsService.retry', () => {
     s.jobs.findUnfinished.mockResolvedValueOnce(paused);
     s.pauses.blocker.mockResolvedValueOnce('provider-auth');
     await retry(s);
-    expect(s.jobs.setPauseReason).toHaveBeenCalledWith(paused.id, 'provider-auth');
-    expect(s.jobs.switchPauseReason).not.toHaveBeenCalled();
+    expect(s.jobs.switchPauseReason).toHaveBeenCalledWith(paused.id, 'quota', 'provider-auth');
   });
 
   it('answers with the job as it is when it moved before it could resume', async () => {
@@ -330,7 +327,7 @@ describe('AiJobsService.retryJob', () => {
     s.jobs.findById.mockResolvedValueOnce(paused);
     s.pauses.blocker.mockResolvedValueOnce('budget');
     expect(await s.service.retryJob(paused.id, s.actor)).toMatchObject({ kind: 'still-paused', reason: 'budget' });
-    expect(s.jobs.setPauseReason).toHaveBeenCalledWith(paused.id, 'budget');
+    expect(s.jobs.switchPauseReason).toHaveBeenCalledWith(paused.id, 'user', 'budget');
   });
 
   it('refuses a caller who can no longer reach the subject, and a failed job whose subject changed', async () => {

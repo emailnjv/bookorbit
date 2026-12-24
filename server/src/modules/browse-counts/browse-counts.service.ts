@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
-import type { BrowseCounts } from '@bookorbit/types';
+import { Permission, type BrowseCounts } from '@bookorbit/types';
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { StatsCache } from '../../common/cache/stats-cache';
 import { hiddenLibrariesCacheKey } from '../../common/library-visibility/library-visibility';
@@ -9,6 +9,7 @@ import { AnnotationHubService } from '../annotation/annotation-hub.service';
 import { AuthorsService } from '../authors/authors.service';
 import { SeriesService } from '../series/series.service';
 import { TaxonomyService } from '../taxonomy/taxonomy.service';
+import { ArticleBrowse } from '../wallabag/article-browse';
 
 const BROWSE_COUNTS_TTL_MS = 60_000;
 const BROWSE_COUNTS_CACHE_MAX_ENTRIES = 200;
@@ -28,6 +29,7 @@ export class BrowseCountsService implements OnModuleInit, OnModuleDestroy {
     private readonly seriesService: SeriesService,
     private readonly annotationHubService: AnnotationHubService,
     private readonly taxonomyService: TaxonomyService,
+    private readonly articleBrowse: ArticleBrowse,
     private readonly bookChanges: BookChangesService,
   ) {}
 
@@ -44,15 +46,17 @@ export class BrowseCountsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getCounts(user: RequestUser): Promise<BrowseCounts> {
-    const key = `browse-counts:${hiddenLibrariesCacheKey(user, 'series')}`;
+    const canBrowseArticles = user.isSuperuser || user.permissions.includes(Permission.WallabagSync);
+    const key = `browse-counts:${hiddenLibrariesCacheKey(user, 'series')}:${canBrowseArticles}`;
     return this.cache.get(String(user.id), principalCacheKey(user, key), async () => {
-      const [authors, { books, periodicals }, annotations, genres] = await Promise.all([
+      const [authors, { books, periodicals }, annotations, genres, articles] = await Promise.all([
         this.authorsService.countAll(user),
         this.seriesService.countByKind(user),
         this.annotationHubService.countActive(user),
         this.taxonomyService.countVisible('genre', user),
+        canBrowseArticles ? this.articleBrowse.countVisible(user) : 0,
       ]);
-      return { authors, series: books + periodicals, bookSeries: books, magazines: periodicals, annotations, genres };
+      return { authors, series: books + periodicals, bookSeries: books, magazines: periodicals, annotations, genres, articles };
     });
   }
 }

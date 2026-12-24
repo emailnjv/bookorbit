@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { PgSelect } from 'drizzle-orm/pg-core';
-import { and, eq, sql, or, type SQL } from 'drizzle-orm';
+import { and, count, eq, sql, or, type SQL } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { ArticleFilters, ArticleBrowseRequest, ArticleBrowsePage, LibraryArticle } from '@bookorbit/types';
 import { DB } from '../../db';
@@ -134,6 +134,17 @@ export class ArticleBrowse {
     const { libraryId } = await this.repo.assertAccess(user);
     if (!libraryId) throw new ForbiddenException('Connect Wallabag first');
     return libraryId;
+  }
+  async countVisible(user: RequestUser): Promise<number> {
+    const { libraryId } = await this.repo.access(user);
+    if (!libraryId) return 0;
+    const [row] = await this.db
+      .select({ total: count() })
+      .from(e)
+      .innerJoin(b, eq(b.id, e.bookId))
+      .innerJoin(m, eq(m.bookId, e.bookId))
+      .where(articleWhere(this.db, user, libraryId, {}));
+    return row.total;
   }
   async status(user: RequestUser) {
     const { libraryId } = await this.repo.assertAccess(user);

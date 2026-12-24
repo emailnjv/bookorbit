@@ -1,0 +1,5 @@
+[mcp_servers.bookorbit-graph]
+command = "pnpm"
+args = ["--workspace-root", "--config.verify-deps-before-run=false", "--silent", "run", "graph"]
+startup_timeout_sec = 30
+tool_timeout_sec = 180

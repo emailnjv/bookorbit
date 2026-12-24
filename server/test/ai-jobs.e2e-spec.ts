@@ -659,6 +659,21 @@ describe('AI jobs (e2e)', { timeout: 120_000 }, () => {
       expect(engine.sent.filter((notice) => notice.meta?.jobId === target.job.id)).toHaveLength(1);
     });
 
+    it('shows the active build limit after enabling a feature, then resumes the same job when the limit clears', async () => {
+      const target = await pausedFor('off');
+      const { id } = target.job;
+      const { pausedAt } = await engine.job(id);
+      cause('off', false);
+      cause('budget', true);
+      await engine.lifecycle.resumePaused();
+      expect(await engine.job(id)).toMatchObject({ status: 'paused', reason: 'budget', pausedAt });
+      expect(await shown(target.book)).toMatchObject({ status: 'paused', reason: 'budget' });
+      expect(await engine.jobs.switchPauseReason(id, 'off', 'provider-auth')).toBeNull();
+      cause('budget', false);
+      await engine.lifecycle.resumePaused();
+      expect(await engine.runUntil(id)).toMatchObject({ status: 'completed' });
+    });
+
     it('pauses over-estimate at three times the estimate, waits for Continue, and Continue raises the cap', async () => {
       const target = await queued(10);
       // Each fake request costs $0.0001 and the cap is three times $0.00033: no names request can

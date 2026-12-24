@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 const reasons: Record<string, string> = {
   off: 'Paused. An administrator can enable Article author detection in AI settings.',
   'slot-empty': 'Paused until the Vision model is configured.',
-  budget: 'Paused until the monthly AI budget or scan allowance is available.',
+  budget: 'Paused by a monthly AI budget or build limit. In AI settings under Spending, check both Server-wide builds and Article author detection.',
   quota: 'Waiting for provider quota.',
   user: 'Paused in AI jobs.',
   'over-estimate': 'Review the estimate in AI jobs to continue.',

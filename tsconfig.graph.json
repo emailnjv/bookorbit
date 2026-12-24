@@ -1,0 +1,28 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "ES2024",
+    "module": "ESNext",
+    "experimentalDecorators": true,
+    "types": ["node", "vitest/globals"],
+    "typeRoots": ["./server/node_modules/@types", "./server/node_modules"],
+    "paths": {
+      "@/*": ["./client/src/*"],
+      "@bookorbit/types": ["./packages/types/src/index.ts"],
+      "@bookorbit/plugin-api": ["./packages/plugin-api/src/index.ts"]
+    }
+  },
+  "include": [
+    "client/*.ts",
+    "client/build/**/*.ts",
+    "client/public/assets/foliate/*.d.ts",
+    "client/src/**/*.ts",
+    "server/*.ts",
+    "server/src/**/*.ts",
+    "server/test/**/*.ts",
+    "packages/*/src/**/*.ts",
+    "workers/*/src/**/*.ts"
+  ],
+  "exclude": ["server/src/metadata.ts"]
+}

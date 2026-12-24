@@ -283,20 +283,22 @@ describe('sidebar nav registry', () => {
   it.each([
     ['authors', 1234],
     ['series', 312],
+    ['articles', 34],
     ['genres', 603],
     ['annotations', 18000],
   ])('badges %s with its browse count', (id, expected) => {
-    const context = makeContext({ browseCounts: { authors: 1234, series: 312, genres: 603, annotations: 18000 } })
+    const context = makeContext({ browseCounts: { authors: 1234, series: 312, articles: 34, genres: 603, annotations: 18000 } })
 
     expect(resolveNavEntry(entry(id), context, makeRoute('dashboard'), id).badge).toEqual({ value: expected })
   })
 
   it('leaves the browse rows unbadged before the counts load and while they are zero', () => {
-    const zeroed = makeContext({ browseCounts: { authors: 0, series: 0, genres: 0, annotations: 0 } })
+    const zeroed = makeContext({ browseCounts: { authors: 0, series: 0, articles: 0, genres: 0, annotations: 0 } })
     const olderServer = makeContext({ browseCounts: { authors: 4, series: 2, annotations: 1 } })
 
     expect(resolveNavEntry(entry('genres'), olderServer, makeRoute('dashboard'), 'genres').badge).toBeNull()
-    for (const id of ['authors', 'series', 'genres', 'annotations']) {
+    expect(resolveNavEntry(entry('articles'), olderServer, makeRoute('article-details'), 'articles')).toMatchObject({ badge: null, isActive: true })
+    for (const id of ['authors', 'series', 'articles', 'genres', 'annotations']) {
       expect(resolveNavEntry(entry(id), makeContext(), makeRoute('dashboard'), id).badge).toBeNull()
       expect(resolveNavEntry(entry(id), zeroed, makeRoute('dashboard'), id).badge).toBeNull()
     }

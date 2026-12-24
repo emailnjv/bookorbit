@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['eslint.config.mjs', 'dist/**', 'coverage/**', 'src/metadata.ts'],
+    ignores: ['eslint.config.mjs', 'dist/**', 'coverage/**', 'src/metadata.ts', 'vendor/foliate/**/*.js'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,

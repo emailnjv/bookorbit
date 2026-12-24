@@ -1,8 +1,9 @@
+import { Permission } from '@bookorbit/types';
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { BrowseCountsService } from './browse-counts.service';
 
-function reqUser(id = 7) {
-  return { id, isSuperuser: false, permissions: [], contentFilters: undefined } as never;
+function reqUser(id = 7, permissions: Permission[] = []) {
+  return { id, isSuperuser: false, permissions, contentFilters: undefined } as never;
 }
 
 function makeService() {
@@ -10,16 +11,18 @@ function makeService() {
   const seriesService = { countByKind: vi.fn().mockResolvedValue({ books: 300, periodicals: 12 }) };
   const annotationHubService = { countActive: vi.fn().mockResolvedValue(18000) };
   const taxonomyService = { countVisible: vi.fn().mockResolvedValue(87) };
+  const articleBrowse = { countVisible: vi.fn().mockResolvedValue(34) };
   const bookChanges = new BookChangesService();
   const service = new BrowseCountsService(
     authorsService as never,
     seriesService as never,
     annotationHubService as never,
     taxonomyService as never,
+    articleBrowse as never,
     bookChanges,
   );
   service.onModuleInit();
-  return { service, authorsService, seriesService, annotationHubService, taxonomyService, bookChanges };
+  return { service, authorsService, seriesService, annotationHubService, taxonomyService, articleBrowse, bookChanges };
 }
 
 describe('BrowseCountsService', () => {
@@ -34,10 +37,24 @@ describe('BrowseCountsService', () => {
       magazines: 12,
       annotations: 18000,
       genres: 87,
+      articles: 0,
     });
     expect(seriesService.countByKind).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
     expect(annotationHubService.countActive).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
     expect(taxonomyService.countVisible).toHaveBeenCalledWith('genre', expect.objectContaining({ id: 7 }));
+  });
+
+  it('caches visible article totals only for authorized viewers and refreshes on sync', async () => {
+    const { service, articleBrowse, bookChanges } = makeService();
+    const reader = reqUser(7, [Permission.WallabagSync]);
+    expect((await service.getCounts(reader)).articles).toBe(34);
+    expect((await service.getCounts(reqUser(7))).articles).toBe(0);
+    expect((await service.getCounts(reader)).articles).toBe(34);
+    expect(articleBrowse.countVisible).toHaveBeenCalledTimes(1);
+    expect(articleBrowse.countVisible).toHaveBeenCalledWith(reader);
+    articleBrowse.countVisible.mockResolvedValueOnce(35);
+    bookChanges.notify({ userId: 7 });
+    expect((await service.getCounts(reader)).articles).toBe(35);
   });
 
   it('serves repeat requests from the cache instead of re-querying', async () => {

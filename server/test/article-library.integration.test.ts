@@ -68,6 +68,11 @@ describe.runIf(!!process.env.E2E_DATABASE_URL && process.env.E2E_DATABASE_URL ==
       const page = await call('browse', { ...filters, sort: 'title', direction: 'asc' });
       expect(page.statusCode, page.body).toBe(200);
       expect(page.json()).toMatchObject({ counts: { all: 252, unread: 251, inProgress: 0, archived: 1 }, letters: { A: 100, Z: 151 }, total: 251 });
+      for (const session of [user, other]) {
+        const counts = await app.inject({ url: '/api/v1/browse-counts', method: 'GET', headers: harness.authHeader(session.accessToken) });
+        expect(counts.statusCode, counts.body).toBe(200);
+        expect(counts.json().articles).toBe(session === user ? page.json().counts.all : 0);
+      }
       expect(page.json().articles).toHaveLength(30);
       expect((await call('browse', { q: 'Paper', offset: 250 })).json().articles).toHaveLength(2);
       expect((await call('browse', { unrecognized: true })).statusCode).toBe(400);

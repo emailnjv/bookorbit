@@ -6,6 +6,7 @@ import { rm } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import { storageConfig } from '../../config/config';
+import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { computeFileHash } from '../../common/utils/file-hash.utils';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { sanitizeLogValue } from '../../common/utils/log-sanitize.utils';
@@ -38,6 +39,7 @@ type SyncContext = {
   processed: number;
   failed: number;
   total: number;
+  membershipChanged: boolean;
 };
 
 @Injectable()
@@ -46,6 +48,7 @@ export class WallabagService {
   constructor(
     private readonly repo: WallabagRepository,
     private readonly client: WallabagClientService,
+    private readonly changes: BookChangesService,
     @Inject(storageConfig.KEY) private readonly storage: ConfigType<typeof storageConfig>,
   ) {}
   access(user: RequestUser) {
@@ -99,10 +102,11 @@ export class WallabagService {
       start = new Date();
     const full = !!account.checkpoint || !account.lastFull || !account.lastSync || start.getTime() - account.lastFull.getTime() > 86400000;
     this.logger.log(`[wallabag.sync] [start] userId=${userId} full=${full} - syncing articles`);
+    let ctx: SyncContext | undefined;
     try {
       const api = this.client.open(account.url, account.credentials, (credentials) => this.repo.progress(account, { credentials }));
       const folder = await this.repo.folder(account);
-      const ctx: SyncContext = {
+      ctx = {
         account,
         api,
         folder,
@@ -110,6 +114,7 @@ export class WallabagService {
         processed: account.checkpoint?.processed ?? 0,
         failed: 0,
         total: 0,
+        membershipChanged: false,
       };
       await this.indexExistingFiles(account);
       await this.repo.captureFinished(userId);
@@ -138,6 +143,8 @@ export class WallabagService {
         `[wallabag.sync] [fail] userId=${userId} durationMs=${Date.now() - start.getTime()} errorClass=${name} error="${sanitizeLogValue(err instanceof BadGatewayException ? err.message : 'Wallabag sync interrupted')}" - sync failed`,
       );
       await this.repo.progress(account, { error: 'Sync failed. Check the connection and retry.' }, true);
+    } finally {
+      if (ctx?.membershipChanged) this.changes.notify({ userId });
     }
   }
   private async indexExistingFiles(account: Connection) {
@@ -239,8 +246,10 @@ export class WallabagService {
         if (entry) {
           if (entry.id !== row.remoteId) throw new BadGatewayException();
           await this.apply(ctx, entry, row);
-        } else if (missing && (await this.repo.remove(ctx.account, row)))
+        } else if (missing && (await this.repo.remove(ctx.account, row))) {
+          ctx.membershipChanged = true;
           await rm(join(ctx.folder.path, String(row.remoteId), 'article.epub'), { force: true });
+        }
       }
       await this.repo.progress(ctx.account, {});
     }
@@ -273,5 +282,6 @@ export class WallabagService {
       ctx.start,
       ctx.folder,
     );
+    if (!previous) ctx.membershipChanged = true;
   }
 }

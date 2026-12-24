@@ -4,6 +4,7 @@ vi.mock('../annotation/annotation.module', () => ({ AnnotationModule: class Anno
 vi.mock('../authors/authors.module', () => ({ AuthorsModule: class AuthorsModule {} }));
 vi.mock('../series/series.module', () => ({ SeriesModule: class SeriesModule {} }));
 vi.mock('../taxonomy/taxonomy.module', () => ({ TaxonomyModule: class TaxonomyModule {} }));
+vi.mock('../wallabag/wallabag.module', () => ({ WallabagModule: class WallabagModule {} }));
 
 import { MODULE_METADATA } from '@nestjs/common/constants';
 

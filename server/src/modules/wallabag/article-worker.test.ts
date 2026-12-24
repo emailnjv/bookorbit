@@ -90,6 +90,8 @@ it.skipIf(!connectionString)(
         credential: { kind: 'api_key', ownerIsSuperuser: true, libraryIds: null, access: 'read' },
       } as RequestUser;
       await expect(repo.list(key, {})).rejects.toThrow(/Wallabag/);
+      const browser = new ArticleBrowse(db, repo);
+      expect(await browser.countVisible(actor)).toBe(0);
       key.permissions = [Permission.WallabagSync];
       expect((await repo.access(key)).libraryAllowed).toBe(true);
       expect((await repo.access(key)).downloadAllowed).toBe(false);
@@ -105,6 +107,10 @@ it.skipIf(!connectionString)(
         folder,
       );
       expect((await repo.list(actor, {})).articles).toHaveLength(0);
+      expect(await browser.countVisible(actor)).toBe(1);
+      expect(await browser.countVisible(key)).toBe(1);
+      expect(await browser.countVisible({ ...key, permissions: [] })).toBe(0);
+      expect(await browser.countVisible({ ...key, credential: { ...key.credential, libraryIds: [] } as RequestUser['credential'] })).toBe(0);
       await worker.control(userId, 'pause');
       await worker.process();
       expect(get).not.toHaveBeenCalled();
@@ -127,7 +133,6 @@ it.skipIf(!connectionString)(
       const first = await path();
       expect(await readChapter(first)).toContain('A memorable passage.');
       const indexer = new ArticlePreview(db, covers);
-      const browser = new ArticleBrowse(db, repo);
       await indexer.prepare();
       expect(await browser.detail(actor, bookId)).toMatchObject({ readingMinutes: 1, firstPage: 'A memorable passage.', useFirstPage: true });
       await db

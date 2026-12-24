@@ -385,22 +385,13 @@ export class AiJobRepository {
     return this.announce(row ?? null, 'state');
   }
 
-  /** The cause that still holds a paused job, when it differs from the one it paused for. */
-  async setPauseReason(id: string, reason: AiJobPauseReason): Promise<AiJobRow | null> {
+  async switchPauseReason(id: string, from: AiJobRow['reason'], to: AiJobPauseReason): Promise<AiJobRow | null> {
+    // Time spent waiting for another cause must not count toward an outage or quota timeout.
+    const timed = to === 'quota' || to === 'provider-down';
     const [row] = await this.db
       .update(aiJobs)
-      .set({ reason })
-      .where(and(eq(aiJobs.id, id), eq(aiJobs.status, 'paused')))
-      .returning();
-    return this.announce(row ?? null, 'state');
-  }
-
-  /** A paused job's cause changed in kind; the pause counts from now, for the new cause's own limits. */
-  async switchPauseReason(id: string, from: AiJobPauseReason, to: AiJobPauseReason): Promise<AiJobRow | null> {
-    const [row] = await this.db
-      .update(aiJobs)
-      .set({ reason: to, pausedAt: new Date() })
-      .where(and(eq(aiJobs.id, id), eq(aiJobs.status, 'paused'), eq(aiJobs.reason, from)))
+      .set({ reason: to, pausedAt: timed ? new Date() : undefined })
+      .where(and(eq(aiJobs.id, id), eq(aiJobs.status, 'paused'), from === null ? isNull(aiJobs.reason) : eq(aiJobs.reason, from)))
       .returning();
     return this.announce(row ?? null, 'state');
   }

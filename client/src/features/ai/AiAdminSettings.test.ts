@@ -323,6 +323,7 @@ describe('AiAdminSettings', () => {
     expect(wrapper.find('[data-testid="ai-feature-status"]').text()).toContain("Can't build until the Fast and Careful slots have models.")
     expect(wrapper.find('[data-feature="story-guides"] [data-testid="ai-feature-month"]').text()).toContain('$0.30')
     expect(wrapper.find('[data-testid="ai-spending"]').exists()).toBe(true)
+    expect(wrapper.get('[data-testid="ai-spending"]').text()).toContain('Server-wide builds')
     expect(wrapper.find('[data-testid="ai-spending-checks"]').text()).toBe(
       'Provider tests and Try it cost $0.03 this month, counted in the server total.',
     )

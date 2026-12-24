@@ -59,6 +59,8 @@ it('checks the entire missing list using cursors without requesting any webpage'
     '/api/v1/wallabag/detection?after=0',
   ])
   expect(view.text()).toContain('monthly AI budget')
+  expect(view.text()).toContain('Server-wide builds')
+  expect(view.text()).not.toContain('An administrator can enable')
   expect(view.find('textarea').exists()).toBe(false)
 })
 it('hides detection controls without permission', () => {

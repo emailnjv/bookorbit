@@ -8,7 +8,7 @@ import type { AiJobRow } from '../../db/schema';
 import { AiFeatureRegistry } from './ai-feature.registry';
 import { AiJobActivityService } from './ai-job-activity.service';
 import { AiJobNotifier } from './ai-job-notifier.service';
-import { AiJobPauses, restartsPause } from './ai-job-pauses.service';
+import { AiJobPauses } from './ai-job-pauses.service';
 import { AiJobRepository } from './ai-job.repository';
 import { AiJobStepRepository } from './ai-job-step.repository';
 import {
@@ -129,13 +129,9 @@ export class AiJobLifecycle implements OnApplicationBootstrap {
     }
   }
 
-  /**
-   * A job paused for an outage whose cause turns out to be a used-up quota, or the other way round,
-   * takes the new reason and starts that reason's clock: each gives up on its own terms.
-   */
   private async followCause(row: AiJobRow, blocker: AiJobPauseReason): Promise<void> {
-    if (!restartsPause(row.reason, blocker)) return;
-    if (await this.jobs.switchPauseReason(row.id, row.reason as AiJobPauseReason, blocker)) {
+    if (row.reason === blocker) return;
+    if (await this.jobs.switchPauseReason(row.id, row.reason, blocker)) {
       await this.activity.record(row.id, 'info', null, 'paused', { reason: blocker });
     }
   }

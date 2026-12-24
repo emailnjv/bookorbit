@@ -241,14 +241,29 @@ describe('AiJobLifecycle.resumePaused', () => {
       await l.lifecycle.resumePaused();
       expect(l.jobs.switchPauseReason).toHaveBeenCalledWith(waiting.id, 'quota', 'provider-down');
     });
+  });
 
-    it('leaves other causes as they are', async () => {
-      const l = makeLifecycle();
-      l.pauses.blocker.mockResolvedValueOnce('provider-auth');
-      l.jobs.listResumable.mockResolvedValueOnce([l.h.job(2, { status: 'paused', reason: 'budget', pausedAt: new Date() })]);
-      await l.lifecycle.resumePaused();
-      expect(l.jobs.switchPauseReason).not.toHaveBeenCalled();
-    });
+  it('reports the budget that still holds a job after enabling the feature and avoids duplicate updates', async () => {
+    const l = makeLifecycle();
+    const row = l.h.job(2, { status: 'paused', reason: 'off', pausedAt: new Date() });
+    l.pauses.blocker.mockResolvedValue('budget');
+    l.jobs.listResumable.mockResolvedValueOnce([row]).mockResolvedValueOnce([{ ...row, reason: 'budget' }]);
+    await l.lifecycle.resumePaused();
+    await l.lifecycle.resumePaused();
+    expect(l.jobs.switchPauseReason).toHaveBeenCalledExactlyOnceWith(row.id, 'off', 'budget');
+    expect(l.jobs.resumePaused).not.toHaveBeenCalled();
+    expect(l.activity.record).toHaveBeenCalledExactlyOnceWith(row.id, 'info', null, 'paused', { reason: 'budget' });
+  });
+
+  it('does not report a new reason when the job changed during the check', async () => {
+    const l = makeLifecycle();
+    const row = l.h.job(2, { status: 'paused', reason: 'budget', pausedAt: new Date() });
+    l.jobs.listResumable.mockResolvedValueOnce([row]);
+    l.pauses.blocker.mockResolvedValueOnce('provider-auth');
+    l.jobs.switchPauseReason.mockResolvedValueOnce(null as never);
+    await l.lifecycle.resumePaused();
+    expect(l.jobs.switchPauseReason).toHaveBeenCalledWith(row.id, 'budget', 'provider-auth');
+    expect(l.activity.record).not.toHaveBeenCalled();
   });
 
   it('runs one pass at a time', async () => {

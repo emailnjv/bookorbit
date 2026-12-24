@@ -13,7 +13,7 @@ vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: 
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
   useRoute: () => ({ params: { bookId: '6' } }),
-  onBeforeRouteLeave: vi.fn(),
+  onBeforeRouteLeave: vi.fn<typeof import('vue-router').onBeforeRouteLeave>(),
 }))
 const permitted = vi.hoisted(() => vi.fn<(permission: Permission) => boolean>())
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: permitted }) }))
@@ -204,7 +204,7 @@ describe('Article management', () => {
       const wrapper = details()
       await flushPromises()
       expect(wrapper.text().includes('Detect author')).toBe(article.bookId === 9)
-      if (article.bookId === 6) expect(wrapper.text()).toContain('Alex Reader')
+      expect(wrapper.text().includes('Alex Reader')).toBe(article.bookId === 6)
       wrapper.unmount()
     }
   })
