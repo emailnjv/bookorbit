@@ -223,6 +223,7 @@ function makeService(
     findAll: vi.fn().mockResolvedValue([]),
     findAccessibleLibraryIds: vi.fn().mockResolvedValue([]),
     findOne: vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 }),
+    readingThresholds: vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 }),
   };
   const queryBuilder = {
     buildWhere: vi.fn(),
@@ -3716,7 +3717,7 @@ describe('BookService', () => {
       const user = makeUser();
       bookRepo.findFileById.mockResolvedValue({ id: 7, bookId: 10, libraryId: 1, absolutePath: '/books/a.pdf', format: 'pdf' });
       bookRepo.findProgress.mockResolvedValue(before === null ? null : { percentage: before });
-      libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
+      libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
 
       await service.saveProgress(user.id, 7, { percentage: after } as never, user);
 
@@ -3732,7 +3733,7 @@ describe('BookService', () => {
       bookRepo.findFileById.mockResolvedValue({ id: 7, bookId: 10, libraryId: 1, absolutePath: '/books/a.m4b', format: 'm4b' });
       bookRepo.upsertProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
-      libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
+      libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
 
       await service.saveProgress(user.id, 7, { percentage: 25, positionSeconds: 900 } as never, user);
 
@@ -3763,7 +3764,7 @@ describe('BookService', () => {
       bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format: 'epub' });
       bookRepo.upsertProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
-      libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 3, markAsFinishedPercentComplete: 97 });
+      libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 3, markAsFinishedPercentComplete: 97 });
 
       await service.saveProgress(user.id, 8, { percentage: 50 } as never, user);
 
@@ -3785,7 +3786,7 @@ describe('BookService', () => {
         expect.any(Date),
         undefined,
       );
-      expect(libraryService.findOne).toHaveBeenCalledWith(2);
+      expect(libraryService.readingThresholds).toHaveBeenCalledWith(2, user.id);
       expect(userBookStatusService.autoUpdate).toHaveBeenCalledWith(user.id, 11, 50, 3, 97, {
         origin: 'bookorbit',
         timeZone: 'UTC',
@@ -3801,7 +3802,7 @@ describe('BookService', () => {
       bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format: 'epub' });
       bookRepo.upsertProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
-      libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 3, markAsFinishedPercentComplete: 97 });
+      libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 3, markAsFinishedPercentComplete: 97 });
       userBookStatusService.autoUpdate.mockRejectedValueOnce(new Error('status update failed'));
 
       await expect(service.saveProgress(user.id, 8, { percentage: 50 } as never, user)).resolves.toBe(true);
@@ -3842,7 +3843,7 @@ describe('BookService', () => {
       bookRepo.isKoboTwoWayProgressSyncEnabled.mockResolvedValue(true);
       bookRepo.syncKoboReadingStateFromProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
-      libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
+      libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
 
       await service.saveProgress(
         user.id,
@@ -3874,7 +3875,7 @@ describe('BookService', () => {
       bookRepo.upsertProgress.mockResolvedValue(true);
       bookRepo.isKoboTwoWayProgressSyncEnabled.mockResolvedValue(false);
       libraryService.verifyAccess.mockResolvedValue(undefined);
-      libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
+      libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
 
       await service.saveProgress(user.id, 8, { percentage: 50 } as never, user);
 
@@ -3894,7 +3895,7 @@ describe('BookService', () => {
           previousPercentage == null ? null : { percentage: previousPercentage, cfi: 'epubcfi(/6/40)', pageNumber: null },
         );
         made.libraryService.verifyAccess.mockResolvedValue(undefined);
-        made.libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
+        made.libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
         return { ...made, user };
       };
 
@@ -4005,7 +4006,7 @@ describe('BookService', () => {
           made.bookRepo.isKoboTwoWayProgressSyncEnabled.mockResolvedValue(false);
           made.bookRepo.findProgress.mockResolvedValue({ percentage: 32, cfi: 'epubcfi(/6/40!/4/20/1:0)', pageNumber: null });
           made.libraryService.verifyAccess.mockResolvedValue(undefined);
-          made.libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
+          made.libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 4, markAsFinishedPercentComplete: 90 });
           return { ...made, user, positionConverter, audiobookEbookProgressSync };
         };
         const narrated = (percentage: number) =>
@@ -4080,7 +4081,7 @@ describe('BookService', () => {
       bookRepo.findFileById.mockResolvedValue({ id: 8, bookId: 11, libraryId: 2, absolutePath: '/books/b.epub', format });
       bookRepo.upsertProgress.mockResolvedValue(true);
       libraryService.verifyAccess.mockResolvedValue(undefined);
-      libraryService.findOne = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
+      libraryService.readingThresholds = vi.fn().mockResolvedValue({ readingThreshold: 1, markAsFinishedPercentComplete: 99 });
 
       await service.saveProgress(user.id, 8, { percentage: 50 } as never, user);
 

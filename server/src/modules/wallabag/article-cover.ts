@@ -20,6 +20,10 @@ export async function articleCover(title: string, site: string, lead: string | n
       continue;
     }
   }
+  return articleTitleCard(title, site);
+}
+
+export function articleTitleCard(title: string, site: string) {
   const escape = (s: string) =>
     s
       .replace(/\p{Cc}/gu, ' ')

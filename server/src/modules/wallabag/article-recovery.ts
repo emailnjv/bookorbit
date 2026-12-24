@@ -310,6 +310,7 @@ export class ArticleRecovery {
           .update(e)
           .set({
             epubVersion: stage.version,
+            previewRetryAt: null,
             job: 'ready',
             claimToken: null,
             staged: null,

@@ -27,6 +27,19 @@ export class LibraryRepository {
     return row?.id;
   }
 
+  async readingThresholds(libraryId: number, userId: number) {
+    const connection = schema.wallabagConnections;
+    const [row] = await this.db
+      .select({
+        readingThreshold: libraries.readingThreshold,
+        markAsFinishedPercentComplete: libraries.markAsFinishedPercentComplete,
+      })
+      .from(libraries)
+      .leftJoin(connection, eq(connection.libraryId, libraries.id))
+      .where(and(eq(libraries.id, libraryId), or(sql`${connection.userId} is null`, eq(connection.userId, userId))));
+    return row;
+  }
+
   findAll() {
     return this.db
       .select({

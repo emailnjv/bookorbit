@@ -2,17 +2,51 @@ import { mount, flushPromises, RouterLinkStub } from '@vue/test-utils'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { api } from '@/lib/api'
 import { triggerBlobDownload } from '@/lib/download'
+import { computed } from 'vue'
+import ArticlePage from './ArticlePage.vue'
+import { useArticleDownloads } from './composables/useArticleDownloads'
 import { Permission } from '@bookorbit/types'
 import ArticleReview from './ArticleReview.vue'
 import ArticleDetails from './ArticleDetails.vue'
 import ArticlesView from './ArticlesView.vue'
+vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: { value: { id: 17 } } }) }))
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('vue-router')>()),
+  useRoute: () => ({ params: { bookId: '6' } }),
+  onBeforeRouteLeave: vi.fn(),
+}))
 const permitted = vi.hoisted(() => vi.fn<(permission: Permission) => boolean>())
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: permitted }) }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn<typeof triggerBlobDownload>() }))
 vi.mock('@/lib/api', () => ({ api: vi.fn<typeof api>() }))
 const page = {
-  articles: [{ bookId: 6, fileId: 9, title: 'Reading list', tags: ['books'], favorite: false, archived: false }],
+  counts: { unread: 1, inProgress: 0, archived: 0, all: 1 },
+  letters: {},
+  total: 1,
+  pageSize: 30,
+  articles: [
+    {
+      bookId: 6,
+      fileId: 9,
+      title: 'Reading list',
+      readingState: 'unread',
+      addedAt: '2026-01-01',
+      progress: 0,
+      epubReady: true,
+      job: 'ready',
+      tags: ['books'],
+      favorite: false,
+      archived: false,
+    },
+  ],
   status: { url: 'https://example.org', running: false },
+}
+beforeEach(() => {
+  localStorage.clear()
+  permitted.mockReturnValue(true)
+})
+function details() {
+  return mount(ArticlePage, { global: { stubs: { RouterLink: RouterLinkStub } } })
 }
 function view() {
   return mount(ArticlesView, { global: { stubs: { RouterLink: RouterLinkStub } } })
@@ -29,15 +63,23 @@ describe('Articles', () => {
     expect(api).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('permission')
   })
-  it('opens the existing reader and patches only the selected field', async () => {
+  it('links to article details and the reader, then patches only the selected field', async () => {
     vi.mocked(api)
+      .mockResolvedValueOnce(Response.json(page))
       .mockResolvedValueOnce(Response.json(page))
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(Response.json({ ...page, articles: [] }))
     const wrapper = view()
     await flushPromises()
     expect(wrapper.findAllComponents(RouterLinkStub).at(-1)?.props('to')).toEqual({ name: 'reader', params: { bookId: 6, fileId: 9 } })
-    await wrapper.get('li button').trigger('click')
+    expect(wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'))).toContainEqual(
+      expect.objectContaining({ name: 'article-details' }),
+    )
+    expect(api).toHaveBeenCalledWith(
+      '/api/v1/wallabag/browse',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ state: 'unread', offset: 0, sort: 'added', direction: 'desc' }) }),
+    )
+    await wrapper.get('li button[aria-label="Archive"]').trigger('click')
     await flushPromises()
     expect(api).toHaveBeenCalledWith(
       '/api/v1/wallabag/articles/6',
@@ -155,21 +197,28 @@ describe('Article management', () => {
       { ...item, bookId: 8, lockedFields: ['authors'] },
       { ...item, bookId: 9 },
     ]
-    vi.mocked(api).mockResolvedValueOnce(Response.json({ ...page, articles }))
-    const wrapper = view()
-    await flushPromises()
-    expect(wrapper.findAll('li').map((row) => row.text().includes('Detect author'))).toEqual([false, false, false, true])
-    expect(wrapper.text()).toContain('Byline · Alex Reader')
+    for (const article of articles) {
+      vi.mocked(api)
+        .mockResolvedValueOnce(Response.json({ ...page.articles[0], ...article }))
+        .mockResolvedValueOnce(Response.json({ items: [], total: 0 }))
+      const wrapper = details()
+      await flushPromises()
+      expect(wrapper.text().includes('Detect author')).toBe(article.bookId === 9)
+      if (article.bookId === 6) expect(wrapper.text()).toContain('Alex Reader')
+      wrapper.unmount()
+    }
   })
   it('shows pending articles with no reader and hides downloads without the grant', async () => {
     permitted.mockImplementation((p) => p !== Permission.LibraryDownload)
-    vi.mocked(api).mockResolvedValueOnce(Response.json({ ...page, articles: [{ ...item, fileId: null, epubReady: false, job: 'failed' }] }))
-    const wrapper = view()
+    vi.mocked(api)
+      .mockResolvedValueOnce(Response.json({ ...page.articles[0], fileId: null, epubReady: false, job: 'failed' }))
+      .mockResolvedValueOnce(Response.json({ items: [], total: 0 }))
+    const wrapper = details()
     await flushPromises()
-    expect(wrapper.find('li a').exists()).toBe(false)
+    expect(wrapper.findAllComponents(RouterLinkStub).map((link) => link.props('to'))).not.toContainEqual(expect.objectContaining({ name: 'reader' }))
     expect(wrapper.text()).not.toContain('Download EPUB')
     expect(wrapper.text()).toContain('Retry')
-    expect(api).toHaveBeenCalledWith(expect.stringContaining('includePending=true'), expect.anything())
+    expect(api).toHaveBeenCalledWith('/api/v1/wallabag/articles/6', expect.anything())
   })
   it('exports authorized active files individually and skips pending or denied files', async () => {
     const articles = [
@@ -178,43 +227,115 @@ describe('Article management', () => {
       { ...item, bookId: 8, fileId: 11, epubReady: true },
     ]
     vi.mocked(api)
-      .mockResolvedValueOnce(Response.json({ ...page, articles }))
       .mockResolvedValueOnce(new Response('file'))
       .mockResolvedValueOnce(new Response(null, { status: 403 }))
-    const wrapper = view()
-    await flushPromises()
-    for (const checkbox of wrapper.findAll('li input[type=checkbox]')) await checkbox.setValue(true)
-    await wrapper
-      .findAll('button')
-      .find((b) => b.text().startsWith('Export 2'))!
-      .trigger('click')
-    await flushPromises()
-    expect(
-      vi
-        .mocked(api)
-        .mock.calls.slice(1)
-        .map((call) => call[0]),
-    ).toEqual(['/api/v1/books/files/9/download', '/api/v1/books/files/11/download'])
+    let downloads!: ReturnType<typeof useArticleDownloads>
+    const wrapper = mount({
+      setup() {
+        downloads = useArticleDownloads(
+          computed(() => true),
+          computed(() => articles),
+        )
+      },
+      template: '<div />',
+    })
+    await downloads.exportSelected()
+    expect(vi.mocked(api).mock.calls.map((call) => call[0])).toEqual(['/api/v1/books/files/9/download', '/api/v1/books/files/11/download'])
     expect(triggerBlobDownload).toHaveBeenCalledTimes(1)
-    expect(wrapper.text()).toContain('1 failed')
+    expect(downloads.message.value).toContain('1 failed')
+    wrapper.unmount()
   })
   it('controls the queue and filters review jobs', async () => {
     const response = { ...page, status: { ...page.status, jobs: { review: 1 } } }
-    vi.mocked(api)
-      .mockResolvedValueOnce(Response.json(response))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
-      .mockResolvedValueOnce(Response.json(response))
-      .mockResolvedValueOnce(Response.json(response))
+    vi.mocked(api).mockImplementation(async () => Response.json(response))
     const wrapper = view()
     await flushPromises()
+    await wrapper.get('button[aria-label="Article preparation and author tools"]').trigger('click')
     await wrapper
       .findAll('button')
       .find((b) => b.text() === 'Pause queue')!
       .trigger('click')
     await flushPromises()
     expect(api).toHaveBeenCalledWith('/api/v1/wallabag/jobs', expect.objectContaining({ method: 'POST', body: '{"action":"pause"}' }))
-    await wrapper.get('select[aria-label="Preparation status"]').setValue('review')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('need review'))!
+      .trigger('click')
     await flushPromises()
-    expect(api).toHaveBeenLastCalledWith(expect.stringContaining('job=review'), expect.anything())
+    expect(JSON.parse(String(vi.mocked(api).mock.calls.at(-1)?.[1]?.body))).toMatchObject({ job: 'review', state: 'all' })
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('Back to results'))!
+      .trigger('click')
+    await flushPromises()
+    expect(JSON.parse(String(vi.mocked(api).mock.calls.at(-1)?.[1]?.body))).toEqual({ state: 'unread', sort: 'added', direction: 'desc', offset: 0 })
+    wrapper.unmount()
+  })
+  it('resumes an interrupted operation only on the original selection and action', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let attempts = 0
+    vi.mocked(api).mockImplementation(async (path) => {
+      if (String(path).endsWith('/selections')) return Response.json({ id: 'original', total: 1 })
+      if (String(path).endsWith('/apply'))
+        return ++attempts === 1
+          ? new Response(null, { status: 503 })
+          : Response.json({ done: true, processed: 1, succeeded: 1, skipped: 0, failed: 0 })
+      return Response.json(page)
+    })
+    const wrapper = view()
+    try {
+      await flushPromises()
+      await wrapper.get('button[aria-label="Select"]').trigger('click')
+      const click = (label: string) =>
+        wrapper
+          .findAll('button')
+          .find((b) => b.text() === label)!
+          .trigger('click')
+      await click('Select all loaded')
+      await click('Apply')
+      await flushPromises()
+      expect(wrapper.find('[aria-label="Bulk action"]').exists()).toBe(false)
+      await click('Retry Archive')
+      await flushPromises()
+      const attemptsMade = vi.mocked(api).mock.calls.filter(([path]) => String(path).endsWith('/apply'))
+      expect(attemptsMade).toHaveLength(2)
+      for (const [url, init] of attemptsMade) {
+        expect(url).toBe('/api/v1/wallabag/selections/original/apply')
+        expect(JSON.parse(String(init?.body))).toEqual({ action: 'archive' })
+      }
+      expect(wrapper.text()).toContain('1 updated')
+    } finally {
+      confirm.mockRestore()
+      wrapper.unmount()
+    }
+  })
+  it('keeps preferences separate and selects all matches only after a second action', async () => {
+    localStorage.setItem('viewMode', 'list')
+    vi.mocked(api).mockImplementation(async (path) =>
+      Response.json(String(path).endsWith('selections') ? { id: 'frozen', total: 240 } : { ...page, total: 240 }),
+    )
+    const wrapper = view()
+    await flushPromises()
+    await wrapper.get('button[aria-label="Favorites"]').trigger('click')
+    await flushPromises()
+    expect(JSON.parse(String(vi.mocked(api).mock.calls.at(-1)?.[1]?.body))).toMatchObject({ state: 'unread', favoritesOnly: true })
+    expect(localStorage.getItem('viewMode')).toBe('list')
+    expect(localStorage.getItem('bookorbit:articles:17')).toContain('favoritesOnly')
+    await wrapper.get('button[aria-label="Select"]').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Select all loaded')!
+      .trigger('click')
+    expect(wrapper.text()).toContain('1 selected')
+    expect(wrapper.text()).toContain('Select all 240 matching articles')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('240 matching'))!
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Selection frozen')
+    expect(JSON.parse(String(vi.mocked(api).mock.calls.at(-1)?.[1]?.body))).toMatchObject({ selectionId: 'frozen' })
+    await wrapper.get('button[aria-label="Favorites"]').trigger('click')
+    expect(wrapper.text()).not.toContain('Selection frozen')
   })
 })

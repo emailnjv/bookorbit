@@ -1,3 +1,5 @@
+import { ArticlePreview } from './article-preview';
+import { ArticleBrowse } from './article-browse';
 import { mkdtemp, rm, stat, rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
@@ -124,6 +126,22 @@ it.skipIf(!connectionString)(
       const path = async () => (await db.select().from(bookFiles).where(eq(bookFiles.id, fileId)))[0].absolutePath;
       const first = await path();
       expect(await readChapter(first)).toContain('A memorable passage.');
+      const indexer = new ArticlePreview(db, covers);
+      const browser = new ArticleBrowse(db, repo);
+      await indexer.prepare();
+      expect(await browser.detail(actor, bookId)).toMatchObject({ readingMinutes: 1, firstPage: 'A memorable passage.', useFirstPage: true });
+      await db
+        .update(schema.bookMetadata)
+        .set({ lockedFields: ['cover'] })
+        .where(eq(schema.bookMetadata.bookId, bookId));
+      expect((await browser.detail(actor, bookId)).useFirstPage).toBe(false);
+      await db.update(schema.bookMetadata).set({ lockedFields: [], coverSource: 'custom' }).where(eq(schema.bookMetadata.bookId, bookId));
+      expect((await browser.detail(actor, bookId)).useFirstPage).toBe(false);
+      await db.update(schema.bookMetadata).set({ coverSource: 'extracted' }).where(eq(schema.bookMetadata.bookId, bookId));
+      expect((await browser.browse(actor, { minMinutes: 2 })).total).toBe(0);
+      expect((await browser.browse(actor, { maxMinutes: 1 })).total).toBe(1);
+      await indexer.prepare();
+      expect(await path()).toBe(first);
       await worker.change(userId, bookId, false);
       await worker.process();
       expect(await path()).toBe(first);
@@ -134,6 +152,7 @@ it.skipIf(!connectionString)(
       const [q] = await db.insert(annotations).values({ userId, bookId, text: 'A memorable passage.' }).returning();
       await db.insert(readingProgress).values({ userId, bookFileId: fileId, percentage: 63 });
       const active = await path();
+      await indexer.prepare();
       await db
         .update(e)
         .set({ savedHtml: '<p>A memorable passage.</p><p>A memorable passage.</p>', digest: 'updated', job: 'queued', nextRun: new Date() })
@@ -141,6 +160,7 @@ it.skipIf(!connectionString)(
       await worker.process();
       expect(await path()).toBe(active);
       expect((await list()).articles[0].job).toBe('review');
+      expect(await browser.detail(actor, bookId)).toMatchObject({ firstPage: 'A memorable passage.', previewPending: false, progress: 63 });
       const review = await recovery.preview(userId, bookId);
       expect(review.positions[0].matches).toHaveLength(2);
       expect(review.resume?.matched).toBeNull();
@@ -163,6 +183,9 @@ it.skipIf(!connectionString)(
         cfi: expect.any(String),
       });
       const accepted = await path();
+      expect(await browser.detail(actor, bookId)).toMatchObject({ firstPage: null, previewPending: true });
+      await indexer.prepare();
+      expect(await browser.detail(actor, bookId)).toMatchObject({ firstPage: 'A memorable passage. A memorable passage.', previewPending: false });
       await db
         .update(e)
         .set({ savedHtml: '<p>An unrelated passage.</p>', digest: 'other', job: 'queued', nextRun: new Date() })

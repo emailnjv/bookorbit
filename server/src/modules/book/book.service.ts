@@ -1,3 +1,4 @@
+import { EXPORT_LIMITS } from '../../common/utils/export-zip';
 import { PathService } from '../path/path.service';
 import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import { libraryFilePolicy, readOnlyLibraryError } from '../../common/services/library-file-policy';
@@ -240,13 +241,6 @@ const BULK_METADATA_LOCK_FIELD_BY_FIELD: Record<BulkMetadataField, BookMetadataL
   tags: 'tags',
   narrators: 'narrators',
 };
-
-const EXPORT_LIMITS = {
-  MAX_BOOKS: 250,
-  MAX_FILES: 2000,
-  MAX_PROJECTED_BYTES: 8 * 1024 * 1024 * 1024,
-  MAX_CONCURRENT_PER_USER: 2,
-} as const;
 
 const MAX_DELETION_AUDIT_BOOKS = 25;
 const BOOK_DELETION_CONCURRENCY = 8;
@@ -2760,7 +2754,7 @@ export class BookService {
   ): Promise<void> {
     const startedAt = Date.now();
     try {
-      const library = await this.libraryService.findOne(file.libraryId);
+      const library = await this.libraryService.readingThresholds(file.libraryId, userId);
       await this.userBookStatusService.autoUpdate(
         userId,
         file.bookId,

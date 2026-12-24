@@ -1,5 +1,5 @@
-import { boolean, serial, integer, text, timestamp, pgTable, jsonb, index, uniqueIndex } from 'drizzle-orm/pg-core';
-import type { ArticleJob, ArticleSource, ArticleState } from '@bookorbit/types';
+import { uuid, primaryKey, boolean, serial, integer, text, timestamp, pgTable, jsonb, index, uniqueIndex } from 'drizzle-orm/pg-core';
+import type { ArticleBulkChange, ArticleFilters, ArticleJob, ArticleSource, ArticleState } from '@bookorbit/types';
 import { users } from './auth';
 import { books } from './books';
 import { libraries } from './libraries';
@@ -91,6 +91,11 @@ export const wallabagEntries = pgTable(
     nextRun: timestamp('next_run', { withTimezone: true }).defaultNow().notNull(),
     claimToken: text('claim_token'),
     epubVersion: text('epub_version'),
+    readingMinutes: integer('reading_minutes'),
+    firstPage: text('first_page'),
+    previewVersion: text('preview_version'),
+    generatedCoverAt: timestamp('generated_cover_at', { withTimezone: true }),
+    previewRetryAt: timestamp('preview_retry_at', { withTimezone: true }),
     staged: jsonb('staged').$type<{
       path: string;
       hash: string;
@@ -114,6 +119,8 @@ export const wallabagEntries = pgTable(
     seen: timestamp('seen', { withTimezone: true }).notNull(),
   },
   (t) => [
+    index('wallabag_minutes_idx').on(t.userId, t.readingMinutes, t.bookId),
+    index('wallabag_preview_idx').on(t.previewRetryAt, t.bookId),
     index('wallabag_jobs_idx').on(t.job, t.nextRun, t.userId, t.bookId),
     uniqueIndex('wallabag_remote_idx').on(t.userId, t.remoteId),
     index('wallabag_favorite_idx').on(t.userId, t.favorite, t.bookId),
@@ -123,4 +130,33 @@ export const wallabagEntries = pgTable(
     index('wallabag_tags_idx').using('gin', t.tags),
     index('wallabag_pending_idx').on(t.userId, t.dirty, t.bookId),
   ],
+);
+
+export const articleSelections = pgTable(
+  'article_selections',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    filters: jsonb('filters').$type<ArticleFilters>().notNull(),
+    change: jsonb('change').$type<ArticleBulkChange>(),
+    expires: timestamp('expires', { withTimezone: true }).notNull(),
+    total: integer('total').notNull().default(0),
+    after: integer('after_id').notNull().default(0),
+    processed: integer('processed').notNull().default(0),
+    succeeded: integer('succeeded').notNull().default(0),
+    failed: integer('failed').notNull().default(0),
+  },
+  (t) => [index('article_selections_expiry').on(t.expires), index('article_selections_owner').on(t.userId)],
+);
+export const articleSelectionItems = pgTable(
+  'article_selection_items',
+  {
+    selectionId: uuid('selection_id')
+      .notNull()
+      .references(() => articleSelections.id, { onDelete: 'cascade' }),
+    bookId: integer('book_id').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.selectionId, t.bookId] })],
 );

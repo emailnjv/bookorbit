@@ -1,3 +1,4 @@
+import { ArticleCatalogRepository } from './article-catalog.repository';
 import { Test } from '@nestjs/testing';
 import { ForbiddenException } from '@nestjs/common';
 import type { KoreaderArticleEdit } from '@bookorbit/types';
@@ -34,7 +35,7 @@ describe('offline article changes', () => {
     const repo = { assertAccess: vi.fn().mockRejectedValue(new ForbiddenException()) };
     const db = { transaction: vi.fn(), select: vi.fn() };
     const mod = await Test.createTestingModule({
-      providers: [ArticleCatalogService, { provide: WallabagRepository, useValue: repo }, { provide: DB, useValue: db }],
+      providers: [ArticleCatalogRepository, ArticleCatalogService, { provide: WallabagRepository, useValue: repo }, { provide: DB, useValue: db }],
     }).compile();
     const service = mod.get(ArticleCatalogService);
     const user = { id: 123 } as never;

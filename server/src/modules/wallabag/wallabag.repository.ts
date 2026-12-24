@@ -31,11 +31,41 @@ import type { ListArticlesDto, UpdateArticleDto } from './dto';
 type Db = NodePgDatabase<typeof schema>;
 export type Connection = typeof c.$inferSelect;
 export type StoredEntry = typeof e.$inferSelect;
-const entrySummary = { ...getTableColumns(e), savedHtml: sql<null>`null` };
+const entrySummary = { ...getTableColumns(e), savedHtml: sql<null>`null`, firstPage: sql<null>`null` };
 const available = () => or(isNull(c.leaseUntil), lt(c.leaseUntil, new Date()));
 const lease = () => new Date(Date.now() + 10 * 60000);
 const statusJoin = and(eq(e.bookId, status.bookId), eq(e.userId, status.userId));
 const scope = (userId: number, bookId: number) => and(eq(e.userId, userId), eq(e.bookId, bookId));
+export const articleReady = sql<boolean>`${books.status}='present' and ${books.primaryFileId} is not null and coalesce(${e.staged}->>'activeMissing','false') <> 'true'`;
+export const articleColumns = (userId: number) => ({
+  bookId: e.bookId,
+  fileId: sql<number>`${books.primaryFileId}`,
+  title: sql<string>`coalesce(${bookMetadata.title},${e.title})`,
+  contentType: sql<'article'>`'article'`,
+  libraryId: books.libraryId,
+  job: e.job,
+  epubVersion: e.epubVersion,
+  epubReady: articleReady,
+  publisher: bookMetadata.publisher,
+  publisherId: e.publisherId,
+  suggestedPublisher: e.suggestedPublisher,
+  authorAmbiguous: e.authorAmbiguous,
+  lockedFields: bookMetadata.lockedFields,
+  language: bookMetadata.language,
+  publishedDate: bookMetadata.publishedDate,
+  description: bookMetadata.description,
+  coverUpdatedAt: sql<string | null>`${bookMetadata.coverUpdatedAt}::text`,
+  authors: sql<
+    { id: number; name: string }[]
+  >`coalesce((select json_agg(json_build_object('id',a.id,'name',a.name) order by ba.display_order) from ${bookAuthors} ba join ${authors} a on a.id=ba.author_id where ba.book_id=${e.bookId}),'[]')`,
+  collections: sql<
+    { id: number; name: string }[]
+  >`coalesce((select json_agg(json_build_object('id',cl.id,'name',cl.name) order by cl.id) from ${collectionBooks} cb join ${collections} cl on cl.id=cb.collection_id where cb.book_id=${e.bookId} and cl.user_id=${userId}),'[]')`,
+  source: e.source,
+  archived: e.archived,
+  favorite: e.favorite,
+  tags: e.tags,
+});
 @Injectable()
 export class WallabagRepository {
   constructor(
@@ -100,59 +130,11 @@ export class WallabagRepository {
     const { libraryId } = await this.assertAccess(user);
     if (!libraryId) return { status: null, articles: [], hasMore: false };
     const visible = and(eq(e.userId, userId), eq(books.libraryId, libraryId), ...buildContentFilterClauses(user.contentFilters, this.db));
-    const [account] = await this.db
-      .select({
-        url: c.url,
-        paused: c.paused,
-        lastSync: c.lastSync,
-        leaseUntil: c.leaseUntil,
-        processed: c.processed,
-        failed: c.failed,
-        total: c.total,
-        error: c.error,
-      })
-      .from(c)
-      .where(eq(c.userId, userId));
+    const account = await this.status(user, libraryId, !dto.before);
     if (!account) return { status: null, articles: [], hasMore: false };
-    const ready = sql<boolean>`${books.status}='present' and ${books.primaryFileId} is not null and coalesce(${e.staged}->>'activeMissing','false') <> 'true'`;
-    const jobs = dto.before
-      ? []
-      : await this.db
-          .select({ job: e.job, n: sql<number>`count(*)::int` })
-          .from(e)
-          .innerJoin(books, eq(books.id, e.bookId))
-          .where(visible)
-          .groupBy(e.job);
+    const ready = articleReady;
     const rows = await this.db
-      .select({
-        bookId: e.bookId,
-        fileId: sql<number>`${books.primaryFileId}`,
-        title: sql<string>`coalesce(${bookMetadata.title},${e.title})`,
-        contentType: sql<'article'>`'article'`,
-        libraryId: books.libraryId,
-        job: e.job,
-        epubVersion: e.epubVersion,
-        epubReady: ready,
-        publisher: bookMetadata.publisher,
-        publisherId: e.publisherId,
-        suggestedPublisher: e.suggestedPublisher,
-        authorAmbiguous: e.authorAmbiguous,
-        lockedFields: bookMetadata.lockedFields,
-        language: bookMetadata.language,
-        publishedDate: bookMetadata.publishedDate,
-        description: bookMetadata.description,
-        coverUpdatedAt: sql<string | null>`${bookMetadata.coverUpdatedAt}::text`,
-        authors: sql<
-          { id: number; name: string }[]
-        >`coalesce((select json_agg(json_build_object('id',a.id,'name',a.name) order by ba.display_order) from ${bookAuthors} ba join ${authors} a on a.id=ba.author_id where ba.book_id=${e.bookId}),'[]')`,
-        collections: sql<
-          { id: number; name: string }[]
-        >`coalesce((select json_agg(json_build_object('id',cl.id,'name',cl.name) order by cl.id) from ${collectionBooks} cb join ${collections} cl on cl.id=cb.collection_id where cb.book_id=${e.bookId} and cl.user_id=${userId}),'[]')`,
-        source: e.source,
-        archived: e.archived,
-        favorite: e.favorite,
-        tags: e.tags,
-      })
+      .select(articleColumns(userId))
       .from(e)
       .innerJoin(books, eq(e.bookId, books.id))
       .innerJoin(bookMetadata, eq(bookMetadata.bookId, e.bookId))
@@ -173,16 +155,39 @@ export class WallabagRepository {
       )
       .orderBy(desc(e.bookId))
       .limit(31);
+    return { articles: rows.slice(0, 30), hasMore: rows.length > 30, status: account };
+  }
+  async status(user: RequestUser, libraryId: number, counts = true): Promise<ArticlePage['status']> {
+    const userId = user.id;
+    const visible = and(eq(e.userId, userId), eq(books.libraryId, libraryId), ...buildContentFilterClauses(user.contentFilters, this.db));
+    const [account] = await this.db
+      .select({
+        url: c.url,
+        paused: c.paused,
+        lastSync: c.lastSync,
+        leaseUntil: c.leaseUntil,
+        processed: c.processed,
+        failed: c.failed,
+        total: c.total,
+        error: c.error,
+      })
+      .from(c)
+      .where(eq(c.userId, userId));
+    if (!account) return null;
+    const jobs = !counts
+      ? []
+      : await this.db
+          .select({ job: e.job, n: sql<number>`count(*)::int` })
+          .from(e)
+          .innerJoin(books, eq(books.id, e.bookId))
+          .where(visible)
+          .groupBy(e.job);
     const { leaseUntil, lastSync, ...rest } = account;
     return {
-      articles: rows.slice(0, 30),
-      hasMore: rows.length > 30,
-      status: {
-        ...rest,
-        jobs: Object.fromEntries(jobs.map((x) => [x.job, x.n])),
-        lastSync: lastSync?.toISOString() ?? null,
-        running: !!leaseUntil && leaseUntil > new Date(),
-      },
+      ...rest,
+      jobs: Object.fromEntries(jobs.map((x) => [x.job, x.n])),
+      lastSync: lastSync?.toISOString() ?? null,
+      running: !!leaseUntil && leaseUntil > new Date(),
     };
   }
   async edit(userId: number, bookId: number, dto: UpdateArticleDto) {

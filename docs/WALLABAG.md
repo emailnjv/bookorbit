@@ -19,7 +19,7 @@ Metadata, covers and EPUB preparation run automatically. No additional environme
 
 Save links in Wallabag. BookOrbit imports all entries in batches and writes EPUBs under `APP_DATA_PATH/wallabag`. Allow space for the entire archive. Conversion embeds up to 24 reachable JPEG, PNG or GIF images per article within a 12 MiB budget. Unavailable images fall back to their alternative text.
 
-Open **Articles** to search titles, filter by tag or status, edit tags, favorite an article or archive it. **Sync now** starts a background sync. Scheduled sync runs every 15 minutes. The two apps merge independent edits and favor Wallabag on conflicts. Permanent deletion starts in Wallabag. BookOrbit checks for missing entries during a daily full sync and confirms each deletion separately.
+Open **Articles** to see your saved articles. The Wallabag strip shows the last sync, preparation issues and pending reviews. **Sync now** starts a background sync. Scheduled sync runs every 15 minutes. The two apps merge independent edits and favor Wallabag on conflicts. Permanent deletion starts in Wallabag. BookOrbit checks for missing entries during a daily full sync and confirms each deletion separately.
 
 Only unread articles are eligible for Kobo. Reading progress uses the existing EPUB reader and Kobo bookmark conversion. Finish an article to archive it. Sync the device again to remove it. Marking it unread makes it eligible again. Wallabag receives the archive state only. Reading time counts toward activity and streaks. Article completions do not advance book goals.
 
@@ -51,7 +51,29 @@ The importer saves the article before generating a file. BookOrbit converts save
 
 ## Organize and review articles
 
-Use **Articles** for grid or list view, search, filters, editing, metadata locks, retrying preparation, author detection and downloads. File actions require a ready file. Each individual or selected download uses the normal authorized download route. Global search, author and publisher profiles, and collections can include both types. Statistics report the two counts separately. Access checks apply before results are shown.
+**Articles** starts in the **Unread** grid, newest added first. Pick **All**, **Unread**, **In Progress** or **Archived** and use the star to narrow any of them to favorites. Starting an article moves it out of Unread. Finishing it puts it in Archived even before sync. Archiving at 40% preserves your place. Unarchive to find it in In Progress again.
+
+Press `/` to search titles, authors, publishers, sites and tags. **Filters** narrows results by metadata, collection, dates, progress, estimated minutes, highlights and preparation status. Sort by title to jump to a letter across all matching pages. The counts reflect the current search and filters. The review count in the Wallabag strip always includes all accessible pending replacements. Choose **Back to results** to return to your search.
+
+Switch between grid, list and table. **Display** changes cover size, spacing, badges and where titles appear on artwork. Choose on the cover, below it or on interaction. The browser saves these preferences, sorting and filters separately for each account and independently of My Library. Search text and selections are temporary.
+
+Open a cover or title in Articles to see its details, read or resume, browse highlights, update tags, manage collections or download the active EPUB. Other entry points such as search, author and publisher profiles and collections keep their normal book pages. Statistics count books and articles separately.
+
+### Cover previews and reading time
+
+After migration 0191, a background worker indexes up to 20 active EPUBs every 10 seconds. Pausing preparation also pauses new preview batches. Estimates use the article body at 200 words per minute, rounded up. Articles without estimates sort last and stay out of time ranges until indexed. Set **Max. minutes** to 9 for articles under 10 minutes.
+
+If artwork is unavailable or a generated title card is positively identified, Articles lays out the headline and opening text as a first page. The preview does not change the shared cover or EPUB. Custom, locked and unrecognized artwork stays in place. A pending replacement keeps the current text and duration available until acceptance. Missing or unreadable files can show an unavailable preview. Check the preparation status and retry after correcting storage or source problems.
+
+### Bulk edits and downloads
+
+Use **Select** to choose individual articles across pages or **Select all loaded** for the current page. Use **Select all matching articles** to include every result. This freezes the original IDs on the server. New arrivals stay out, even if the total stays the same. Search and filter changes clear the selection. An inactive server selection expires after one hour.
+
+Archive, unarchive, add or remove favorites, tags and collection memberships. Only the specified tags and memberships change. Keep the page open during the operation. Each batch rechecks access and eligibility for up to 100 articles. The result shows updated, skipped and failed counts. Retry an interrupted request from the same page to resume the original action.
+
+With download permission, **Download ZIP** checks the files and shows eligible and skipped totals. Each ZIP can contain up to 250 active EPUBs and 8 GiB of file data. Narrow larger selections first. Pending replacements are excluded, and an existing readable version remains eligible. Demo accounts cannot bulk edit or download ZIPs.
+
+### Metadata and author review
 
 In Details, check the source credit and original URL. Approve a publisher once or reuse the decision by site or first path component. Prefer a path on sites that host multiple publications. Rules belong to the reader. A locked individual choice wins. A later article can use a matching rule, publication name or unambiguous alias. Retry preparation to apply a rule to an older unresolved article. The original publication and URL stay separate from the chosen publisher.
 

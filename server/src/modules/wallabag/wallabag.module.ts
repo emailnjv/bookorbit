@@ -1,3 +1,10 @@
+import { ArticleCatalogRepository } from './article-catalog.repository';
+import { ArticleLibraryController } from './article-library.controller';
+import { ArticleBrowse } from './article-browse';
+import { ArticleSelections } from './article-selection';
+import { ArticleExport } from './article-export';
+import { ArticlePreview } from './article-preview';
+import { BookModule } from '../book/book.module';
 import { ArticleCatalogService } from './article-catalog.service';
 import { Module } from '@nestjs/common';
 import { UserModule } from '../user/user.module';
@@ -13,9 +20,22 @@ import { WallabagRepository } from './wallabag.repository';
 import { WallabagService } from './wallabag.service';
 import { WallabagClientService } from './wallabag-client.service';
 @Module({
-  imports: [UserModule, MetadataModule, BookCoverStoreModule, ArticleDetectionModule],
-  controllers: [WallabagController, ArticleJobsController],
+  imports: [BookModule, UserModule, MetadataModule, BookCoverStoreModule, ArticleDetectionModule],
+  controllers: [ArticleLibraryController, WallabagController, ArticleJobsController],
   exports: [ArticleCatalogService],
-  providers: [ArticleCatalogService, WallabagClientService, WallabagRepository, WallabagService, ArticleWorker, ArticleMetadata, ArticleRecovery],
+  providers: [
+    ArticleBrowse,
+    ArticleSelections,
+    ArticleExport,
+    ArticlePreview,
+    ArticleCatalogRepository,
+    ArticleCatalogService,
+    WallabagClientService,
+    WallabagRepository,
+    WallabagService,
+    ArticleWorker,
+    ArticleMetadata,
+    ArticleRecovery,
+  ],
 })
 export class WallabagModule {}

@@ -1,3 +1,4 @@
+import { writeExportZip } from '../../common/utils/export-zip';
 import {
   BadRequestException,
   Body,
@@ -315,23 +316,12 @@ export class BookController {
     };
     reply.raw.on('close', handleDisconnect);
     reply.raw.on('aborted', handleDisconnect);
-    const archiveFailure = new Promise<never>((_, reject) => {
-      archive.on('warning', reject);
-      archive.on('error', reject);
-    });
     try {
       const plan = await this.bookService.getExportFiles(bookIds, user, scope);
       plannedFiles = plan.files.length;
       projectedBytes = plan.projectedBytes;
 
-      reply.raw.setHeader('Content-Type', 'application/zip');
-      reply.raw.setHeader('Content-Disposition', contentDispositionHeader('attachment', plan.archiveFilename || 'books.zip', 'books.zip'));
-      archive.pipe(reply.raw);
-      for (const file of plan.files) {
-        archive.file(file.absolutePath, { name: file.zipPath });
-      }
-      await Promise.race([archive.finalize(), archiveFailure]);
-
+      await writeExportZip(reply, archive, plan.files, plan.archiveFilename || 'books.zip');
       if (!clientDisconnected) {
         this.logger.log(
           `[${event}] [end] userId=${user.id} count=${bookIds.length} scope=${scope} files=${plannedFiles} projectedBytes=${projectedBytes} durationMs=${Date.now() - startedAt} - export books completed`,

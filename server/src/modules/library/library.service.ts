@@ -154,6 +154,12 @@ export class LibraryService {
     return rows.filter((library) => levels.has(library.id)).map((library) => ({ ...library, accessLevel: levels.get(library.id)! }));
   }
 
+  async readingThresholds(libraryId: number, userId: number) {
+    const thresholds = await this.libraryRepo.readingThresholds(libraryId, userId);
+    if (!thresholds) throw new NotFoundException('Library not found');
+    return thresholds;
+  }
+
   async findOne(id: number) {
     const [library] = await this.libraryRepo.findById(id);
     if (!library) throw new NotFoundException('Library not found');

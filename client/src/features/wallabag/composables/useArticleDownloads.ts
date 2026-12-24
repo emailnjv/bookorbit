@@ -1,7 +1,11 @@
 import { computed, onUnmounted, ref, type Ref } from 'vue'
-import type { Article } from '@bookorbit/types'
+import type { Article, LibraryArticle } from '@bookorbit/types'
 import { api } from '@/lib/api'
 import { triggerBlobDownload } from '@/lib/download'
+
+export function readingLabel(item: LibraryArticle) {
+  return item.readingState === 'inProgress' || (item.progress > 0 && item.progress < 100) ? 'Resume' : 'Read'
+}
 
 export function readable(item: Article) {
   return !!item.fileId && (item.epubReady === true || (item.epubReady === undefined && !item.job))
