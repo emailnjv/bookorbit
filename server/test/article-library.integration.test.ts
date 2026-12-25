@@ -6,6 +6,87 @@ import { Open } from 'unzipper';
 import * as schema from '../src/db/schema';
 
 describe.runIf(!!process.env.E2E_DATABASE_URL && process.env.E2E_DATABASE_URL === process.env.DATABASE_URL)('Web article library', () => {
+  it('rechecks legacy unknown bylines once and permits review of eleven names in printed order', async () => {
+    const harness = await import('./e2e/reader-state-isolation/reader-state-isolation-harness');
+    const { DetectionRepository } = await import('../src/modules/wallabag/detection/detection.repository');
+    const ctx = await harness.createReaderStateIsolationE2EContext({ realMetadata: true });
+    try {
+      const { app, db } = ctx;
+      const user = await harness.createUserAndLogin(ctx, { permissions: [Permission.WallabagSync] });
+      const { userId } = user;
+      const { libraryId, libraryFolderId, folderPath } = await harness.createLibraryWithFolder(ctx, { name: 'Bylines ' + randomUUID() });
+      await harness.grantLibraryAccess(ctx, userId, libraryId);
+      await db
+        .insert(schema.wallabagConnections)
+        .values({ userId, libraryId, url: 'https://example.org', remoteUser: 'reader', credentials: 'unused', paused: true });
+      const names = Array.from({ length: 11 }, (_, i) => 'Writer ' + (i + 1));
+      const credit = names.map((name, i) => name + ' (@writer' + i + ')').join(', ');
+      const html = '<table><tr><th>Authors</th><td>' + credit + '</td></tr></table>';
+      const state = { archived: false, favorite: false, tags: [] };
+      const books = await db
+        .insert(schema.books)
+        .values([1, 2, 3].map((i) => ({ libraryId, libraryFolderId, folderPath: folderPath + '/' + i })))
+        .returning({ id: schema.books.id });
+      const bookId = books[0].id;
+      await db.insert(schema.bookMetadata).values(books.map((b) => ({ bookId: b.id, title: 'Story' })));
+      await db.insert(schema.wallabagEntries).values(
+        books.map((b, i) => ({
+          userId,
+          bookId: b.id,
+          remoteId: i + 1,
+          title: 'Story',
+          ...state,
+          base: state,
+          digest: 'd',
+          seen: new Date(),
+          job: 'ready' as const,
+          savedHtml: i === 1 ? '<p>Just an opening paragraph.</p>' : html,
+        })),
+      );
+      await db.insert(schema.articleDetections).values(
+        books.map((b, i) => ({
+          userId,
+          bookId: b.id,
+          key: 'old' + i,
+          digest: 'd',
+          state: i === 2 ? ('rejected' as const) : ('unknown' as const),
+          evidence: { source: 'saved' as const, excerpts: [], paragraph: '' },
+        })),
+      );
+      const call = (path: string, payload?: object) =>
+        app.inject({
+          url: '/api/v1/wallabag/detection' + path,
+          method: payload ? 'POST' : 'GET',
+          headers: harness.authHeader(user.accessToken),
+          payload,
+        });
+      const batch = await call('/missing', {});
+      expect(batch.statusCode, batch.body).toBe(202);
+      expect(batch.json()).toMatchObject({ count: 2, failed: 0 });
+      const repo = app.get(DetectionRepository);
+      const row = await repo.record(userId, bookId);
+      expect(row).toMatchObject({ state: 'queued', evidence: { excerpts: ['Authors: ' + credit] } });
+      expect((await repo.record(userId, books[1].id)).state).toBe('unknown');
+      expect((await repo.record(userId, books[2].id)).state).toBe('rejected');
+      await repo.finish(await repo.owner(userId), bookId, row.key, names, row.evidence.excerpts[0]);
+      expect((await call('/missing', {})).json()).toMatchObject({ count: 0 });
+      expect((await call('?bookId=' + bookId)).json().items[0]).toMatchObject({ state: 'review', names });
+      const review = (authors: string[]) => call('/' + bookId + '/review', { key: row.key, action: 'approve', names: authors });
+      expect((await review(Array(31).fill('Too many'))).statusCode).toBe(400);
+      const approved = await review(names);
+      expect(approved.statusCode, approved.body).toBe(204);
+      const links = await db
+        .select({ name: schema.authors.name })
+        .from(schema.bookAuthors)
+        .innerJoin(schema.authors, eq(schema.bookAuthors.authorId, schema.authors.id))
+        .where(eq(schema.bookAuthors.bookId, bookId))
+        .orderBy(schema.bookAuthors.displayOrder);
+      expect(links.map((a) => a.name)).toEqual(names);
+    } finally {
+      await harness.closeReaderStateIsolationE2EContext(ctx);
+    }
+  }, 120000);
+
   it('counts, pages, freezes and revalidates article selections and streams permitted files', async () => {
     const harness = await import('./e2e/reader-state-isolation/reader-state-isolation-harness');
     const ctx = await harness.createReaderStateIsolationE2EContext();

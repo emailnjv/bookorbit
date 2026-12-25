@@ -19,17 +19,19 @@ export class ArticleDetectionService {
       this.logger.warn(`[article.detection] [fail] userId=${userId} bookId=${bookId} - Could not queue the saved article`);
     }
   }
-  async scan(u: RequestUser, bookId: number, mode: 'saved' | 'webpage' | 'auto', html?: string) {
+  async scan(u: RequestUser, bookId: number, mode: 'saved' | 'webpage' | 'auto' | 'batch', html?: string) {
     const row = await this.repo.missing(u, bookId);
     if (!row) {
-      if (mode === 'auto') return;
+      if (mode === 'auto' || mode === 'batch') return;
       throw new ConflictException('No accessible article with a missing, unlocked author.');
     }
-    const previous = await this.repo.record(u.id, bookId);
-    if (mode === 'auto' && previous?.digest === row.digest && previous.state !== 'queued') return;
+    if (mode === 'auto') {
+      const previous = await this.repo.record(u.id, bookId);
+      if (previous?.digest === row.digest && previous.state !== 'queued') return;
+    }
     const evidence = mode === 'webpage' ? await webpageEvidence(row.source?.url) : await savedEvidence(row.html || html || '', row.path);
     const key = evidenceKey(u.id, bookId, evidence);
-    if (!(await this.repo.put(u, bookId, row.digest, key, evidence, mode !== 'auto'))) return;
+    if (!(await this.repo.put(u, bookId, row.digest, key, evidence, mode === 'saved' || mode === 'webpage'))) return;
     await this.jobs.request({ actor: u, feature: featureId, kind: 'build', subjectRef: { userId: u.id, bookId, key } });
   }
   async batch(u: RequestUser, after: number) {
@@ -37,7 +39,7 @@ export class ArticleDetectionService {
     let failed = 0;
     for (const row of rows) {
       try {
-        await this.scan(u, row.id, 'auto');
+        await this.scan(u, row.id, 'batch');
       } catch {
         failed++;
       }

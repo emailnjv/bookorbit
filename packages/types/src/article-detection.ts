@@ -1,6 +1,7 @@
 export type ArticleDetectionSource = "saved" | "webpage";
 export type ArticleDetectionState = "queued" | "review" | "approved" | "rejected" | "unknown";
 export interface ArticleEvidence {
+  detectorVersion?: number;
   source: ArticleDetectionSource;
   paragraph: string;
   excerpts: string[];

@@ -6,10 +6,27 @@ import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader } from '@zip.js/zip.js';
 import sharp from 'sharp';
 import type { ArticleEvidence } from '@bookorbit/types';
 import { safeFetch } from '../../../common/utils/safe-fetch';
+import { detectorVersion, maxCreditLength } from './byline';
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 const credit = /^(?:by|author(?:s)?|written by|reported by|posted by|words by|por|par|von)\s*[:：]?\s+/i;
 const maxMarkup = 2 * 1024 * 1024;
+
+function headerAuthors(text: string) {
+  const lines = text.slice(0, 8192).split(/\r?\n/);
+  const start = lines.findIndex((line) => /^\s*authors?:\s*\S/i.test(line));
+  if (start < 0) return;
+  const authors = [lines[start].replace(/^\s*authors?:\s*/i, '')];
+  for (const line of lines.slice(start + 1)) {
+    if (!/^\s+\S/.test(line) || /^\s*[\w -]+:/.test(line)) break;
+    authors.push(line.trim());
+  }
+  // Proposal headers often put a private email address after every name.
+  return authors
+    .map((s) => s.replace(/\s*<[^<>\s]+@[^<>\s]+>/g, '').trim())
+    .filter(Boolean)
+    .join('; ');
+}
 
 // Static parsing only. Never resolve an embedded URL or render untrusted markup.
 export function extractEvidence(html: string, source: ArticleEvidence['source']) {
@@ -18,17 +35,32 @@ export function extractEvidence(html: string, source: ArticleEvidence['source'])
   const sourceImages = $('img').toArray();
   $('nav,footer,aside,[hidden],[aria-hidden="true"]').remove();
   const excerpts = new Set<string>();
-  const add = (s: string) => {
+  const add = (s: string, limit = 200) => {
     const value = clean(s);
-    if (value.length && value.length <= 200 && excerpts.size < 4) excerpts.add(value);
+    if (value.length && value.length <= limit && excerpts.size < 4) excerpts.add(value);
   };
+  $('tr').each((_, el) => {
+    const cells = $(el).children('th,td');
+    if (cells.length !== 2 || cells.find('table').length) return;
+    const label = clean(cells.first().text()).match(/^(authors?)\s*[:：]?$/i);
+    if (!label) return;
+    const value = clean(cells.last().text());
+    if (value) add(label[1] + ': ' + value, maxCreditLength);
+  });
+  $('pre')
+    .slice(0, 3)
+    .each((_, el) => {
+      const names = headerAuthors($(el).text());
+      if (names) add('Authors: ' + names, maxCreditLength);
+    });
   $('meta[name="author"],meta[property="article:author"]').each((_, el) => {
     const name = $(el).attr('content');
-    if (name && !/^https?:/i.test(name)) add('Author: ' + name);
+    if (name && !/^https?:/i.test(name)) add('Author: ' + name, maxCreditLength);
   });
-  $('[rel~="author"],[itemprop="author"],.byline,.author,[class*="byline"]').each((_, el) => {
+  $('[rel~="author"],[itemprop="author"],.byline,.author,[class*="byline"],.author-name,.blog-author__bio :header').each((_, el) => {
+    if ($(el).is('.site-title')) return;
     const value = clean($(el).text());
-    if (value && value.length < 130) add(credit.test(value) ? value : 'Author: ' + value);
+    if (value) add(credit.test(value) ? value : 'Author: ' + value, maxCreditLength);
   });
   let paragraph = '';
   $('p,h2,h3,small,span,address,div').each((_, el) => {
@@ -36,7 +68,7 @@ export function extractEvidence(html: string, source: ArticleEvidence['source'])
     if (el.name === 'div' && node.children().length) return;
     const value = clean(node.text());
     if (!value || value.startsWith('http')) return;
-    if (credit.test(value)) add(value);
+    if (credit.test(value)) add(value, /^authors?\s*[:：]/i.test(value) ? maxCreditLength : 200);
     else if (
       !paragraph &&
       el.name === 'p' &&
@@ -51,7 +83,7 @@ export function extractEvidence(html: string, source: ArticleEvidence['source'])
       const node = $(el);
       return /byline|author credit|written by/i.test(node.attr('alt') ?? '') || node.closest('.byline,[class*="byline"]').length > 0;
     });
-  const evidence: ArticleEvidence = { source, paragraph, excerpts: [...excerpts] };
+  const evidence: ArticleEvidence = { detectorVersion, source, paragraph, excerpts: [...excerpts] };
   return { evidence, image: image ? $(image).attr('src') : undefined, imageIndex: image ? sourceImages.indexOf(image) : -1 };
 }
 

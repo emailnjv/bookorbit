@@ -7,6 +7,7 @@ import { InteractiveOnly } from '../../../common/decorators/api-key-policy.decor
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermission } from '../../../common/decorators/require-permission.decorator';
 import { ArticleDetectionService } from './article-detection.service';
+import { maxAuthors } from './byline';
 
 class Cursor {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) after = 0;
@@ -17,7 +18,7 @@ class ListQuery extends Cursor {
 class Review {
   @Matches(/^[a-f0-9]{64}$/) key!: string;
   @IsIn(['approve', 'reject']) action!: 'approve' | 'reject';
-  @IsOptional() @IsArray() @ArrayMaxSize(10) @MaxLength(200, { each: true }) @IsString({ each: true }) names?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(maxAuthors) @MaxLength(200, { each: true }) @IsString({ each: true }) names?: string[];
 }
 @Controller('wallabag/detection')
 @RequirePermission(Permission.WallabagSync)

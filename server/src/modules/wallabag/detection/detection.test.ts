@@ -10,21 +10,90 @@ import { eligible } from './detection.repository';
 const u = { id: 5, active: true, permissions: [Permission.WallabagSync] } as RequestUser;
 const html = '<h1>Title</h1><p class="byline">By Ana Smith</p><p>Someone else is Jo Black.</p><p>Secret body</p><script>Secret code</script>';
 const evidence = extractEvidence(html, 'saved').evidence;
+const names = [
+  'Vitalik Buterin',
+  'lightclient',
+  'Felix Lange',
+  'Yoav Weiss',
+  'Alex Forshtat',
+  'Dror Tirosh',
+  'Shahaf Nacson',
+  'Derek Chiang',
+  'Toni Wahrstätter',
+  'Stavros Vlachakis',
+  'Thomas Thiery',
+];
+const handles = [
+  'vbuterin',
+  'lightclient',
+  'fjl',
+  'yoavw',
+  'forshtat',
+  'drortirosh',
+  'shahafn',
+  'derekchiang',
+  'nerolation',
+  'svlachakis',
+  'soispoke',
+];
+const authors = names.map((name, i) => `${name}&nbsp;(<a href="https://github.com/${handles[i]}">@${handles[i]}</a>)`).join(', ');
+const credit = 'Authors: ' + names.map((name, i) => `${name} (@${handles[i]})`).join(', ');
+const preamble = `<table><tr><th scope="row">Authors</th><td>${authors}</td></tr><tr><th>Created</th><td>2026-01-29</td></tr></table>`;
 
 describe('byline evidence', () => {
+  it('reads all 11 EIP-8141 authors in order from the original page and a saved copy', async () => {
+    const header = '<header><a class="site-title" rel="author" href="/">Ethereum Improvement Proposals</a></header>';
+    for (const row of [
+      extractEvidence(header + preamble, 'webpage').evidence,
+      await savedEvidence(preamble.replace('<th scope="row">Authors</th>', '<td><strong>Authors:</strong></td>'), null),
+    ]) {
+      expect(row.excerpts).toEqual([credit]);
+      const req = detectionRequest(row);
+      expect(JSON.parse(req.user).excerpts).toEqual([{ number: 1, text: credit }]);
+      expect(req.maxOutputTokens).toBeGreaterThan(512);
+      expect(validateCredit({ names: ['vbuterin'], excerpt: 1, imageCredit: '' }, row).names).toEqual([]);
+      expect(validateCredit({ names: [...names].reverse(), excerpt: 1, imageCredit: '' }, row).names).toEqual([]);
+      expect(validateCredit({ excerpt: 1, imageCredit: '', names }, row)).toEqual({ names, credit });
+    }
+  });
+  it('keeps multiline proposal credits without email addresses or adjacent fields', () => {
+    const header =
+      '<pre><code>Title: Sample\nAuthors: Ana Ng &lt;ana@example.org&gt;\n         river &lt;river@example.org&gt;\n  Created: 2026</code></pre>';
+    const row = extractEvidence(header + '<div class="blog-author__bio"><h5>Li Smith</h5><p>Other names</p></div>', 'saved').evidence;
+    expect(row.excerpts).toEqual(['Authors: Ana Ng; river', 'Author: Li Smith']);
+    expect(validateCredit({ names: ['Li Smith'], excerpt: 2, imageCredit: '' }, row)).toEqual({ names: ['Li Smith'], credit: 'Author: Li Smith' });
+    expect(validateCredit({ names: ['Li Smith'], excerpt: 1, imageCredit: '' }, row).names).toEqual([]);
+  });
+  it('excludes unrelated or hidden table values', () => {
+    const row = extractEvidence(
+      '<table><tr><th>Authors</th><td>Alex (@alex), Jo Smith</td></tr><tr><th>Reviewers</th><td>Chris (@chris)</td></tr></table>' +
+        '<aside>' +
+        preamble +
+        '</aside><p>Mentions Jo (@jo)</p>',
+      'saved',
+    ).evidence;
+    expect(row.excerpts).toEqual(['Authors: Alex (@alex), Jo Smith']);
+    expect(validateCredit({ names, excerpt: 1, imageCredit: '' }, row).names).toEqual([]);
+  });
+  it('does not truncate oversized lists into partial suggestions', () => {
+    const many = Array.from({ length: 31 }, (_, i) => 'Person' + i);
+    const line = 'Authors: ' + many.map((name) => name + ' (@' + name + ')').join(', ');
+    expect(validateCredit({ names: many, excerpt: 1, imageCredit: '' }, { ...evidence, excerpts: [line] }).names).toEqual([]);
+    expect(extractEvidence(preamble.replace(authors, 'a'.repeat(4096)), 'saved').evidence.excerpts).toEqual([]);
+  });
   it('keeps only explicit credit and first paragraph, excluding the document body', () => {
     const req = detectionRequest(evidence);
-    expect(JSON.parse(req.user)).toEqual({ paragraph: 'Someone else is Jo Black.', excerpts: ['By Ana Smith'] });
+    expect(JSON.parse(req.user)).toEqual({ paragraph: 'Someone else is Jo Black.', excerpts: [{ number: 1, text: 'By Ana Smith' }] });
     expect(req.user).not.toContain('Secret');
-    expect(validateCredit({ credit: 'By Ana Smith', names: ['Ana Smith'], image: false }, evidence).names).toEqual(['Ana Smith']);
-    expect(validateCredit({ credit: 'Someone else is Jo Black.', names: ['Jo Black'], image: false }, evidence).names).toEqual([]);
-    expect(validateCredit({ credit: 'By Ana Smith', names: ['Jo Black'], image: false }, evidence).names).toEqual([]);
+    expect(validateCredit({ excerpt: 1, names: ['Ana Smith'], imageCredit: '' }, evidence).names).toEqual(['Ana Smith']);
+    expect(validateCredit({ excerpt: 2, names: ['Jo Black'], imageCredit: '' }, evidence).names).toEqual([]);
+    expect(validateCredit({ excerpt: 1, names: ['Jo Black'], imageCredit: '' }, evidence).names).toEqual([]);
   });
   it('ignores script and image URLs during saved scans and does not invent credits', async () => {
     const row = await savedEvidence('<script>By Sid</script><p>Jo Black writes about writing.</p><img src="https://example.invalid/img.jpg">', null);
     expect(row.excerpts).toEqual([]);
     expect(row.crop).toBeUndefined();
-    expect(validateCredit({ image: true, credit: 'Jo Black', names: ['Jo Black'] }, row).names).toEqual([]);
+    expect(validateCredit({ excerpt: 0, imageCredit: 'Jo Black', names: ['Jo Black'] }, row).names).toEqual([]);
   });
   it('uses a cropped inline JPEG for image-only evidence', async () => {
     const png = await sharp({ create: { width: 900, height: 900, channels: 3, background: 'white' } })
@@ -39,7 +108,7 @@ describe('byline evidence', () => {
     const image = detectionRequest({ ...evidence, crop }).images![0];
     const meta = await sharp(Buffer.from(image.data, 'base64')).metadata();
     expect(meta).toMatchObject({ format: 'jpeg', width: 900, height: 300 });
-    expect(validateCredit({ image: true, credit: 'By Amy Ng', names: ['Amy Ng'] }, { ...evidence, crop }).names).toEqual(['Amy Ng']);
+    expect(validateCredit({ excerpt: 0, imageCredit: 'By Amy Ng', names: ['Amy Ng'] }, { ...evidence, crop }).names).toEqual(['Amy Ng']);
   });
   it('rejects non-website sources before a request', async () => {
     await expect(webpageEvidence('file:///unavailable')).rejects.toThrow('Invalid article address');

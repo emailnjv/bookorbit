@@ -222,9 +222,9 @@ it.skipIf(!connectionString)(
       const ref = submit.mock.calls[0][0].subjectRef;
       const feature = new ArticleAuthorFeature(detectionRepo, {} as never);
       const subject = await feature.resolveSubject(ref);
-      const complete = vi.fn().mockResolvedValue({ json: { credit: 'By Jo Writer', names: ['Jo Writer'], image: false } });
+      const complete = vi.fn().mockResolvedValue({ json: { excerpt: 1, names: ['Jo Writer'], imageCredit: '' } });
       const credit = await feature.steps[0].run({ subject, job: { subjectRef: ref }, complete } as never, { id: 'credit' });
-      expect(JSON.parse(complete.mock.calls[0][0].user)).toEqual({ paragraph: 'New.', excerpts: ['By Jo Writer'] });
+      expect(JSON.parse(complete.mock.calls[0][0].user)).toEqual({ paragraph: 'New.', excerpts: [{ number: 1, text: 'By Jo Writer' }] });
       await feature.assemble({ subject, results: () => new Map([['credit', credit]]) } as never);
       expect((await list()).articles[0].authors).toEqual([]);
       expect((await detection.list(actor, 0)).items[0]).toMatchObject({ state: 'review', names: ['Jo Writer'] });

@@ -21,6 +21,7 @@ import {
 } from '../../../db/schema';
 import { MetadataService } from '../../metadata/metadata.service';
 import { UserService } from '../../user/user.service';
+import { detectorVersion } from './byline';
 
 type Db = NodePgDatabase<typeof schema>;
 export const featureId = 'article-author';
@@ -63,13 +64,17 @@ export class DetectionRepository {
     return row;
   }
   async batch(u: RequestUser, after: number) {
+    const outdated = and(
+      eq(d.state, 'unknown'),
+      sql`${d.evidence}->>'source' = 'saved' and coalesce((${d.evidence}->>'detectorVersion')::integer, 1) < ${detectorVersion}`,
+    );
     return this.db
       .select({ id: e.bookId })
       .from(e)
       .innerJoin(books, eq(e.bookId, books.id))
       .innerJoin(m, eq(m.bookId, e.bookId))
       .leftJoin(d, and(eq(d.bookId, e.bookId), eq(d.userId, u.id)))
-      .where(and(gt(e.bookId, after), await this.visible(u), or(isNull(d.key), sql`${d.digest}<>${e.digest}`, eq(d.state, 'queued'))))
+      .where(and(gt(e.bookId, after), await this.visible(u), or(isNull(d.key), sql`${d.digest}<>${e.digest}`, eq(d.state, 'queued'), outdated)))
       .orderBy(asc(e.bookId))
       .limit(8);
   }
@@ -88,7 +93,8 @@ export class DetectionRepository {
         .select()
         .from(d)
         .where(and(eq(d.userId, u.id), eq(d.bookId, bookId)));
-      if (old && (old.state === 'approved' || old.key === key || (!manual && old.digest === digest))) {
+      const outdated = old?.state === 'unknown' && old.evidence.source === evidence.source && (old.evidence.detectorVersion ?? 1) < detectorVersion;
+      if (old && !outdated && (old.state === 'approved' || old.key === key || (!manual && old.digest === digest))) {
         if (old.key === key && old.digest !== digest)
           await tx
             .update(d)
@@ -105,7 +111,7 @@ export class DetectionRepository {
         names: [],
         credit: null,
         updated: new Date(),
-        state: evidence.excerpts.length || evidence.crop || evidence.paragraph ? 'queued' : 'unknown',
+        state: evidence.excerpts.length || evidence.crop ? 'queued' : 'unknown',
       };
       await tx
         .insert(d)

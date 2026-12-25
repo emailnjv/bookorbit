@@ -78,6 +78,8 @@ Reading help writes short answers for readers while they read: who or what a sel
 
 Choose a **Vision** model and set the monthly limit for **Article author detection** in **Spending** before enabling the feature. It starts off with a limit of 100 builds each month. One article scan uses one build. A model without prices still uses this allowance. Budget pauses clear when a higher limit or a new month makes room. Check AI jobs for other pauses.
 
-Enabling this feature allows queued scans of saved Wallabag articles, including archived entries. The provider can receive up to four short credit excerpts, the opening paragraph (up to 600 characters), and a cropped image of a likely byline. BookOrbit excludes reading history and personal notes. An article with no usable credit evidence stays unresolved.
+Enabling this feature allows queued scans of saved Wallabag articles, including archived entries. The provider can receive up to four numbered credit excerpts (up to 2,048 characters each), the opening paragraph (up to 600 characters), and a cropped image of a likely byline. BookOrbit excludes reading history and personal notes. A saved copy with no credit excerpt or byline image stays unresolved without using an AI build.
+
+The provider selects the excerpt that credits the authors. BookOrbit checks the suggested names against that excerpt in printed order. You can review up to 30 names per article. **Detect all missing authors** also rechecks previously unresolved saved copies once after a detector upgrade. Existing approvals and rejections are preserved for unchanged articles.
 
 In **Articles**, choose **Review authors** to inspect evidence. Edit the names if needed, then approve and lock them, reject the suggestion, or leave it pending. **Detect author** and **Detect all missing authors** use saved copies. Only **Check original webpage** makes a one-time request to the original site for author evidence. Retrying a paused job uses stored evidence.
