@@ -162,13 +162,39 @@ local function settingsList(page, w, compact)
 end
 
 -- ---------------------------------------------------------------- bodies
-local function segRow(w, label, sub, options, selected, action_for, tight)
+local function controlRow(w, label, sub, control, tight)
     local pad = px(tight and 8 or 12)
     return vstack({ w = w, pad = { pad, 0, pad, 0 } }, {
         text(label, { s = 16, w = w }),
         sub and text(sub, { s = 13, col = INK.g4, w = w }) or false,
         space(nil, px(8)),
-        MenuUI.segmented(w, options, selected, action_for),
+        control,
+    })
+end
+
+local function segRow(w, label, sub, options, selected, action_for, tight)
+    return controlRow(w, label, sub, MenuUI.segmented(w, options, selected, action_for), tight)
+end
+
+local function scaleControl(w, value)
+    local scales = BoardMetrics.UI_SCALES
+    local current = BoardMetrics.normalizeUserScale(value)
+    local function buttons(first, last)
+        local labels, selected = {}, nil
+        for i = first, last do
+            labels[#labels + 1] = scaleLabel(scales[i])
+            if scales[i] == current then selected = #labels end
+        end
+        return MenuUI.segmented(w, labels, selected, function(index)
+            return { kind = "ui-scale", value = scales[first + index - 1] }
+        end)
+    end
+    if w >= #scales * px(50) then return buttons(1, #scales) end
+    local normal = indexOf(scales, 1)
+    return vstack({ w = w }, {
+        buttons(1, normal - 1),
+        space(nil, px(8)),
+        buttons(normal, #scales),
     })
 end
 
@@ -320,56 +346,30 @@ local function homeBody(page, w, embedded)
         end
         return true
     end
-    local scale_labels = {}
-    for index, scale in ipairs(BoardMetrics.UI_SCALES) do
-        scale_labels[index] = scaleLabel(scale)
-    end
-    local a = segRow(iw, _("Starting layout"), _("Replaces your pages with a starter set"), preset_labels, indexOf(PRESETS, state.preset, 1),
-        function(index) return { kind = "preset", value = PRESETS[index] } end)
-    local look_gap = px(16)
-    local look_half = math.floor((iw - look_gap) / 2)
-    local pair_colour = colour_labels ~= nil and not page.compact and pairsWithTiles(look_half)
-    local b = segRow(pair_colour and look_half or iw, _("Tile style"), nil, tile_labels, indexOf(TILES, state.tiles, 1),
-        function(index) return { kind = "tiles", value = TILES[index] } end)
-    local c = segRow(iw, _("Interface size"), _("Text and controls across BookOrbit"), scale_labels,
-        indexOf(BoardMetrics.UI_SCALES, BoardMetrics.normalizeUserScale(settings.ui_scale), 1),
-        function(index) return { kind = "ui-scale", value = BoardMetrics.UI_SCALES[index] } end)
-    a._no_icon, b._no_icon, c._no_icon = true, true, true
+    local gap = px(16)
+    local half = math.floor((iw - gap) / 2)
+    local pair_colour = colour_labels ~= nil and not page.compact and pairsWithTiles(half)
+    local pair_layout = page.compact == 1 and half >= px(180)
+    local tile_w = pair_colour and half or pair_layout and (iw - gap - half) or iw
+    local preset = segRow(pair_layout and half or iw, _("Starting layout"), not page.compact and _("Replaces your pages with a starter set"),
+        preset_labels, indexOf(PRESETS, state.preset, 1), function(index) return { kind = "preset", value = PRESETS[index] } end, page.compact)
+    local tiles = segRow(tile_w, _("Tile style"), nil, tile_labels, indexOf(TILES, state.tiles, 1),
+        function(index) return { kind = "tiles", value = TILES[index] } end, page.compact)
+    local scale = controlRow(iw, _("Interface size"), not page.compact and _("Text and controls across BookOrbit"),
+        scaleControl(iw, settings.ui_scale), page.compact)
     local look
     if pair_colour then
-        local pair = hstack({ w = iw, gap = look_gap, valign = "top" }, { b, colourRow(iw - look_half - look_gap) })
-        pair._no_icon = true
-        look = MenuUI.group(w, { a, pair, c }, { inset = 0 })
+        local pair = hstack({ w = iw, gap = gap, valign = "top" }, { tiles, colourRow(iw - half - gap) })
+        look = MenuUI.group(w, { preset, pair, scale }, { inset = 0 })
+    elseif pair_layout then
+        local pair = hstack({ w = iw, gap = gap, valign = "top" }, { preset, tiles })
+        look = MenuUI.group(w, { pair, scale }, { inset = 0 })
     else
-        look = MenuUI.group(w, { a, b, c }, { inset = 0 })
+        look = MenuUI.group(w, { preset, tiles, scale }, { inset = 0 })
     end
     -- Too narrow to share Tile style's row: Colour is a card of its own after
     -- the first, which a two-column page can set beside Look.
     local colour_card = colour_labels and not pair_colour and MenuUI.group(w, { colourRow(iw, page.compact ~= nil) }, { inset = 0 }) or nil
-    -- On a short, wide screen whose columns cannot hold the full card
-    -- (page.compact, set by build): without the notes, and at level 1 the
-    -- layout and tile style sharing a row when each half has room.
-    if page.compact then
-        look:free()
-        local gap = px(16)
-        local half = math.floor((iw - gap) / 2)
-        local paired = page.compact == 1 and half >= px(180)
-        a = segRow(paired and half or iw, _("Starting layout"), nil, preset_labels, indexOf(PRESETS, state.preset, 1),
-            function(index) return { kind = "preset", value = PRESETS[index] } end, true)
-        b = segRow(paired and (iw - half - gap) or iw, _("Tile style"), nil, tile_labels, indexOf(TILES, state.tiles, 1),
-            function(index) return { kind = "tiles", value = TILES[index] } end, true)
-        c = segRow(iw, _("Interface size"), nil, scale_labels,
-            indexOf(BoardMetrics.UI_SCALES, BoardMetrics.normalizeUserScale(settings.ui_scale), 1),
-            function(index) return { kind = "ui-scale", value = BoardMetrics.UI_SCALES[index] } end, true)
-        a._no_icon, b._no_icon, c._no_icon = true, true, true
-        if paired then
-            local pair = hstack({ w = iw, gap = gap, valign = "top" }, { a, b })
-            pair._no_icon = true
-            look = MenuUI.group(w, { pair, c }, { inset = 0 })
-        else
-            look = MenuUI.group(w, { a, b, c }, { inset = 0 })
-        end
-    end
     local reset = MenuUI.group(w, {
         MenuUI.row(iw, { icon = "rotate-ccw", label = _("Reset Home"), sub = _("Back to the starting layout and outline tiles"), action = { kind = "reset-home" } }),
     })

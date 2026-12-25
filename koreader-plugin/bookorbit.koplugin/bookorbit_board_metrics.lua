@@ -22,7 +22,7 @@ local Screen = Device.screen
 
 local BoardMetrics = {}
 
-BoardMetrics.UI_SCALES = { 1, 1.05, 1.1, 1.15, 1.2 }
+BoardMetrics.UI_SCALES = { 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2 }
 BoardMetrics.DEFAULT_UI_SCALE = 1.05
 
 local FACE_HEIGHT_EM = 1.362

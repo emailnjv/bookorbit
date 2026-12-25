@@ -60,6 +60,8 @@ end
 local function px(value) return value end
 
 assertEqual(BoardMetrics.get().scale, 1.05, "metrics start at the default size before settings load")
+assertEqual(table.concat(BoardMetrics.UI_SCALES, ","), "0.8,0.85,0.9,0.95,1,1.05,1.1,1.15,1.2",
+    "interface sizes run from 0.8x to 1.2x in 0.05x steps")
 
 -- Size codes adapt to the column count: on a two-column board W is M and XL
 -- is L.
@@ -133,13 +135,14 @@ for _, device in ipairs(DEVICES) do
         screen.w, screen.h, screen.dpi = device[2], device[3], device[4]
         if turned then screen.w, screen.h = screen.h, screen.w end
         for _, ui_scale in ipairs(BoardMetrics.UI_SCALES) do
-            BoardMetrics.setUserScale(ui_scale)
-            local m = BoardMetrics.refresh()
-            local sg = BoardLayout.geometry(BoardMetrics.px, m.w, m.h, m.W)
+            BoardMetrics.setUserScale(tostring(ui_scale))
+            local m = BoardMetrics.get()
+            assertEqual(m.scale, ui_scale, "the saved interface size is restored")
+            local sg = BoardLayout.geometry(BoardMetrics.px, m.w, m.h, m.LW)
             for _, preset in ipairs(BoardStore.PRESETS) do
                 for _, has_light in ipairs({ true, false }) do
                     for page_index, page in ipairs(BoardStore.starterPages(sg.cols, preset, has_light, m.w > m.h)) do
-                        local label = string.format("%s page %d on %s%s at %.1fx",
+                        local label = string.format("%s page %d on %s%s at %.2fx",
                             preset, page_index, device[1], turned and " turned" or "", ui_scale)
                         local result = BoardLayout.fitPage(sg, page.base, page.extras)
                         assertEqual(result.row_h >= sg.min_row, true, label .. " keeps rows tall enough")
@@ -158,8 +161,11 @@ end
 assertEqual(checked, #DEVICES * 2 * #BoardMetrics.UI_SCALES * 3 * 2 * BoardStore.PAGE_COUNT,
     "every starter page was checked at every interface size")
 screen.w, screen.h, screen.dpi = 600, 800, 167
-BoardMetrics.setUserScale(1)
-BoardMetrics.refresh()
+BoardMetrics.setUserScale(0.8)
+assertEqual(BoardMetrics.px(40), 32, "the smallest size scales controls down")
+BoardMetrics.face(10)
+assertEqual(last_face_size, 8, "the smallest size scales text down")
+assertEqual(BoardMetrics.layoutW(), 600, "the smallest size keeps the device's layout width")
 
 BoardMetrics.setUserScale(1.2)
 local scaled = BoardMetrics.refresh()
@@ -175,6 +181,7 @@ assertEqual(BoardMetrics.DEFAULT_UI_SCALE, 1.05, "the default interface size is 
 assertEqual(BoardMetrics.normalizeUserScale(nil), 1.05, "missing preferences use the default size")
 assertEqual(BoardMetrics.normalizeUserScale("invalid"), 1.05, "invalid preferences use the default size")
 assertEqual(BoardMetrics.normalizeUserScale(1.17), 1.05, "unsupported interface sizes fall back safely")
+assertEqual(BoardMetrics.normalizeUserScale(0.75), 1.05, "sizes below the supported range fall back safely")
 assertEqual(BoardMetrics.normalizeUserScale(1), 1, "an explicit saved 1.0x preference is preserved")
 BoardMetrics.setUserScale(1)
 BoardMetrics.refresh()
