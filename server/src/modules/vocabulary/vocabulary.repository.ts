@@ -118,7 +118,7 @@ export class VocabularyRepository {
       .orderBy(asc(meta.title), books.id)
       .limit(20);
   }
-  async hydrate(a: Access, rows: Entry[], db: VocabDb = this.db): Promise<VocabularyEntry[]> {
+  async hydrate(a: Access, rows: Entry[], db: VocabDb = this.db, sourceScope?: SQL): Promise<VocabularyEntry[]> {
     if (!rows.length) return [];
     const sources = await db
       .select()
@@ -126,6 +126,7 @@ export class VocabularyRepository {
       .where(
         and(
           eq(s.userId, a.uid),
+          sourceScope,
           inArray(
             s.entryId,
             rows.map((r) => r.id),

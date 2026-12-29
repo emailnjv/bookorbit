@@ -132,3 +132,14 @@ export const vocabularySelectionItems = pgTable(
     foreignKey({ columns: [t.userId, t.selectionId], foreignColumns: [vocabularyJobs.userId, vocabularyJobs.id] }).onDelete('cascade'),
   ],
 );
+
+export const vocabularyRemovals = pgTable(
+  'vocabulary_removals',
+  {
+    userId: owner(),
+    entryId: uuid('entry_id').notNull(),
+    revision: integer('revision').notNull(),
+    removedAt: time('removed_at').defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.entryId] })],
+);

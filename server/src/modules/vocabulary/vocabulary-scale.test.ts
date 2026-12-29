@@ -12,13 +12,22 @@ import type { RequestUser } from '../../common/types/request-user';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import { VocabularyWidgetsService } from './vocabulary-widgets.service';
 import { VocabularyRepository } from './vocabulary.repository';
+import { VocabularySyncService } from './vocabulary-sync.service';
 
 const url = process.env.VOCABULARY_SCALE_URL;
 it.skipIf(!url)(
   'checks list plans and breakdowns for a large library on a disposable database',
   async () => {
     const pool = new Pool({ connectionString: url });
-    const db = drizzle(pool, { schema });
+    let queries = 0;
+    const db = drizzle(pool, {
+      schema,
+      logger: {
+        logQuery: () => {
+          queries++;
+        },
+      },
+    });
     try {
       await db.transaction(async (tx) => {
         const [owner] = await tx.insert(schema.users).values({ name: 'Fixture', username: randomUUID(), passwordHash: 'test' }).returning();
@@ -37,6 +46,7 @@ it.skipIf(!url)(
         const module = await Test.createTestingModule({
           providers: [
             VocabularyRepository,
+            VocabularySyncService,
             VocabularyWidgetsService,
             { provide: appConfig.KEY, useValue: { vocabularyTools: true } },
             { provide: DB, useValue: tx },
@@ -60,6 +70,33 @@ it.skipIf(!url)(
               .join('\n'),
           );
         }
+        const sync = module.get(VocabularySyncService);
+        const user = { ...owner, isSuperuser: true } as unknown as RequestUser;
+        const start = Date.now();
+        const initialQueries = queries;
+        let cursor: string | undefined;
+        let last = '';
+        let pages = 0;
+        let peakHeap = 0;
+        let ids: string[] = [];
+        do {
+          const page = await sync.entries(user, { summary: true, cursor });
+          expect(page.entries).toHaveLength(100);
+          if (!pages) ids = page.entries.map((row) => row.entryId);
+          for (const row of page.entries) {
+            if (row.entryId <= last) throw new Error('Repeated or out-of-order vocabulary entry');
+            last = row.entryId;
+          }
+          pages++;
+          peakHeap = Math.max(peakHeap, process.memoryUsage().heapUsed);
+          cursor = page.nextCursor ?? undefined;
+        } while (cursor);
+        expect(pages).toBe(500);
+        expect(queries - initialQueries).toBeLessThanOrEqual(5 * pages);
+        console.info('Vocabulary sync', { pages, queries: queries - initialQueries, durationMs: Date.now() - start, peakHeap });
+        const retry = await sync.entries(user, { summary: true });
+        expect(retry.entries.map((row) => row.entryId)).toEqual(ids);
+        expect((await sync.status(user, ids)).entries.filter((row) => row.state === 'active')).toHaveLength(100);
         const started = Date.now();
         const stats = await repo.stats(access, {});
         console.info('Overview time (ms)', Date.now() - started);

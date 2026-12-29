@@ -1,3 +1,6 @@
+import { VocabularySyncService } from './vocabulary-sync.service';
+import { VocabularySyncController } from './vocabulary-sync.controller';
+import { VocabularySyncDto, VocabularyStatusDto } from './dto/vocabulary.dto';
 import { randomUUID } from 'node:crypto';
 import { ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -35,6 +38,19 @@ const finish = { ...device, sequence: 1, clean: true, confirmDrop: false };
 const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
 const parse = (metatype: new () => unknown, value: unknown) => pipe.transform(value, { type: 'body', metatype });
 describe('Vocabulary contracts', () => {
+  it('validates bounded read-only sync inputs', async () => {
+    const id = randomUUID();
+    expect(await parse(VocabularySyncDto, { ids: id, books: '1,2', context: 'false', limit: '25' })).toMatchObject({
+      ids: [id],
+      books: ['1', '2'],
+      context: false,
+      limit: 25,
+    });
+    await expect(parse(VocabularyStatusDto, {})).rejects.toThrow();
+    await expect(parse(VocabularyStatusDto, { ids: 'bad' })).rejects.toThrow();
+    await expect(parse(VocabularySyncDto, { limit: 101 })).rejects.toThrow();
+    await expect(parse(VocabularySyncDto, { accountId: 5 })).rejects.toThrow();
+  });
   it('accepts the device and browser payloads and denies undeclared data', async () => {
     for (const [type, value] of [
       [
@@ -103,8 +119,9 @@ it.skipIf(!url)(
     const [library] = await db.insert(schema.libraries).values({ name: randomUUID() }).returning();
     let visible = [library.id];
     const module = await Test.createTestingModule({
-      controllers: [VocabularyController],
+      controllers: [VocabularyController, VocabularySyncController],
       providers: [
+        VocabularySyncService,
         VocabularyService,
         VocabularyImportService,
         VocabularyWidgetsService,
@@ -145,6 +162,29 @@ it.skipIf(!url)(
         bookId: book.id,
       };
       await api.edit(user, entry.id, edit);
+      const read = module.get(VocabularySyncController);
+      const first = await read.entries(user, { summary: true, limit: 1 });
+      const second = await read.entries(user, { cursor: first.nextCursor!, limit: 1 });
+      expect(second.nextCursor).toBeNull();
+      expect(first.entries[0].entryId).not.toBe(second.entries[0].entryId);
+      expect(first.entries[0]).not.toHaveProperty('definition');
+      const ids = [entry.id];
+      expect(await read.status(other, { ids })).toMatchObject({ entries: [{ state: 'unavailable' }] });
+      expect(JSON.stringify(await read.entries(user, { ids }))).not.toContain('private');
+      expect(
+        (
+          await read.entries(user, {
+            books: [String(book.id)],
+            devices: [device.deviceId],
+            passage: true,
+            notes: true,
+            context: true,
+            tags: ['drink'],
+          })
+        ).entries,
+      ).toMatchObject([{ entryId: entry.id, notes: 'private', sources: [{ before: 'private', hasContext: true }] }]);
+      expect((await read.entries(user, { excludeTags: ['drink'], passage: true })).entries).toEqual([]);
+      const orphan = [...first.entries, ...second.entries].find((row) => row.entryId !== entry.id)!.entryId;
       const widgets = module.get(VocabularyWidgetsService);
       const panels = {
         schemaVersion: 1 as const,
@@ -215,6 +255,8 @@ it.skipIf(!url)(
         { entryId: entry.id, definition: 'coffee', sources: [{ bookId: book.id, sourceTitle: 'New title' }] },
       ]);
       visible = [];
+      expect((await read.status(user, { ids })).entries[0].state).toBe('unavailable');
+      expect((await read.entries(user, { ids })).entries).toEqual([]);
       expect((await widgets.read(user, panels)).lists.map((list) => list.total)).toEqual([0, 0, 0, 0]);
       await expect(jobs.download(user, job.id)).rejects.toThrow();
       expect((await api.list(user, filter)).items).toHaveLength(0);
@@ -228,7 +270,10 @@ it.skipIf(!url)(
       await api.context(user, device);
       expect((await api.detail(user, entry.id)).sources[0].before).toBeNull();
       await expect(sync.start(user, { ...start, consent: false, runId: randomUUID() })).rejects.toThrow();
+      expect((await read.entries(user, { ids })).entries[0].sources[0].contextCleared).toBe(true);
       await api.remove(user, device);
+      expect((await read.status(user, { ids: [orphan, entry.id] })).entries).toMatchObject([{ state: 'removed' }, { state: 'active' }]);
+      expect((await read.status(other, { ids: [orphan] })).entries[0].state).toBe('unavailable');
       expect((await api.detail(user, entry.id)).definition).toBe('coffee');
       const rows = Array.from({ length: 100 }, (_, i) => ({ word: 'term-' + i, sourceTitle: 'Fixture' }));
       async function upload(deviceId: string, entries: typeof rows) {
@@ -256,6 +301,7 @@ it.skipIf(!url)(
         expect(j.state).toBe('ready');
       };
       await waitOther(archive);
+      expect((await read.entries(other, { state: 'archived' })).entries).toHaveLength(5 + copies.length);
       expect((await api.list(other, { limit: 100 })).items).toHaveLength(95);
       const overview = await api.stats(other, {});
       expect((await api.info(other, {})).total).toBe(95);

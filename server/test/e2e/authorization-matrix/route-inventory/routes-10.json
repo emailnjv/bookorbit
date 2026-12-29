@@ -1973,5 +1973,31 @@
     "allowDefault": false,
     "useGuards": [],
     "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/vocabulary/vocabulary-sync.controller.ts",
+    "className": "VocabularySyncController",
+    "methodName": "entries",
+    "httpMethod": "GET",
+    "path": "/vocabulary/sync/entries",
+    "permissions": ["Permission.Vocabulary", "Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
+  },
+  {
+    "file": "server/src/modules/vocabulary/vocabulary-sync.controller.ts",
+    "className": "VocabularySyncController",
+    "methodName": "status",
+    "httpMethod": "GET",
+    "path": "/vocabulary/sync/status",
+    "permissions": ["Permission.Vocabulary", "Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "read"
   }
 ]

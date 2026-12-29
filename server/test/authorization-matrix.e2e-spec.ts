@@ -952,6 +952,11 @@ describe('Authorization matrix (e2e)', () => {
           path: '/notifications',
           token: 'allPerms',
         },
+        [Permission.Vocabulary]: {
+          method: 'GET',
+          path: '/vocabulary/sync/entries',
+          token: 'allPerms',
+        },
         [Permission.KoreaderSync]: {
           method: 'GET',
           path: '/koreader/credentials',

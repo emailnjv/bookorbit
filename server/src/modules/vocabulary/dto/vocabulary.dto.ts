@@ -98,3 +98,26 @@ export class VocabularyDeviceDto {
 export class VocabularyBookQueryDto {
   @Matches(/\S/u) @MaxLength(180) q: string;
 }
+
+const csv = () => Transform(({ value }) => (typeof value === 'string' ? value.split(',') : value));
+export class VocabularyStatusDto {
+  @csv() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ArrayUnique() @IsUUID('4', { each: true }) ids: string[];
+}
+
+export class VocabularySyncDto extends PartialType(VocabularyStatusDto) {
+  @optional() @IsUUID('4') cursor?: string;
+  @optional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
+  @optional() @IsIn(['active', 'archived', 'all']) state?: 'active' | 'archived' | 'all';
+  @optional() @flag() @IsBoolean() notes?: boolean;
+  @optional() @flag() @IsBoolean() context?: boolean;
+  @optional() @flag() @IsBoolean() summary?: boolean;
+  @optional() @flag() @IsBoolean() favorite?: boolean;
+  @optional() @flag() @IsBoolean() defined?: boolean;
+  @optional() @flag() @IsBoolean() passage?: boolean;
+  @optional() @flag() @IsBoolean() matched?: boolean;
+  @optional() @csv() @IsArray() @ArrayMaxSize(32) @MaxLength(64, { each: true }) tags?: string[];
+  @optional() @csv() @IsArray() @ArrayMaxSize(32) @MaxLength(64, { each: true }) excludeTags?: string[];
+  @optional() @csv() @IsArray() @ArrayMaxSize(50) @Matches(/^[A-Za-z0-9_-]{1,100}$/, { each: true }) devices?: string[];
+  @optional() @csv() @IsArray() @ArrayMaxSize(100) @Matches(/^[1-9][0-9]{0,9}$/, { each: true }) books?: string[];
+  @optional() @IsIn(['koreader', 'web']) origin?: 'koreader' | 'web';
+}

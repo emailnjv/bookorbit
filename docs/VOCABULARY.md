@@ -1,6 +1,6 @@
 # Vocabulary Builder
 
-BookOrbit collects words from KOReader and the web reader. Reviews, flashcards, scheduling and spaced repetition belong to PACER. This integration never changes KOReader's database or writes to Obsidian.
+BookOrbit collects words from KOReader and the web reader. Reviews, flashcards, scheduling and spaced repetition belong to PACER. The KOReader plugin reads its vocabulary database without changing it. The optional BookOrbit Literature plugin can copy words into Obsidian.
 
 ## Set up
 
@@ -60,7 +60,18 @@ Preview a filtered selection or choose up to 200 specific entries. A preview fre
 - Notes and passages are opt-in. In JSON an omitted private field was redacted. A null source value is unknown unless `contextCleared` is true. A cleared definition is an empty string.
 - CSV and TSV have one row per word, with the first source and a source count. Markdown includes links and readable passages.
 
-See [the replay fixture](../server/src/modules/vocabulary/vocabulary-export.test.ts) and [KOReader's source schema](https://github.com/koreader/koreader/blob/master/plugins/vocabbuilder.koplugin/db.lua). A future Obsidian integration will need its own explicit API grant.
+See [the replay fixture](../server/src/modules/vocabulary/vocabulary-export.test.ts) and [KOReader's source schema](https://github.com/koreader/koreader/blob/master/plugins/vocabbuilder.koplugin/db.lua).
+
+## Read vocabulary from Obsidian
+
+1. Back up PostgreSQL and apply migrations through `0194_vocabulary_sync_removals` before starting the upgraded server. The new table records only the account, entry ID, revision and time of a confirmed removal. Earlier deletions cannot be reconstructed.
+2. Use a read-only key with the **Vocabulary** grant and the required library access. The account also needs **Vocabulary**. The interactive vocabulary editor and export actions still require an interactive login. Demo accounts cannot use these read routes.
+3. In BookOrbit Literature, confirm the account and destinations, then choose **Sync vocabulary now**. Check the word count and private fields in the preview. The plugin requests notes and passages by default. Either can be switched off before confirming. Copies in a synced vault may reach other devices.
+4. For offline use or an older server, export JSON version 1 and use **Import vocabulary JSON**. Confirm that the export came from the connected server. A matching account ID alone cannot establish which server created a file.
+
+`GET /api/v1/vocabulary/sync/entries` returns pages of up to 100 entries ordered by ID. Follow `nextCursor` until it is null. Use `summary=true` to compare revisions and source metadata, then request changed entries by ID. The API omits notes and passage text unless requested on a detail page. If a source refers to an inaccessible book, the entry stays hidden even when a filter selects a different source.
+
+`GET /api/v1/vocabulary/sync/status` accepts a comma-separated list of previously imported IDs. Only an explicit `removed` result confirms deletion. An unavailable entry, changed permissions, a filtered page or an incomplete export leaves the local note in place. Archived and removed words remain available through their own views in `_Vocabulary.base`.
 
 ## Verification
 

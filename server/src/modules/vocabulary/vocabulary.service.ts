@@ -1,6 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { vocabularyEntries as e, vocabularySources as s, vocabularyDevices as devices, vocabularyJobs as jobs } from '../../db/schema';
+import {
+  vocabularyEntries as e,
+  vocabularySources as s,
+  vocabularyDevices as devices,
+  vocabularyJobs as jobs,
+  vocabularyRemovals as removals,
+} from '../../db/schema';
 import type { RequestUser } from '../../common/types/request-user';
 import type { VocabularyEditDto, VocabularyWriteDto } from './dto/vocabulary.dto';
 import { VocabularyRepository, type Access } from './vocabulary.repository';
@@ -103,19 +109,35 @@ export class VocabularyService {
         .where(and(eq(e.userId, uid), inArray(e.id, affected)));
       if (contextOnly) await tx.update(s).set({ before: null, after: null, selectedText: null, contextCleared: true }).where(where);
       else {
+        const removed = tx.$with('removed_entries').as(
+          tx
+            .delete(e)
+            .where(
+              and(
+                eq(e.userId, uid),
+                inArray(e.id, affected),
+                eq(e.definition, ''),
+                eq(e.notes, ''),
+                eq(e.language, ''),
+                eq(e.favorite, false),
+                eq(e.archived, false),
+                sql`cardinality(${e.tags})=0 and not exists(select 1 from ${s} where ${s.userId}=${uid} and ${s.entryId}=${e.id} and (${s.deviceId} is distinct from ${deviceId} or ${s.word}<>${e.term}))`,
+              ),
+            )
+            .returning({ userId: e.userId, entryId: e.id, revision: e.revision }),
+        );
         await tx
-          .delete(e)
-          .where(
-            and(
-              eq(e.userId, uid),
-              inArray(e.id, affected),
-              eq(e.definition, ''),
-              eq(e.notes, ''),
-              eq(e.language, ''),
-              eq(e.favorite, false),
-              eq(e.archived, false),
-              sql`cardinality(${e.tags})=0 and not exists(select 1 from ${s} where ${s.userId}=${uid} and ${s.entryId}=${e.id} and (${s.deviceId} is distinct from ${deviceId} or ${s.word}<>${e.term}))`,
-            ),
+          .with(removed)
+          .insert(removals)
+          .select(
+            tx
+              .select({
+                userId: removed.userId,
+                entryId: removed.entryId,
+                revision: removed.revision,
+                removedAt: sql<string>`now()`.as('removed_at'),
+              })
+              .from(removed),
           );
         await tx.delete(s).where(where);
       }

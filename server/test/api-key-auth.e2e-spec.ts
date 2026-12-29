@@ -238,6 +238,27 @@ describe('API key authentication (e2e)', () => {
   });
 
   describe('what a key may do', () => {
+    it('exposes only scoped vocabulary reads to explicitly granted keys', async () => {
+      const owner = await createUser({ permissions: [Permission.ApiKeys, Permission.Vocabulary] });
+      const { token } = await createKey(owner, { name: 'Vocabulary', access: 'read', permissions: [Permission.Vocabulary] });
+      const denied = await createKey(owner, { name: 'No vocabulary', permissions: [] });
+      const [entry] = await ctx.db
+        .insert(schema.vocabularyEntries)
+        .values({ userId: owner.id, term: 'test', searchForm: 'test', notes: 'Private' })
+        .returning();
+      const url = '/api/v1/vocabulary/sync/entries';
+      expect((await withKey(denied.token, { method: 'GET', url })).statusCode).toBe(403);
+      const result = await withKey(token, { method: 'GET', url });
+      expect(result.statusCode).toBe(200);
+      expect(result.json()).toMatchObject({ accountId: String(owner.id), entries: [{ entryId: entry.id }] });
+      expect(result.body).not.toContain('Private');
+      expect((await withKey(token, { method: 'GET', url: url + '?notes=true' })).body).toContain('Private');
+      expect((await withKey(token, { method: 'GET', url: '/api/v1/vocabulary/sync/status?ids=' + entry.id })).json()).toMatchObject({
+        entries: [{ state: 'active' }],
+      });
+      for (const route of ['/vocabulary', '/vocabulary/' + entry.id])
+        expect((await withKey(token, { method: 'GET', url: '/api/v1' + route })).statusCode).toBe(403);
+    });
     it('lets a read key read, including read-only queries sent as POST, but never write', async () => {
       const libraryId = await createLibrary();
       const owner = await createUser({ permissions: [Permission.ApiKeys], libraries: [libraryId] });

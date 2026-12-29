@@ -239,3 +239,31 @@ export interface VocabularyWidgetsResponse {
   languages?: { language: string; count: number; defined: number; added: number }[];
   lists: { rows: VocabularyWidgetWord[]; total: number; defined: number; added: number }[];
 }
+
+export type VocabularySyncSource = Omit<VocabularySource, "id" | "selectedText" | "before" | "after" | "candidates" | "counter"> &
+  Partial<Pick<VocabularySource, "selectedText" | "before" | "after">> & {
+    sourceId: string;
+    origin: "koreader" | "web";
+    hasContext: boolean;
+  };
+
+export type VocabularySyncEntry = Omit<VocabularyEntry, "id" | "sources" | "definition" | "provider" | "notes"> &
+  Partial<Pick<VocabularyEntry, "definition" | "provider" | "notes">> & {
+    entryId: string;
+    hasDefinition: boolean;
+    sources: VocabularySyncSource[];
+  };
+
+export interface VocabularySyncPage {
+  schemaVersion: 1;
+  accountId: string;
+  fields: { notes: boolean; context: boolean };
+  entries: VocabularySyncEntry[];
+  nextCursor: string | null;
+}
+
+export interface VocabularySyncStatus {
+  schemaVersion: 1;
+  accountId: string;
+  entries: ({ entryId: string; state: "active" | "archived" | "removed"; revision: number } | { entryId: string; state: "unavailable" })[];
+}

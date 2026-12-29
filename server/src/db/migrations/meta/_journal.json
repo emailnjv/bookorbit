@@ -1359,6 +1359,13 @@
       "when": 1798525435093,
       "tag": "0193_vocabulary_search_and_export_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798535952355,
+      "tag": "0194_vocabulary_sync_removals",
+      "breakpoints": true
     }
   ]
 }
