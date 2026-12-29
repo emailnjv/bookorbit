@@ -1,14 +1,15 @@
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { NodePgSession } from 'drizzle-orm/node-postgres';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 
 import { createPostgresClientConfig } from '../db/postgres-connection-config';
 import { waitForMigrationDatabase } from './migration-connection';
 import { dropUnreleasedMigrationRows, reconcileMigrationLedgerTimestamps } from './migration-ledger-compatibility';
 import { installPostgresExtensions } from './postgres-extensions';
+import { planUpstreamMerge } from './upstream-merge-compatibility';
 import { prepareLegacySeriesIndexColumns } from './series-index-migration-compatibility';
 
 function resolveMigrationsFolder(): string {
@@ -49,7 +50,10 @@ async function runMigrations() {
     await reconcileMigrationLedgerTimestamps(pool, migrationFiles);
     await prepareLegacySeriesIndexColumns(pool);
 
-    await migrate(drizzle(pool), { migrationsFolder });
+    const plan = await planUpstreamMerge(pool, migrationFiles, migrationsFolder);
+    const dialect = new PgDialect();
+    const session = new NodePgSession<Record<string, never>, Record<string, never>>(pool, dialect, undefined);
+    await dialect.migrate(plan, session, { migrationsFolder });
 
     console.log(`Migrations applied successfully from ${migrationsFolder}`);
   } finally {

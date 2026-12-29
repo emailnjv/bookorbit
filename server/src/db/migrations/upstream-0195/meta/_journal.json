@@ -1,0 +1,97 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1797482350180,
+      "tag": "0185_add_audiobook_up_next",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797540598292,
+      "tag": "0186_add_discover",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1797606791273,
+      "tag": "0187_add_annotation_xpointer_failures",
+      "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1797627722460,
+      "tag": "0188_relax_original_published_year_range",
+      "breakpoints": true
+    },
+    {
+      "idx": 189,
+      "version": "7",
+      "when": 1797634308949,
+      "tag": "0189_add_title_series_sorting",
+      "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1797889687063,
+      "tag": "0190_add_ai_job_stalled_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797919833614,
+      "tag": "0191_add_reading_session_edits",
+      "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797980978210,
+      "tag": "0192_add_book_request_narrator",
+      "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798344110778,
+      "tag": "0193_add_reading_progress_saved_from",
+      "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1798350825546,
+      "tag": "0194_add_read_aloud_alignments",
+      "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1798408705602,
+      "tag": "0195_add_book_dock_unfinished_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1798480371437,
+      "tag": "0196_add_name_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1798494612317,
+      "tag": "0197_add_notification_channels",
+      "breakpoints": true
+    }
+  ]
+}
