@@ -4332,3 +4332,47 @@ msgstr "Modifiche agli articoli in attesa"
 #: bookorbit_main_menu.lua
 msgid "Article changes needing attention"
 msgstr "Modifiche agli articoli da verificare"
+
+#: bookorbit_board_edit.lua
+msgid "Small"
+msgstr "Piccolo"
+
+#: bookorbit_board_edit.lua
+msgid "Medium"
+msgstr "Medio"
+
+#: bookorbit_board_edit.lua
+msgid "Large"
+msgstr "Grande"
+
+#: bookorbit_board_edit.lua
+msgid "Extra large"
+msgstr "Molto grande"
+
+#: bookorbit_catalog_articles.lua
+msgid "Article preview"
+msgstr "Anteprima articolo"
+
+#: bookorbit_catalog_articles.lua
+msgid "List shortcut"
+msgstr "Collegamento alla lista"
+
+#: bookorbit_catalog_articles.lua
+msgid "Detailed preview"
+msgstr "Anteprima dettagliata"
+
+#: bookorbit_catalog_articles.lua
+msgid "Two article previews"
+msgstr "Anteprima di due articoli"
+
+#: bookorbit_board_widgets.lua
+msgid "No access"
+msgstr "Accesso negato"
+
+#: bookorbit_board_widgets.lua
+msgid "Connect Wallabag"
+msgstr "Collega Wallabag"
+
+#: bookorbit_board_widgets.lua
+msgid "No articles"
+msgstr "Nessun articolo"

@@ -23,7 +23,7 @@ local px = BoardMetrics.px
 local BoardEdit = {}
 
 -- The widgets a reader can add. Sizes are the codes in BoardLayout.sizeDims;
--- the first is the size a new widget gets.
+-- the first is the preview and default size unless the reader picks one.
 BoardEdit.LIBRARY = {
     { type = "forecast", name = function() return _("Finish forecast") end, desc = function() return _("When your book ends at your pace") end, sizes = { "M", "S", "L" }, tab = "reading", new = true },
     { type = "heatmap", name = function() return _("Year in reading") end, desc = function() return _("One square a day for a whole year") end, sizes = { "XL", "L" }, tab = "stats", new = true },
@@ -35,7 +35,7 @@ BoardEdit.LIBRARY = {
     { type = "records", name = function() return _("Reading records") end, desc = function() return _("Your longest and average sessions") end, sizes = { "L", "M" }, tab = "stats", new = true },
     { type = "hours", name = function() return _("When you read") end, desc = function() return _("Your reading by hour of the day") end, sizes = { "M", "L" }, tab = "stats", new = true },
     { type = "articles", name = function() return _("Articles") end, desc = function() return _("Your saved articles from Wallabag") end,
-        sizes = { "XL", "L" }, tab = "library", props = { filter = "unread", layout = "detailed" } },
+        sizes = { "S", "M", "L", "XL" }, tab = "library", props = { filter = "unread", layout = "preview" } },
     { type = "shelf", name = function() return _("Finished this year") end, desc = function() return _("Covers of the books you finished") end, sizes = { "L", "XL" }, tab = "stats", new = true, props = { source = "finished" } },
     { type = "shelf", name = function() return _("Pick back up") end, desc = function() return _("Books you put down a while ago") end, sizes = { "XL", "L" }, tab = "library", new = true, props = { source = "pick-back-up" } },
     { type = "shelf", name = function() return _("Want to read") end, desc = function() return _("Books waiting for their turn") end, sizes = { "L", "XL" }, tab = "library", new = true, props = { source = "want-to-read" } },
@@ -229,6 +229,78 @@ local function full(text)
     require("bookorbit_toast").error(text)
 end
 
+local article_size_names = { S = _("Small"), M = _("Medium"), L = _("Large"), XL = _("Extra large") }
+
+function BoardEdit.sizesFor(entry, cols)
+    if entry.type == "articles" and cols == 2 then return { "S", "M", "L" } end
+    return entry.sizes
+end
+
+local function articleFits(self, g, items, index, candidate)
+    local trial = { unpack(items) }
+    trial[index] = candidate
+    return self:boardPageFits(g, trial)
+end
+
+local function changeArticleSize(self, g, items, action)
+    local edit, page = self.board_edit, self:boardPage()
+    local index = action.entry and #items + 1 or edit.selected
+    local original = items[index]
+    local function candidate(size)
+        local item = copyItem(original or action.entry)
+        item.chrome = item.chrome or "line"
+        item.cw, item.rh = BoardLayout.sizeDims(size, g.cols)
+        return item
+    end
+    local function apply(item)
+        if self.board_edit ~= edit or self:boardPage() ~= page or edit.pages[page].items ~= items or items[index] ~= original then return end
+        local now = self:boardGeometry()
+        if now.cols ~= g.cols or not articleFits(self, now, items, index, item) then
+            return full(_("There is not enough room on this page for that size."))
+        end
+        items[index] = item
+        edit.sheet, edit.selected, edit.changed = false, index, true
+        self:updateItems(nil, true)
+    end
+
+    if original then
+        local current = BoardEdit.sizeCode(original, g.cols)
+        local item = candidate(action.code)
+        local code = BoardEdit.sizeCode(item, g.cols)
+        if code == current then return end
+        if not articleFits(self, g, items, index, item) then
+            return full(_("There is not enough room on this page for that size."))
+        end
+        -- The active layout also covers widgets saved before per-size choices.
+        local props = item.props
+        if current then props["layout_" .. current] = props.layout end
+        props.layout, props["layout_" .. code] = props["layout_" .. code], nil
+        if props.layout then return apply(item) end
+        return self:chooseArticleLayout(item, function(layout)
+            props.layout = layout
+            apply(item)
+        end)
+    end
+
+    local options, choices = {}, {}
+    for _, size in ipairs(BoardEdit.sizesFor(action.entry, g.cols)) do
+        local item = candidate(size)
+        if articleFits(self, g, items, index, item) then
+            item.props.layout = nil
+            table.insert(choices, item)
+            table.insert(options, { label = article_size_names[size] .. " (" .. item.cw .. " × " .. item.rh .. ")" })
+        end
+    end
+    if #choices == 0 then return full(_("This page is full. Remove a widget first, or add it on another page.")) end
+    require("bookorbit_dialog_ui").choose{
+        title = _("Size"), options = options, on_pick = function(i)
+            if self.board_edit ~= edit then return end
+            local item = choices[i]
+            self:configureArticles(item, function() apply(item) end)
+        end,
+    }
+end
+
 -- ------------------------------------------------------------- actions
 function BoardEdit:boardEditRun(action)
     local edit = self.board_edit
@@ -254,6 +326,7 @@ function BoardEdit:boardEditRun(action)
     elseif kind == "edit-size" then
         local it = items[edit.selected or 0]
         if it then
+            if it.type == "articles" then return changeArticleSize(self, g, items, action) end
             local cw, rh = BoardLayout.sizeDims(action.code, g.cols)
             local old_cw, old_rh = it.cw, it.rh
             it.cw, it.rh = cw, rh
@@ -302,6 +375,7 @@ function BoardEdit:boardEditRun(action)
         return self:boardPickShelfSource()
     elseif kind == "sheet-add" then
         local entry = action.entry
+        if entry.type == "articles" then return changeArticleSize(self, g, items, action) end
         local cw, rh = BoardLayout.sizeDims(entry.sizes[1], g.cols)
         local item = { type = entry.type, cw = cw, rh = rh, chrome = entry.chrome or "line", props = entry.props and copyItem(entry).props or nil }
         table.insert(items, item)
@@ -321,10 +395,6 @@ function BoardEdit:boardEditRun(action)
         edit.sheet = false
         edit.selected = #items
         edit.changed = true
-        if item.type == "articles" then
-            self:updateItems(nil, true)
-            return self:configureArticles(item)
-        end
     elseif kind == "edit-pages" then
         return self:boardShowPagesMenu()
     end

@@ -5875,3 +5875,47 @@ msgstr "Изменения статей в очереди"
 #: bookorbit_main_menu.lua
 msgid "Article changes needing attention"
 msgstr "Изменения статей, требующие внимания"
+
+#: bookorbit_board_edit.lua
+msgid "Small"
+msgstr "Маленький"
+
+#: bookorbit_board_edit.lua
+msgid "Medium"
+msgstr "Средний"
+
+#: bookorbit_board_edit.lua
+msgid "Large"
+msgstr "Большой"
+
+#: bookorbit_board_edit.lua
+msgid "Extra large"
+msgstr "Очень большой"
+
+#: bookorbit_catalog_articles.lua
+msgid "Article preview"
+msgstr "Предпросмотр статьи"
+
+#: bookorbit_catalog_articles.lua
+msgid "List shortcut"
+msgstr "Ярлык списка"
+
+#: bookorbit_catalog_articles.lua
+msgid "Detailed preview"
+msgstr "Подробный просмотр"
+
+#: bookorbit_catalog_articles.lua
+msgid "Two article previews"
+msgstr "Предпросмотр двух статей"
+
+#: bookorbit_board_widgets.lua
+msgid "No access"
+msgstr "Нет доступа"
+
+#: bookorbit_board_widgets.lua
+msgid "Connect Wallabag"
+msgstr "Подключите Wallabag"
+
+#: bookorbit_board_widgets.lua
+msgid "No articles"
+msgstr "Нет статей"

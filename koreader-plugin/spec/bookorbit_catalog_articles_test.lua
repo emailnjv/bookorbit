@@ -65,8 +65,13 @@ menu.dashboard = {boardArticles = previews}
 assert(#requests == 2 and previews.unread.articles[1].id == 7)
 assert(#menu:articlePreview(previews.unread, "unread") == 1)
 account = "two"
-assert(#menu:articlePreview(previews.unread, "unread") == 0)
+local rows, usable = menu:articlePreview(previews.unread, "unread")
+assert(#rows == 0 and not usable, "another account's cache must not look like an empty list")
 account = "one"
+menu.dashboard.articlesAllowed = false
+rows, usable = menu:articlePreview(previews.unread, "unread")
+assert(not usable and #rows == 0)
+menu.dashboard.articlesAllowed = true
 menu:loadArticles(first.props.filter)
 assert(menu.current_context.filter == "unread")
 menu:articleAction(menu.item_table[#menu.item_table])
@@ -79,9 +84,12 @@ assert(menu.current_context.filter == "favorites" and first.props.filter == "unr
 menu:articleAction(menu.item_table[2])
 assert(menu.current_context.detail.tags[1] == "Design")
 online = false
+rows, usable = menu:articlePreview(previews.unread, "unread")
+assert(usable and rows[1].bookId == 7, "the current account's preview stays available offline")
 menu:changeArticle("archived")
 assert(menu.current_context.detail.article.pending)
-assert(#menu:articlePreview(previews.unread, "unread") == 0)
+rows, usable = menu:articlePreview(previews.unread, "unread")
+assert(usable and #rows == 0, "pending archive edits can leave a usable, empty page")
 menu:loadArticles("favorites")
 assert(menu.item_table[2].article.archived and menu.item_table[2].article.pending)
 menu:articleAction(menu.item_table[2])

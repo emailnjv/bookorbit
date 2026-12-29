@@ -183,6 +183,17 @@ assertEqual(d.shelves.finished[1].id, 7, "the finished books come from the dashb
 d = BoardData.build(catalog, { dashboard = {} }, now)
 assertEqual(#d.shelves.finished, 0, "an older server leaves the shelf empty, not loading")
 
+local dashboard = { boardArticles = { unread = { connected = true }, favorites = { connected = true } } }
+function catalog:articlePreview(page, filter)
+    assert(dashboard.articlesAllowed ~= false, "denied access must skip cached pages")
+    return { { id = 1 } }, filter == "unread"
+end
+d = BoardData.build(catalog, { dashboard = dashboard }, now)
+assert(d.articles.unread.rows[1].on_device and not d.articles.favorites)
+dashboard.articlesAllowed = false
+d = BoardData.build(catalog, { dashboard = dashboard }, now)
+assert(d.articles_denied and not next(d.articles))
+
 -- Pick back up captions show the month the book was put down.
 assertEqual(BoardData.monthYear("2025-08-29T21:55:00Z"), "Aug 2025", "month and year")
 assertEqual(BoardData.monthYear(nil), nil, "no date, no label")

@@ -8,9 +8,13 @@ local Toast = require("bookorbit_toast")
 local Articles = {}
 
 local filters = { "unread", "favorites", "archived", "all" }
-local layouts = { "compact", "detailed", "thumbnail" }
+local small_layouts = { "preview", "shortcut" }
+local medium_layouts = { "detail", "pair", "shortcut" }
+local large_layouts = { "compact", "detailed", "thumbnail" }
 local labels = {
     unread = _("Unread"), favorites = _("Favorites"), archived = _("Archived"), all = _("All"),
+    preview = _("Article preview"), shortcut = _("List shortcut"),
+    detail = _("Detailed preview"), pair = _("Two article previews"),
     compact = _("Compact"), detailed = _("Detailed"), thumbnail = _("Thumbnail"),
 }
 
@@ -22,12 +26,20 @@ local function choose(title, keys, selected, callback)
     }
 end
 
-function Articles:configureArticles(item)
+function Articles:chooseArticleLayout(item, callback)
+    local layouts = large_layouts
+    if item.rh == 1 then layouts = item.cw == 1 and small_layouts or medium_layouts end
+    choose(_("Article layout"), layouts, item.props.layout, callback)
+end
+
+function Articles:configureArticles(item, on_add)
     local edit = self.board_edit
     choose(_("Article filter"), filters, item.props.filter, function(filter)
-        choose(_("Article layout"), layouts, item.props.layout, function(layout)
+        if self.board_edit ~= edit then return end
+        self:chooseArticleLayout(item, function(layout)
             if self.board_edit ~= edit then return end
-            item.props = { filter = filter, layout = layout }
+            item.props.filter, item.props.layout = filter, layout
+            if on_add then return on_add() end
             edit.changed = true
             self:updateItems(nil, true)
         end)
@@ -93,8 +105,9 @@ function Articles:fetchArticlePreviews(requested, cached, opts)
 end
 
 function Articles:articlePreview(page, filter)
-    if page.account ~= Delivery.key(self.client) or not self:articlesAvailable() or not page.connected then return {} end
-    return Outbox.forAccount(self.client):rows(page, filter)
+    if page.account ~= Delivery.key(self.client) or not self:articlesAvailable() then return {}, false end
+    if not page.connected then return {}, true end
+    return Outbox.forAccount(self.client):rows(page, filter), true
 end
 
 function Articles:articleItems(context)

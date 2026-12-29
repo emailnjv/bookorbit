@@ -1000,23 +1000,113 @@ local articleTitles = {
     unread = _("Unread articles"), archived = _("Archived articles"),
     favorites = _("Favorite articles"), all = _("All articles"),
 }
+local articleFilters = {
+    unread = _("Unread"), archived = _("Archived"), favorites = _("Favorites"), all = _("All"),
+}
 
-W.articles = function(ctx, w, hh, props)
+local function articleStatus(d, page, small)
+    if d.articles_denied then return small and _("No access") or _("Article access denied.") end
+    if not page then
+        if d.loading then return small and _("Loading…") or _("Loading articles…") end
+        if d.online == false then return _("Offline") end
+        return small and _("Unavailable") or _("Connect to BookOrbit to load articles.")
+    end
+    if not page.connected then return small and _("Connect Wallabag") or _("Connect Wallabag in BookOrbit to see articles.") end
+    if #page.rows == 0 then return small and _("No articles") or _("No articles in this filter.") end
+end
+
+local function articleHeading(iw, filter, small, denied)
+    if small then return head(iw, articleFilters[filter], icon("file-text", px(15))) end
+    if denied then return head(iw, articleTitles[filter]) end
+    local all = hstack({ gap = px(2) }, { text(_("View all"), { s = 13, b = true }), icon("chevron-right", px(15)) })
+    local label = articleTitles[filter]
+    if text(label, { s = 11, b = true }):getSize().w + px(4) + all:getSize().w > iw then label = articleFilters[filter] end
+    return head(iw, label, all)
+end
+
+local function articleTitle(title, w, room, lines)
+    local fit = BoardUI.fitTitle(title, { b = true }, w, { 15, 14, 13 }, lines, room - px(2))
+    return text(title, { s = fit.s, b = true, w = w, lines = fit.lines, data = true })
+end
+
+local function articleCard(a, w, h, detail)
+    local pad = px(8)
+    local iw, room = w - 2 * pad, h - px(5)
+    local meta
+    if detail and room >= lh1(13) + px(3) + lh1(12) then
+        local progress = a.progressPercentage and text(BoardData.pctLabel(a), { s = 12, b = true })
+        if a.publisher and a.publisher ~= "" then
+            local tw = iw - (progress and progress:getSize().w + px(4) or 0)
+            meta = BoardUI.spread(iw, text(a.publisher, { s = 12, w = tw, col = INK.g4, data = true }), progress)
+        else
+            meta = progress
+        end
+    end
+    if meta then room = room - meta:getSize().h - px(3) end
+    local card = vstack({ w = w, h = h, pad = { 0, pad, px(5), pad } }, {
+        flex(0), articleTitle(a.title, iw, room, 3),
+        meta and space(nil, px(3)) or false, meta or false, flex(0),
+    })
+    return BoardUI.hit(card, { kind = "article", article = a })
+end
+
+local function articleShortcut(w, h, filter)
+    local pad = px(8)
+    local iw = w - 2 * pad
+    return vstack({ w = w, h = h, pad = pad }, {
+        flex(0), BoardUI.spread(iw, icon("file-text", px(22)), icon("chevron-right", px(17))),
+        space(nil, px(4)), articleTitle(articleTitles[filter], iw, h - pad * 2 - px(26), 2), flex(0),
+    })
+end
+
+local function articleRow(w, h, item, filter, page, d)
+    local pad = px(8)
+    local iw = w - 2 * pad
+    -- The Medium header keeps the tile's filtered list action. The cards below it
+    -- own the entire remaining area, including the padding around each title.
+    local small = item.cw == 1
+    local status = articleStatus(d, page, small)
+    local header_h = px(34)
+    local header = hstack({ w = w, h = header_h }, {
+        space(pad, 1), articleHeading(iw, filter, small, d.articles_denied), space(pad, 1),
+    })
+    local room = h - header_h
+    local content
+    if status then
+        content = vstack({ w = w, h = room, pad = { 0, pad, px(4), pad } }, {
+            flex(0), hint(status, iw, room - px(6)), flex(0),
+        })
+    elseif item.props.layout == "pair" and page.rows[2] then
+        local half = math.floor((w - thin()) / 2)
+        content = hstack({ w = w, h = room }, {
+            articleCard(page.rows[1], half, room), rect(thin(), room - px(10), INK.gc),
+            articleCard(page.rows[2], w - half - thin(), room),
+        })
+    else
+        content = articleCard(page.rows[1], w, room, item.props.layout == "detail")
+    end
+    return vstack({ w = w, h = h }, { header, content })
+end
+
+W.articles = function(ctx, w, hh, props, item)
     local pad, iw = px(12), w - 2 * px(12)
     local filter = props.filter or "unread"
     local page = ctx.d.articles and ctx.d.articles[filter]
+    if item and item.rh == 1 then
+        if props.layout == "shortcut" and not ctx.d.articles_denied then return articleShortcut(w, hh, filter) end
+        return articleRow(w, hh, item, filter, page, ctx.d)
+    end
+    local status = articleStatus(ctx.d, page)
     local rows = page and page.rows or {}
     local compact, thumb = props.layout == "compact", props.layout == "thumbnail"
     local avail = hh - pad * 2 - lh1(13) - px(6)
     local min_h = compact and math.max(px(36), lh1(14) + px(8)) or math.max(px(54), lh1(14) + lh1(12) + px(13))
     local n = math.min(#rows, math.floor(avail / min_h))
-    local all = hstack({ gap = px(2) }, { text(_("View all"), { s = 13, b = true }), icon("chevron-right", px(15)) })
-    local parts = { head(iw, articleTitles[filter], all), space(nil, px(6)) }
-    if n < 1 then
-        local label = _("No articles in this filter.")
-        if not page then label = ctx.d.loading and _("Loading articles…") or _("Connect to BookOrbit to load articles.")
-        elseif not page.connected then label = _("Connect Wallabag in BookOrbit to see articles.") end
-        table.insert(parts, hint(label, iw, avail, { sizes = { 13, 12, 11 } }))
+    local parts = { articleHeading(iw, filter, false, ctx.d.articles_denied), space(nil, px(6)) }
+    if status then
+        table.insert(parts, hint(status, iw, avail))
+    elseif n < 1 then
+        table.insert(parts, articleCard(rows[1], iw, avail, false))
     else
         local rh = math.min(min_h + px(10), math.floor(avail / n))
         local covers = {}

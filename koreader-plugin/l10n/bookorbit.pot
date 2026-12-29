@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookorbit.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookorbit/bookorbit/issues\n"
-"POT-Creation-Date: 2026-12-23 06:24+0000\n"
+"POT-Creation-Date: 2026-12-29 05:14+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1159,7 +1159,31 @@ msgid "Decor"
 msgstr ""
 
 #: bookorbit_board_edit.lua
+msgid "Extra large"
+msgstr ""
+
+#: bookorbit_board_edit.lua
+msgid "Large"
+msgstr ""
+
+#: bookorbit_board_edit.lua
+msgid "Medium"
+msgstr ""
+
+#: bookorbit_board_edit.lua
+msgid "Small"
+msgstr ""
+
+#: bookorbit_board_edit.lua
 msgid "There is not enough room on this page for that size."
+msgstr ""
+
+#: bookorbit_board_edit.lua
+msgid "This page is full. Remove a widget first, or add it on another page."
+msgstr ""
+
+#: bookorbit_board_edit.lua bookorbit_catalog_board.lua
+msgid "Size"
 msgstr ""
 
 #: bookorbit_board_edit.lua
@@ -1168,10 +1192,6 @@ msgstr ""
 
 #: bookorbit_board_edit.lua
 msgid "Moved to %1."
-msgstr ""
-
-#: bookorbit_board_edit.lua
-msgid "This page is full. Remove a widget first, or add it on another page."
 msgstr ""
 
 #: bookorbit_board_edit.lua
@@ -1488,8 +1508,67 @@ msgstr ""
 msgid "Favorite articles"
 msgstr ""
 
+#: bookorbit_board_widgets.lua bookorbit_catalog.lua
+#: bookorbit_catalog_articles.lua bookorbit_catalog_lists.lua
+#: bookorbit_catalog_util.lua bookorbit_detail_view.lua
+msgid "All"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+#: bookorbit_detail_view.lua
+msgid "Archived"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Favorites"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+#: bookorbit_catalog_lists.lua bookorbit_catalog_util.lua
+#: bookorbit_detail_data.lua bookorbit_detail_view.lua
+msgid "Unread"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Article access denied."
+msgstr ""
+
 #: bookorbit_board_widgets.lua
-msgid "View all"
+msgid "No access"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Loading articles…"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog.lua
+msgid "Loading…"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_board.lua
+#: bookorbit_detail_data.lua bookorbit_detail_view.lua bookorbit_list_view.lua
+#: bookorbit_menu_sheet.lua bookorbit_status_page.lua
+msgid "Offline"
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "Connect to BookOrbit to load articles."
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_detail_data.lua
+msgid "Unavailable"
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "Connect Wallabag"
+msgstr ""
+
+#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
+msgid "Connect Wallabag in BookOrbit to see articles."
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "No articles"
 msgstr ""
 
 #: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
@@ -1497,15 +1576,7 @@ msgid "No articles in this filter."
 msgstr ""
 
 #: bookorbit_board_widgets.lua
-msgid "Connect to BookOrbit to load articles."
-msgstr ""
-
-#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
-msgid "Loading articles…"
-msgstr ""
-
-#: bookorbit_board_widgets.lua bookorbit_catalog_articles.lua
-msgid "Connect Wallabag in BookOrbit to see articles."
+msgid "View all"
 msgstr ""
 
 #: bookorbit_board_widgets.lua
@@ -1514,10 +1585,6 @@ msgstr ""
 
 #: bookorbit_board_widgets.lua bookorbit_list_pages.lua
 msgid "See all"
-msgstr ""
-
-#: bookorbit_board_widgets.lua bookorbit_catalog.lua
-msgid "Loading…"
 msgstr ""
 
 #: bookorbit_board_widgets.lua
@@ -1580,12 +1647,6 @@ msgstr ""
 
 #: bookorbit_board_widgets.lua
 msgid "not yet"
-msgstr ""
-
-#: bookorbit_board_widgets.lua bookorbit_catalog_board.lua
-#: bookorbit_detail_data.lua bookorbit_detail_view.lua bookorbit_list_view.lua
-#: bookorbit_menu_sheet.lua bookorbit_status_page.lua
-msgid "Offline"
 msgstr ""
 
 #: bookorbit_board_widgets.lua bookorbit_main_menu.lua
@@ -2225,12 +2286,6 @@ msgstr ""
 msgid "Title, author, series or ISBN"
 msgstr ""
 
-#: bookorbit_catalog.lua bookorbit_catalog_articles.lua
-#: bookorbit_catalog_lists.lua bookorbit_catalog_util.lua
-#: bookorbit_detail_view.lua
-msgid "All"
-msgstr ""
-
 #: bookorbit_catalog.lua
 msgid "Order: %1"
 msgstr ""
@@ -2364,18 +2419,20 @@ msgstr ""
 msgid "Loading the next page…"
 msgstr ""
 
-#: bookorbit_catalog_articles.lua bookorbit_detail_view.lua
-msgid "Archived"
+#: bookorbit_catalog_articles.lua
+msgid "Article preview"
 msgstr ""
 
 #: bookorbit_catalog_articles.lua
-msgid "Favorites"
+msgid "List shortcut"
 msgstr ""
 
-#: bookorbit_catalog_articles.lua bookorbit_catalog_lists.lua
-#: bookorbit_catalog_util.lua bookorbit_detail_data.lua
-#: bookorbit_detail_view.lua
-msgid "Unread"
+#: bookorbit_catalog_articles.lua
+msgid "Detailed preview"
+msgstr ""
+
+#: bookorbit_catalog_articles.lua
+msgid "Two article previews"
 msgstr ""
 
 #: bookorbit_catalog_articles.lua
@@ -2391,11 +2448,11 @@ msgid "Thumbnail"
 msgstr ""
 
 #: bookorbit_catalog_articles.lua
-msgid "Article filter"
+msgid "Article layout"
 msgstr ""
 
 #: bookorbit_catalog_articles.lua
-msgid "Article layout"
+msgid "Article filter"
 msgstr ""
 
 #: bookorbit_catalog_articles.lua bookorbit_catalog_dashboard.lua
@@ -2416,10 +2473,6 @@ msgstr ""
 
 #: bookorbit_catalog_articles.lua
 msgid "More articles"
-msgstr ""
-
-#: bookorbit_catalog_articles.lua
-msgid "Article access denied."
 msgstr ""
 
 #: bookorbit_catalog_articles.lua
@@ -2458,10 +2511,6 @@ msgstr ""
 
 #: bookorbit_catalog_board.lua
 msgid "Wide"
-msgstr ""
-
-#: bookorbit_catalog_board.lua
-msgid "Size"
 msgstr ""
 
 #: bookorbit_catalog_board.lua
@@ -3667,10 +3716,6 @@ msgstr ""
 
 #: bookorbit_detail_data.lua
 msgid "No file KOReader can open"
-msgstr ""
-
-#: bookorbit_detail_data.lua
-msgid "Unavailable"
 msgstr ""
 
 #: bookorbit_detail_data.lua

@@ -248,6 +248,11 @@ function CatalogBoard:boardItemAction(item, d)
     elseif t == "highlight" and d.highlight then
         return { kind = "highlight", highlight = d.highlight }
     elseif t == "articles" then
+        if d.articles_denied then return nil end
+        local page = d.articles and d.articles[item.props.filter]
+        if item.props.layout == "preview" and page and page.rows[1] then
+            return { kind = "article", article = page.rows[1] }
+        end
         return { kind = "articles", filter = item.props.filter }
     elseif t == "shelf" then
         local source = item.props and item.props.source
@@ -305,9 +310,9 @@ local function sizeLabel(code)
     return type(l) == "function" and l() or l
 end
 
-function CatalogBoard:boardEditBar(item, index, g)
+function CatalogBoard:boardEditBar(item, index, g, compact)
     local bar_h = px(52)
-    local compact = item.type == "articles" and g.w < px(500)
+    local mark = BoardUI.hitMark()
     local function button(name, label, action)
         local inner = vstack({ align = "center" }, {
             icon(name, px(19), { col = "white", sw = 2.25 }),
@@ -321,7 +326,7 @@ function CatalogBoard:boardEditBar(item, index, g)
     end
     local entry = BoardEdit.entryFor(item)
     local current = BoardEdit.sizeCode(item, g.cols)
-    local segs = { text(_("Size"), { s = 11, b = true, col = INK.gb }) }
+    local segs = { not compact and text(_("Size"), { s = 11, b = true, col = INK.gb }) or false }
     local offered = {}
     for _i, code in ipairs(entry and entry.sizes or { current }) do offered[code] = true end
     local seen_dims = {}
@@ -353,6 +358,10 @@ function CatalogBoard:boardEditBar(item, index, g)
     })
     local w = inner:getSize().w
     local ring = px(2)
+    if item.type == "articles" and not compact and w + 2 * ring > g.w then
+        BoardUI.hitTrim(mark)
+        return self:boardEditBar(item, index, g, true)
+    end
     return BoardUI.overlay(w + 2 * ring, bar_h + 2 * ring, {
         { widget = BoardUI.rect(w + 2 * ring, bar_h + 2 * ring, INK.white, px(12) + ring) },
         { widget = BoardUI.box({ w = w, h = bar_h, radius = px(12), bg = INK.black }, inner), x = ring, y = ring },
@@ -409,7 +418,7 @@ function CatalogBoard:boardSheet(ctx, g, screen_w, screen_h)
     local stacked = false
     local function caption(entry)
         local chips = {}
-        for _i, code in ipairs(entry.sizes) do
+        for _i, code in ipairs(BoardEdit.sizesFor(entry, g.cols)) do
             local label = text(sizeLabel(code), { s = 11, b = true, col = INK.g3 })
             table.insert(chips, BoardUI.box({ w = label:getSize().w + 2 * px(5), h = label:getSize().h, radius = px(4), border = math.max(1, px(1)), border_col = INK.g8 },
                 hstack({ w = label:getSize().w + 2 * px(5) - 2 * math.max(1, px(1)) }, { flex(0), label, flex(0) })))

@@ -46,9 +46,18 @@ Settings > About & updates checks for plugin updates; an available update also s
 
 ## Articles
 
-Connect Wallabag in BookOrbit and use a server that advertises `catalogArticles`. In KOReader, hold a dashboard widget to enter **Customize**, then choose **Add widget → Library → Articles**. Select **Unread**, **Favorites**, **Archived** or **All**, then choose **Compact**, **Detailed** or **Thumbnail**. Add more widgets to keep different lists side by side. In Customize, select a widget and tap **Edit** to change its filter or layout.
+Connect Wallabag in BookOrbit and use a server that advertises `catalogArticles`. In KOReader, hold a dashboard widget to enter **Customize**, then choose **Add widget → Library → Articles**. Pick a size that fits the page, select **Unread**, **Favorites**, **Archived** or **All**, then choose a layout.
 
-**View all** opens a paged list. Switching filters there leaves the dashboard unchanged. Tap a title to see details, download its EPUB when permitted or resume reading. Use the star to favorite an article and the status button to archive it or mark it unread. Both actions are also in the details menu.
+| Size        | Space          | Layouts                                                                                           |
+| ----------- | -------------- | ------------------------------------------------------------------------------------------------- |
+| Small       | 1 × 1          | One article title or a shortcut to the filtered list                                              |
+| Medium      | 2 × 1          | One title with publisher and progress when available, two titles side by side, or a list shortcut |
+| Large       | 2 × 2          | Compact, Detailed or Thumbnail                                                                    |
+| Extra large | Full width × 2 | Compact, Detailed or Thumbnail                                                                    |
+
+On a two-column page, Large already fills the width. Each widget remembers its own filter and the last layout you picked for each size. In **Customize**, tap a size to switch back to its saved layout or choose one the first time. Tap **Edit** to change the filter or the current layout. You can add several copies, such as a Small Favorites shortcut beside an Unread preview.
+
+Tap a shortcut or **View all** to open the filtered list. Switching filters there leaves the dashboard unchanged. Tap a title to see details, download its EPUB when permitted or resume reading. Use the star to favorite an article and the status button to archive it or mark it unread. Both actions are also in the details menu.
 
 Offline, you can read downloaded articles and browse cached pages. A sync icon marks pending edits. Changes survive a restart and sync when Wi-Fi returns if auto sync is enabled. Use manual sync to send them sooner or retry a failed change. The queue keeps up to 256 articles per account and reports a save error if all slots contain pending changes.
 
