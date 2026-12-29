@@ -314,6 +314,10 @@ function BookOrbitApi:requestBlocking(method, path, body, extra_headers)
             current_url = redirected
         else
             local decoded, decode_err = decodeResponse(sink)
+            if code == 429 and headers and tonumber(headers["retry-after"] or headers["Retry-After"]) then
+                decoded = type(decoded) == "table" and decoded or {}
+                decoded.retryAfter = tonumber(headers["retry-after"] or headers["Retry-After"])
+            end
             if code < 200 or code >= 300 then return nil, code, decoded end
             if decode_err then return nil, decode_err end
             return decoded or {}

@@ -1,5 +1,7 @@
 import { createHash } from 'crypto';
-import { Logger } from '@nestjs/common';
+import { DB } from '../../db';
+import { VocabularyImportService } from '../vocabulary/vocabulary-import.service';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -59,6 +61,8 @@ describe('KOReader auth rate limiting over Fastify HTTP', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [KoreaderController, KoreaderPluginController, KoreaderCatalogController, KoreaderDeliveryController],
       providers: [
+        VocabularyImportService,
+        { provide: DB, useValue: {} },
         KoreaderAuthFailureLimiter,
         KoreaderAuthGuard,
         { provide: KoreaderRepository, useValue: mockRepo },
@@ -79,6 +83,7 @@ describe('KOReader auth rate limiting over Fastify HTTP', () => {
 
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter({ logger: false, trustProxy: parseTrustProxy(undefined) }));
     app.setGlobalPrefix('api/v1');
+    app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }));
     app.useGlobalFilters(new GlobalExceptionFilter());
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
@@ -101,6 +106,27 @@ describe('KOReader auth rate limiting over Fastify HTTP', () => {
     });
   });
 
+  it('requires explicit vocabulary permission after KOReader authentication and validates the plugin envelope', async () => {
+    const payload = {
+      deviceId: 'test-reader',
+      deviceModel: 'test',
+      pluginVersion: '2.7.4',
+      schemaVersion: 1,
+      runId: 'run-12345678',
+      consent: true,
+      context: false,
+      counters: false,
+    };
+    const request = {
+      method: 'POST' as const,
+      url: '/api/v1/koreader/plugin/vocabulary/runs',
+      headers: { 'x-auth-user': 'alice', 'x-auth-key': VALID_MD5 },
+      payload,
+    };
+    expect((await app.inject(request)).statusCode).toBe(403);
+    expect((await app.inject({ ...request, payload: { ...payload, userId: 2 } })).statusCode).toBe(400);
+    expect((await app.inject({ ...request, headers: {} })).statusCode).toBe(401);
+  });
   it('shares the failure counter across kosync, plugin, catalog, and delivery routes and returns 429 with Retry-After', async () => {
     const clientIp = '198.51.100.11';
     const headers = { 'x-auth-user': 'alice', 'x-auth-key': 'wrong-key', 'x-forwarded-for': clientIp };

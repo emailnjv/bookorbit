@@ -1,5 +1,7 @@
 # BookOrbit Sync plugin for KOReader
 
+The [Vocabulary Builder guide](../docs/VOCABULARY.md) covers importing saved words, the offline widget, privacy controls and exports.
+
 Syncs your KOReader reading life into BookOrbit:
 
 - **Catalog browsing**: a reading-first dashboard on the device with libraries, collections, SmartScopes, authors, series and search, built from four configurable sections you choose the sources of. Mosaic or list view, read-status/format filters, downloads and bulk downloads, "On device" indicators, and a "Read" action for books already on the device.

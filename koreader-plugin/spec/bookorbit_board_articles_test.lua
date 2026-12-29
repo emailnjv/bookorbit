@@ -240,6 +240,22 @@ local function draw(cols, mode, filter, page, flags)
     return tile
 end
 
+local function drawVocabulary(size)
+    local cw, rh = Layout.sizeDims(size, g.cols)
+    local row = { word = "café", before = "In the ", after = " today", sourceTitle = "Books" }
+    local d = { continue_reading = {}, vocabulary = { rows = {row, row, row}, total = 1040 } }
+    local item = {type = "vocabulary", cw = cw, rh = rh, index = 1}
+    item.action = menu:boardItemAction(item, d)
+    labels = {}
+    local fits, tile, why, detail = UI.fits(function()
+        return menu:boardBuildTile({ d = d, colour = "tinted", tiles = "outline", menu = menu }, item,
+            Layout.spanWidth(g, 0, cw), rh*g.min_row + (rh-1)*g.gap, false)
+    end)
+    assert(fits and not labels["Could not draw this widget."], size .. " " .. tostring(why) .. " " .. tostring(detail))
+    assert(labels["On this reader"] and labels[size == "S" and "1040" or "café"])
+    assert(tile:actionAt().kind=="vocabulary")
+    if rh>1 then assert(#tile.hits>0) end
+end
 local devices = {
     { 600, 800, 167 }, { 600, 800, 200 }, { 1072, 1448, 300 }, { 1264, 1680, 300 }, { 824, 1648, 300 },
     { 1404, 1872, 227 }, { 1860, 2480, 300 }, { 1080, 2400, 420 }, { 720, 1280, 320 }, { 1600, 2560, 320 },
@@ -262,6 +278,7 @@ for _, device in ipairs(devices) do
             for _, colour in ipairs({ true, false }) do
                 Colour._env = { colour = colour, eink = true }
                 cases = cases + 1
+                for _, code in ipairs({"S","M","L","XL"}) do drawVocabulary(code) end
                 for _, filter in ipairs({ "unread", "favorites", "archived", "all" }) do
                     local small = draw(1, "preview", filter, two)
                     assert(labels[a.title] and not labels[b.title] and small:actionAt().article == a)

@@ -4376,3 +4376,78 @@ msgstr "Collega Wallabag"
 #: bookorbit_board_widgets.lua
 msgid "No articles"
 msgstr "Nessun articolo"
+
+msgid "Saved words on this reader"
+msgstr "Parole salvate su questo lettore"
+
+msgid "Vocabulary"
+msgstr "Vocabolario"
+
+msgid "On this reader"
+msgstr "Su questo lettore"
+
+msgid "Words"
+msgstr "Parole"
+
+msgid "Vocabulary unavailable"
+msgstr "Vocabolario non disponibile"
+
+msgid "Vocabulary is busy. Try again."
+msgstr "Vocabolario occupato. Riprova."
+
+msgid "Open Vocabulary Builder first."
+msgstr "Apri prima il vocabolario di KOReader."
+
+msgid "No saved words"
+msgstr "Nessuna parola salvata"
+
+msgid "Update the BookOrbit server to sync vocabulary."
+msgstr "Aggiorna il server BookOrbit per sincronizzare il vocabolario."
+
+msgid "Check your login and Vocabulary permission."
+msgstr "Verifica le credenziali e il permesso per il vocabolario."
+
+msgid "Confirm the smaller vocabulary list first."
+msgstr "Conferma prima la lista ridotta di parole."
+
+msgid "Some words could not sync. Check the list and retry."
+msgstr "Impossibile sincronizzare alcune parole. Verifica la lista e riprova."
+
+msgid "Vocabulary paused. Retry to resume."
+msgstr "Vocabolario in pausa. Riprova per riprendere."
+
+msgid "Vocabulary changed during sync. Retry to compare again."
+msgstr "Il vocabolario è cambiato durante la sincronizzazione. Riprova il confronto."
+
+msgid "Vocabulary synced"
+msgstr "Vocabolario sincronizzato"
+
+msgid "Please wait before retrying."
+msgstr "Attendi prima di riprovare."
+
+msgid "Confirm missing words?"
+msgstr "Confermare le parole mancanti?"
+
+msgid "Import vocabulary?"
+msgstr "Importare il vocabolario?"
+
+msgid "This includes words and titles from every book and anyone sharing this reader."
+msgstr "Sono inclusi parole e titoli di tutti i libri e di tutte le persone che usano questo lettore."
+
+msgid "Include selected text and passages"
+msgstr "Includi testo selezionato e passaggi"
+
+msgid "Include device counters"
+msgstr "Includi contatori del dispositivo"
+
+msgid "Missing words stay in BookOrbit."
+msgstr "Le parole mancanti rimangono in BookOrbit."
+
+msgid "Sync vocabulary"
+msgstr "Sincronizza vocabolario"
+
+msgid "Resend all words"
+msgstr "Invia di nuovo tutte le parole"
+
+msgid "Imported / updated / skipped / failed"
+msgstr "Importate / aggiornate / ignorate / non riuscite"

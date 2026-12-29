@@ -178,6 +178,7 @@ describe('KoreaderPackageService', () => {
       expect(result.capabilities).toContain('catalogPublishedSort');
       expect(result.capabilities).toContain('catalogBooksQuery');
       expect(result.capabilities).toContain('catalogArticles');
+      expect(result.capabilities).toContain('vocabularySyncV1');
     });
 
     it('returns pluginVersion=unknown when the plugin source dir does not exist', async () => {

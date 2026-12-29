@@ -92,12 +92,12 @@ end
 -- The file browser's Tools entry: open BookOrbit, or its settings.
 local plugin, calls = newPlugin()
 local items = menuItems(plugin)
-assertEqual(texts(items.bookorbit.sub_item_table), "Open BookOrbit|Settings", "the Tools entry is two rows in the file browser")
+assertEqual(texts(items.bookorbit.sub_item_table), "Open BookOrbit|Vocabulary|Settings", "the Tools entry includes vocabulary in the file browser")
 assertEqual(items.bookorbit.sorting_hint, "tools", "the entry still falls back to the Tools menu")
 
 -- In a book it adds This book.
 local reader = newPlugin({ reader = true })
-assertEqual(texts(menuItems(reader).bookorbit.sub_item_table), "Open BookOrbit|This book|Settings", "a book adds This book")
+assertEqual(texts(menuItems(reader).bookorbit.sub_item_table), "Open BookOrbit|This book|Vocabulary|Settings", "a book adds This book")
 
 -- The menu bar tab is a button: never remembered, never a list.
 local tab = items.bookorbit_tab

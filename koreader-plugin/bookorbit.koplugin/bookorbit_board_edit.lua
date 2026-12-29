@@ -29,6 +29,8 @@ BoardEdit.LIBRARY = {
     { type = "heatmap", name = function() return _("Year in reading") end, desc = function() return _("One square a day for a whole year") end, sizes = { "XL", "L" }, tab = "stats", new = true },
     { type = "goalpace", name = function() return _("Goal pace") end, desc = function() return _("Ahead or behind on your yearly goal") end, sizes = { "M", "S" }, tab = "stats", new = true },
     { type = "light", name = function() return _("Light") end, desc = function() return _("Brightness and warmth steppers") end, sizes = { "M", "S" }, tab = "device", new = true },
+    { type = "vocabulary", name = function() return _("Vocabulary") end, desc = function() return _("Saved words on this reader") end,
+        sizes = { "S", "M", "L", "XL" }, tab = "reading", new = true },
     { type = "word", name = function() return _("Word of the day") end, desc = function() return _("A word you looked up, in context") end, sizes = { "M", "L" }, tab = "reading", new = true },
     { type = "yearago", name = function() return _("A year ago") end, desc = function() return _("What you were reading last year") end, sizes = { "M", "L" }, tab = "reading", new = true },
     { type = "toggles", name = function() return _("Quick settings") end, desc = function() return _("Wi-Fi, light, night mode, rotate, sync") end, sizes = { "M", "S" }, tab = "device", new = true },
@@ -232,7 +234,7 @@ end
 local article_size_names = { S = _("Small"), M = _("Medium"), L = _("Large"), XL = _("Extra large") }
 
 function BoardEdit.sizesFor(entry, cols)
-    if entry.type == "articles" and cols == 2 then return { "S", "M", "L" } end
+    if (entry.type == "articles" or entry.type == "vocabulary") and cols == 2 then return { "S", "M", "L" } end
     return entry.sizes
 end
 
@@ -242,7 +244,7 @@ local function articleFits(self, g, items, index, candidate)
     return self:boardPageFits(g, trial)
 end
 
-local function changeArticleSize(self, g, items, action)
+local function chooseWidgetSize(self, g, items, action)
     local edit, page = self.board_edit, self:boardPage()
     local index = action.entry and #items + 1 or edit.selected
     local original = items[index]
@@ -286,7 +288,7 @@ local function changeArticleSize(self, g, items, action)
     for _, size in ipairs(BoardEdit.sizesFor(action.entry, g.cols)) do
         local item = candidate(size)
         if articleFits(self, g, items, index, item) then
-            item.props.layout = nil
+            if item.props then item.props.layout = nil end
             table.insert(choices, item)
             table.insert(options, { label = article_size_names[size] .. " (" .. item.cw .. " × " .. item.rh .. ")" })
         end
@@ -296,6 +298,7 @@ local function changeArticleSize(self, g, items, action)
         title = _("Size"), options = options, on_pick = function(i)
             if self.board_edit ~= edit then return end
             local item = choices[i]
+            if item.type == "vocabulary" then return apply(item) end
             self:configureArticles(item, function() apply(item) end)
         end,
     }
@@ -326,7 +329,7 @@ function BoardEdit:boardEditRun(action)
     elseif kind == "edit-size" then
         local it = items[edit.selected or 0]
         if it then
-            if it.type == "articles" then return changeArticleSize(self, g, items, action) end
+            if it.type == "articles" then return chooseWidgetSize(self, g, items, action) end
             local cw, rh = BoardLayout.sizeDims(action.code, g.cols)
             local old_cw, old_rh = it.cw, it.rh
             it.cw, it.rh = cw, rh
@@ -375,7 +378,7 @@ function BoardEdit:boardEditRun(action)
         return self:boardPickShelfSource()
     elseif kind == "sheet-add" then
         local entry = action.entry
-        if entry.type == "articles" then return changeArticleSize(self, g, items, action) end
+        if entry.type == "articles" or entry.type == "vocabulary" then return chooseWidgetSize(self, g, items, action) end
         local cw, rh = BoardLayout.sizeDims(entry.sizes[1], g.cols)
         local item = { type = entry.type, cw = cw, rh = rh, chrome = entry.chrome or "line", props = entry.props and copyItem(entry).props or nil }
         table.insert(items, item)

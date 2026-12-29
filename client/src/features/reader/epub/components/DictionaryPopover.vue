@@ -3,12 +3,14 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Volume2, RefreshCw } from '@lucide/vue'
 import type { DictionaryEntry, DictionaryResult } from '@bookorbit/types'
+import SaveVocabulary from '@/features/vocabulary/SaveVocabulary.vue'
 import { useDictionary } from '../composables/useDictionary'
 
 const { t } = useI18n()
 
 const props = defineProps<{
   word: string
+  bookId?: number
   position: { x: number; y: number; showBelow: boolean }
   lang: string
 }>()
@@ -198,6 +200,7 @@ watch([loading, result, notFound, hasError], async () => {
             </div>
           </div>
         </div>
+        <SaveVocabulary :term="word" :language="lang" :book-id="bookId" />
       </div>
     </div>
   </Teleport>

@@ -128,3 +128,4 @@ export * from "./story-guide-fixes";
 export * from "./setup-overview";
 export * from "./wallabag";
 export * from "./article-detection";
+export * from "./vocabulary";

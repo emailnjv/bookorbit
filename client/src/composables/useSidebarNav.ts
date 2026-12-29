@@ -5,6 +5,7 @@ import {
   Activity,
   BarChart3,
   BookPlus,
+  BookOpenText,
   Highlighter,
   History,
   LayoutDashboard,
@@ -31,6 +32,7 @@ export const SIDEBAR_ZONE_IDS = ['primary', 'browse', 'reading'] as const
 export type SidebarZoneId = (typeof SIDEBAR_ZONE_IDS)[number]
 
 interface NavContext {
+  demoRestricted?: boolean
   hasPermission: (name: string) => boolean
   showBookRequests?: boolean
   achievementsEnabled?: boolean
@@ -282,6 +284,16 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     badge: browseBadge('genres'),
   },
   {
+    id: 'vocabulary',
+    labelKey: 'components.sidebar.vocabulary',
+    icon: BookOpenText,
+    zone: 'reading',
+    to: { name: 'vocabulary' },
+    isActive: (route) => route.name === 'vocabulary',
+    permission: Permission.Vocabulary,
+    visible: (context) => !context.demoRestricted,
+  },
+  {
     id: 'annotations',
     labelKey: 'components.appHeader.annotations',
     icon: Highlighter,
@@ -358,6 +370,7 @@ export function useSidebarNav(getOutstandingRequestTotal: () => number = () => 0
 
     return {
       hasPermission,
+      demoRestricted: user.value?.permissions?.includes(Permission.DemoRestricted),
       showBookRequests: showBookRequests.value,
       achievementsEnabled: user.value?.settings?.achievementPreferences?.enabled !== false,
       bookDockTotal: bookDockSummary.value.total,

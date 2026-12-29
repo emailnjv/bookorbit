@@ -617,6 +617,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: () => t('titles.whatsNew') },
       },
       {
+        path: '/vocabulary',
+        name: 'vocabulary',
+        component: () => import('@/features/vocabulary/VocabularyView.vue'),
+        meta: { titleRow: true, title: () => t('components.sidebar.vocabulary') },
+      },
+      {
         path: '/annotations',
         name: 'annotations',
         component: () => import('@/features/annotations/views/AnnotationsHubView.vue'),

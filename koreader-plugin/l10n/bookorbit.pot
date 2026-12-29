@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookorbit.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookorbit/bookorbit/issues\n"
-"POT-Creation-Date: 2026-12-29 05:14+0000\n"
+"POT-Creation-Date: 2026-12-29 06:13+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -723,6 +723,15 @@ msgstr ""
 
 #: bookorbit_board_edit.lua bookorbit_board_widgets.lua
 msgid "Light"
+msgstr ""
+
+#: bookorbit_board_edit.lua
+msgid "Saved words on this reader"
+msgstr ""
+
+#: bookorbit_board_edit.lua bookorbit_catalog_board.lua bookorbit_main_menu.lua
+#: bookorbit_vocabulary_sync.lua
+msgid "Vocabulary"
 msgstr ""
 
 #: bookorbit_board_edit.lua
@@ -1761,6 +1770,14 @@ msgstr ""
 msgid "%1 left at ~%2 min a day"
 msgstr ""
 
+#: bookorbit_board_widgets.lua bookorbit_vocabulary_sync.lua
+msgid "On this reader"
+msgstr ""
+
+#: bookorbit_board_widgets.lua
+msgid "Words"
+msgstr ""
+
 #: bookorbit_board_widgets.lua
 msgid "Look up a word while reading and one comes back here each day."
 msgstr ""
@@ -1975,6 +1992,7 @@ msgid "This copy is a different file from the one in BookOrbit. Progress syncs a
 msgstr ""
 
 #: bookorbit_book_sheet.lua bookorbit_settings_page.lua
+#: bookorbit_vocabulary_sync.lua
 msgid "Auto-sync"
 msgstr ""
 
@@ -3703,6 +3721,7 @@ msgid "Read again"
 msgstr ""
 
 #: bookorbit_detail_data.lua bookorbit_list_pages.lua
+#: bookorbit_vocabulary_sync.lua
 msgid "Continue"
 msgstr ""
 
@@ -4365,10 +4384,11 @@ msgid "Last"
 msgstr ""
 
 #: bookorbit_main_menu.lua bookorbit_settings_page.lua
+#: bookorbit_vocabulary_sync.lua
 msgid "Off"
 msgstr ""
 
-#: bookorbit_main_menu.lua
+#: bookorbit_main_menu.lua bookorbit_vocabulary_sync.lua
 msgid "On"
 msgstr ""
 
@@ -4572,6 +4592,10 @@ msgstr ""
 
 #: bookorbit_main_menu.lua
 msgid "Not reachable"
+msgstr ""
+
+#: bookorbit_main_menu.lua bookorbit_vocabulary_reader.lua
+msgid "Vocabulary unavailable"
 msgstr ""
 
 #: bookorbit_main_menu.lua bookorbit_menu_sheet.lua bookorbit_settings_page.lua
@@ -4822,7 +4846,7 @@ msgstr ""
 msgid "Not available"
 msgstr ""
 
-#: bookorbit_progress_sync.lua
+#: bookorbit_progress_sync.lua bookorbit_vocabulary_sync.lua
 msgid "Never"
 msgstr ""
 
@@ -5379,6 +5403,7 @@ msgid "Sync events will show here."
 msgstr ""
 
 #: bookorbit_status_page.lua bookorbit_sync_sheet.lua
+#: bookorbit_vocabulary_sync.lua
 msgid "Stop syncing"
 msgstr ""
 
@@ -5558,7 +5583,7 @@ msgstr ""
 msgid "No tags on this book yet. Tags added in BookOrbit show here."
 msgstr ""
 
-#: bookorbit_toast.lua
+#: bookorbit_toast.lua bookorbit_vocabulary_sync.lua
 msgid "Retry"
 msgstr ""
 
@@ -5676,6 +5701,86 @@ msgstr ""
 
 #: bookorbit_updater.lua
 msgid "Update failed: %1"
+msgstr ""
+
+#: bookorbit_vocabulary_reader.lua
+msgid "Vocabulary is busy. Try again."
+msgstr ""
+
+#: bookorbit_vocabulary_reader.lua
+msgid "Open Vocabulary Builder first."
+msgstr ""
+
+#: bookorbit_vocabulary_reader.lua
+msgid "No saved words"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Update the BookOrbit server to sync vocabulary."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Check your login and Vocabulary permission."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Confirm the smaller vocabulary list first."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Some words could not sync. Check the list and retry."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Vocabulary paused. Retry to resume."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Vocabulary changed during sync. Retry to compare again."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Vocabulary synced"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Please wait before retrying."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Confirm missing words?"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Import vocabulary?"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "This includes words and titles from every book and anyone sharing this reader."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Include selected text and passages"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Include device counters"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Missing words stay in BookOrbit."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Sync vocabulary"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Resend all words"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Imported / updated / skipped / failed"
 msgstr ""
 
 #: main.lua

@@ -608,6 +608,7 @@ export type KoreaderPluginCapability =
   | "sidecarState"
   | "annotationPendingBooks"
   | "catalogBooksQuery"
+  | "vocabularySyncV1"
   | "catalogArticles";
 
 export const KOREADER_ARTICLE_FILTERS = ["unread", "favorites", "archived", "all"] as const;

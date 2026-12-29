@@ -51,7 +51,7 @@ local BookOrbitSidecar = require("bookorbit_sidecar")
 local BookOrbitSweep = require("bookorbit_sweep")
 local BookOrbitUpdater = require("bookorbit_updater")
 
-local PLUGIN_VERSION = "2.7.3"
+local PLUGIN_VERSION = "2.7.4"
 
 local SYNC_STRATEGY = {
     PROMPT = 1,
@@ -112,6 +112,11 @@ BookOrbit.default_settings = {
     catalog_detail_cache = nil,
     update_check_last_at = 0,
 }
+
+local function syncVocabulary(plugin)
+    if not plugin.settings.auto_sync or not plugin:isLoggedIn() then return end
+    pcall(function() require("bookorbit_vocabulary_sync").auto(plugin) end)
+end
 
 function BookOrbit:init()
     self.push_timestamp = 0
@@ -199,6 +204,7 @@ function BookOrbit:init()
     UIManager:scheduleIn(5, function()
         self:requestLifecycleOutboxDrain("startup")
         self:syncArticles("startup")
+        if not self.in_reader then syncVocabulary(self) end
         self:requestUpdateCheck(false, "startup")
     end)
 end
@@ -1307,6 +1313,7 @@ function BookOrbit:_onCloseDocument()
 
     if not self:isLoggedIn() then return end
 
+    UIManager:scheduleIn(3, function() syncVocabulary(self) end)
     -- The board's Chapter line draws this book's contents once it has closed.
     pcall(function() BookOrbitChapterMap.remember(self.ui, self:getDocumentDigest()) end)
 
@@ -1335,6 +1342,7 @@ function BookOrbit:_onPageUpdate(page)
 end
 
 function BookOrbit:_onResume()
+    self.vocabulary_suspended = false
     logger.dbg("BookOrbit: onResume")
     if Device:hasWifiRestore() and NetworkMgr.wifi_was_on and G_reader_settings:isTrue("auto_restore_wifi") then
         return
@@ -1346,6 +1354,7 @@ function BookOrbit:_onResume()
 end
 
 function BookOrbit:_onSuspend()
+    self.vocabulary_suspended = true
     logger.dbg("BookOrbit: onSuspend")
     UIManager:unschedule(self.periodic_push_task)
     self.periodic_push_scheduled = false
@@ -1364,6 +1373,7 @@ function BookOrbit:_onNetworkConnected()
         if self:shouldSkipAutoSyncOffline("network_connected") then return end
         self:requestLifecycleOutboxDrain("network_connected")
         self:syncArticles("network_connected")
+        if not self.in_reader then syncVocabulary(self) end
         self:requestProgressPull(false, false, "network_connected")
         self:requestUpdateCheck(false, "network_connected")
     end)

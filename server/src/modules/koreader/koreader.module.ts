@@ -1,3 +1,4 @@
+import { VocabularyModule } from '../vocabulary/vocabulary.module';
 import { Module } from '@nestjs/common';
 
 import { WallabagModule } from '../wallabag/wallabag.module';
@@ -44,6 +45,7 @@ import { KoreaderSyncEstimateCleanupService } from './koreader-sync-estimate-cle
 @Module({
   imports: [
     CommonModule,
+    VocabularyModule,
     WallabagModule,
     UserModule,
     UserBookNoteModule,

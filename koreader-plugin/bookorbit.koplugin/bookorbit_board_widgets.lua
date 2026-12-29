@@ -1894,6 +1894,43 @@ W.forecast = function(ctx, w, hh)
     return pick(variants)
 end
 
+W.vocabulary = function(ctx, w, hh, props, item)
+    local Reader = require("bookorbit_vocabulary_reader")
+    ctx.d.vocabulary = ctx.d.vocabulary or Reader.recent()
+    local page = ctx.d.vocabulary
+    local pad = px(9)
+    local iw = w - 2 * pad
+    local small = item.cw == 1
+    local label = _("On this reader")
+    local parts = { text(label, { s = 11, b = true, w = iw, col = INK.g4 }), space(nil, px(3)) }
+    local avail = hh - 2 * pad - lh1(11) - px(3)
+    if not page.rows[1] then
+        table.insert(parts, hint(Reader.message(page.reason), iw, avail))
+    elseif small then
+        table.insert(parts, text(tostring(page.total), { s = 22, b = true, w = iw }))
+        if avail >= lh1(22) + lh1(12) then table.insert(parts, text(_("Words"), { s = 12, w = iw })) end
+    elseif item.rh == 1 then
+        local r = page.rows[1]
+        table.insert(parts, text(r.word, { s = 17, b = true, serif = true, data = true, w = iw }))
+        local line = (r.before or r.after) and ((r.before or "") .. (r.selectedText or r.word) .. (r.after or "")) or r.sourceTitle
+        if line and avail >= lh1(17) + lh1(12) then
+            table.insert(parts, text(line, { s = 12, w = iw, lines = math.min(2, math.floor((avail-lh1(17))/lh1(12))), data = true }))
+        end
+    else
+        local n = math.min(#page.rows, math.max(1, math.floor(avail / px(38))))
+        for i=1,n do
+            local r = page.rows[i]
+            local tw = r.sourceTitle and math.floor(iw*0.55) or iw
+            local row = hstack({ w = iw, h = math.floor(avail/n), gap = px(4) }, {
+                text(r.word, { s = 15, b = true, serif = true, data = true, w = tw }),
+                r.sourceTitle and text(r.sourceTitle, { s = 12, w = iw-tw-px(4), col = INK.g4, data = true }) or false,
+            })
+            table.insert(parts, BoardUI.hit(row, { kind = "lookup", word = r.word }))
+        end
+    end
+    return vstack({ w = w, h = hh, pad = pad }, parts)
+end
+
 -- A word looked up while reading, with the sentence it came from.
 W.word = function(ctx, w, hh)
     local wd = ctx.d.word

@@ -1797,6 +1797,7 @@ onUnmounted(() => {
     <DictionaryPopover
       v-if="showDictionary"
       :word="dictionaryWord"
+      :book-id="bookId"
       :position="dictionaryPosition"
       :lang="bookLanguage"
       @close="showDictionary = false"

@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { api } from '@/lib/api'
+import SaveVocabulary from './SaveVocabulary.vue'
+import VocabularyView from './VocabularyView.vue'
+import { blankWord, toFilter, range, root } from './vocabulary'
+
+const state = vi.hoisted(() => ({ allowed: true }))
+vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => state.allowed }) }))
+vi.mock('@/lib/api', () => ({ api: vi.fn() }))
+enableAutoUnmount(afterEach)
+const word = { ...blankWord('running', 'en'), id: 'a', revision: 2, firstSeenAt: new Date().toISOString(), sources: [] }
+const stats = {
+  total: 1,
+  matched: 0,
+  context: 0,
+  defined: 0,
+  unknown: 0,
+  missing: 0,
+  archived: 0,
+  duplicates: 0,
+  ambiguous: 0,
+  groups: { days: [], languages: [], devices: [], tags: [], books: [] },
+  devices: [],
+}
+beforeEach(() => {
+  state.allowed = true
+  vi.mocked(api)
+    .mockReset()
+    .mockImplementation(async (path) => {
+      const p = String(path).split('?')[0]
+      if (p === root + '/info') return Response.json({ toolsEnabled: true, total: 1, books: [], devices: [] })
+      if (p === root + '/stats') return Response.json(stats)
+      if (p === root + '/selections') return Response.json({ id: 'selected', total: 1, sample: ['running'], expiresAt: word.firstSeenAt })
+      if (p === root + '/exports') return Response.json({ id: 'job', state: 'ready', format: 'json', total: 1, processed: 1, skipped: 0 })
+      if (p === root + '/a') return Response.json(word)
+      return Response.json({ items: [word], nextCursor: null })
+    })
+})
+async function view(path = '/vocabulary') {
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ name: 'vocabulary', path: '/vocabulary', component: VocabularyView }] })
+  await router.push(path)
+  const wrapper = mount(VocabularyView, { global: { plugins: [router] } })
+  await flushPromises()
+  const click = async (text: string) => {
+    const button = wrapper.findAll('button').find((b) => b.text().includes(text))
+    expect(button, 'missing button ' + text).toBeDefined()
+    await button!.trigger('click')
+    await flushPromises()
+  }
+  return { wrapper, router, click }
+}
+it('keeps private requests and reader controls behind access checks', async () => {
+  state.allowed = false
+  const { wrapper } = await view()
+  expect(wrapper.text()).toContain('access is required')
+  expect(
+    mount(SaveVocabulary, { props: { term: 'a', language: 'en' } })
+      .find('button')
+      .exists(),
+  ).toBe(false)
+  expect(api).not.toHaveBeenCalled()
+})
+it('posts only editable fields and accessible book ID from the reader', async () => {
+  const w = mount(SaveVocabulary, { props: { term: 'running', language: 'en', bookId: 23 } })
+  await w.get('button').trigger('click')
+  await flushPromises()
+  expect(api).toHaveBeenCalledWith(
+    root,
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ ...blankWord('running', 'en'), bookId: 23 }) }),
+  )
+  expect(w.get('button').attributes('disabled')).toBeDefined()
+})
+it('keeps route filters in the list, overview, details, and export selection with privacy off by default', async () => {
+  const { wrapper, click, router } = await view('/vocabulary?tag=sprint')
+  expect(api).toHaveBeenCalledWith(root + '?tag=sprint', expect.anything())
+  await click('Overview')
+  await click('Missing definition')
+  expect(router.currentRoute.value.query).toMatchObject({ tag: 'sprint', issue: 'undefined' })
+  await click('running')
+  expect(wrapper.text()).toContain('Save word')
+  await wrapper.get('textarea').setValue('to move')
+  await wrapper.get('article form').trigger('submit')
+  await flushPromises()
+  const patch = vi.mocked(api).mock.calls.find(([, init]) => init?.method === 'PATCH')
+  expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ revision: 2, definition: 'to move' })
+  await click('Back to collection')
+  await wrapper.get('li input').setValue(true)
+  await click('Organize or export')
+  expect(api).toHaveBeenCalledWith(
+    root + '/selections',
+    expect.objectContaining({ body: JSON.stringify({ filter: { tag: 'sprint', issue: 'undefined', ids: ['a'] } }) }),
+  )
+  await wrapper.get('section form').trigger('submit')
+  await flushPromises()
+  expect(api).toHaveBeenCalledWith(
+    root + '/exports',
+    expect.objectContaining({ body: JSON.stringify({ selectionId: 'selected', format: 'json', notes: false, context: false }) }),
+  )
+  expect(wrapper.text()).toContain('Download json')
+})
+it('converts calendar periods to a local start and exclusive end', () => {
+  expect(range('2024-02-01', 'month')).toEqual({ from: '2024-02-01', until: '2024-02-29' })
+  expect(toFilter(range('2024-02-26', 'week')).until).toEqual(new Date(2024, 2, 4).toISOString())
+})

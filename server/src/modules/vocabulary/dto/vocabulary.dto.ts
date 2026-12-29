@@ -1,0 +1,100 @@
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsISO8601,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+  ValidateNested,
+  IsDefined,
+  IsObject,
+} from 'class-validator';
+import {
+  VOCABULARY_FORMATS,
+  VOCABULARY_ISSUES,
+  type VocabularyFilter,
+  type VocabularyFormat,
+  type VocabularyIssue,
+  type VocabularyWrite,
+  type VocabularyEdit,
+  type VocabularyExport,
+  type VocabularyBulk,
+} from '@bookorbit/types';
+import { PartialType } from '@nestjs/swagger';
+const optional = () => ValidateIf((_o, v) => v !== undefined);
+const flag = () => Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value));
+export class VocabularyFilterDto implements VocabularyFilter {
+  @optional() @IsString() @MaxLength(180) q?: string;
+  @optional() @IsString() @MaxLength(40) language?: string;
+  @optional() @IsString() @MaxLength(64) tag?: string;
+  @optional() @Type(() => Number) @IsInt() @Min(1) bookId?: number;
+  @optional() @Matches(/^[A-Za-z0-9_-]{1,100}$/) deviceId?: string;
+  @optional() @flag() @IsBoolean() favorite?: boolean;
+  @optional() @flag() @IsBoolean() archived?: boolean;
+  @optional() @IsIn(VOCABULARY_ISSUES) issue?: VocabularyIssue;
+  @optional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.split(',') : value))
+  @IsArray()
+  @ArrayMaxSize(9)
+  @ArrayUnique()
+  @IsIn(VOCABULARY_ISSUES, { each: true })
+  also?: VocabularyIssue[];
+  @optional() @IsISO8601({ strict: true }) from?: string;
+  @optional() @IsISO8601({ strict: true }) until?: string;
+  @optional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(200) @IsUUID('4', { each: true }) ids?: string[];
+}
+export class VocabularyQueryDto extends VocabularyFilterDto {
+  @optional() @IsIn(['day', 'week', 'month']) grain?: 'day' | 'week' | 'month';
+  @optional() @IsUUID('4') cursor?: string;
+  @optional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
+  @optional() @IsString() @MaxLength(80) timezone?: string;
+  @optional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) groupPage?: number;
+}
+export class VocabularyWriteDto implements VocabularyWrite {
+  @Matches(/\S/u) @MaxLength(500) term: string;
+  @Matches(/^([a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*)?$/) @MaxLength(40) language: string;
+  @IsString() @MaxLength(5000) definition: string;
+  @IsString() @MaxLength(3000) provider: string;
+  @IsString() @MaxLength(10000) notes: string;
+  @IsArray() @ArrayMaxSize(32) @ArrayUnique() @Matches(/\S/, { each: true }) @MaxLength(64, { each: true }) tags: string[];
+  @IsBoolean() favorite: boolean;
+  @IsBoolean() archived: boolean;
+  @optional() @IsInt() @Min(1) bookId?: number;
+}
+export class VocabularyEditDto extends PartialType(VocabularyWriteDto, { skipNullProperties: false }) implements VocabularyEdit {
+  @IsInt() @Min(1) revision: number;
+  @optional() @IsUUID('4') sourceId?: string;
+  @optional() @IsBoolean() reject?: boolean;
+  @optional() @IsUUID('4') targetId?: string;
+}
+export class SelectionDto {
+  @IsDefined() @IsObject() @ValidateNested() @Type(() => VocabularyFilterDto) filter: VocabularyFilterDto;
+}
+export class BulkDto implements VocabularyBulk {
+  @IsUUID('4') selectionId: string;
+  @IsUUID('4') requestId: string;
+  @IsIn(['tag', 'archive', 'restore', 'language', 'match']) action: VocabularyBulk['action'];
+  @optional() @IsString() @MaxLength(64) value?: string;
+}
+export class ExportDto implements VocabularyExport {
+  @IsUUID('4') selectionId: string;
+  @IsIn(VOCABULARY_FORMATS) format: VocabularyFormat;
+  @IsBoolean() notes: boolean;
+  @IsBoolean() context: boolean;
+}
+export class VocabularyDeviceDto {
+  @Matches(/^[A-Za-z0-9_-]{1,100}$/) deviceId: string;
+}
+export class VocabularyBookQueryDto {
+  @Matches(/\S/u) @MaxLength(180) q: string;
+}

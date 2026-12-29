@@ -320,7 +320,7 @@ interface ProviderPayload {
   blocks: SenseBlock[]
 }
 
-async function fetchFreeDictionaryPayload(word: string): Promise<ProviderPayload | null> {
+async function fetchFreeDictionaryPayload(word: string, requireAttribution = false): Promise<ProviderPayload | null> {
   const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`)
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`Free Dictionary API error: ${res.status}`)
@@ -329,6 +329,13 @@ async function fetchFreeDictionaryPayload(word: string): Promise<ProviderPayload
   if (!Array.isArray(data) || data.length === 0) return null
 
   const entry = data[0] as Record<string, unknown>
+  if (
+    requireAttribution &&
+    ((entry.license as { name?: string } | undefined)?.name !== 'CC BY-SA 3.0' ||
+      !Array.isArray(entry.sourceUrls) ||
+      !entry.sourceUrls.includes('https://en.wiktionary.org/wiki/' + word))
+  )
+    return null
   const { phonetic, audioUrl } = extractPhonetics(entry)
   const meanings = Array.isArray(entry['meanings']) ? (entry['meanings'] as Array<Record<string, unknown>>) : []
   const blocks = mergeBlocks(parseMeanings(meanings))
@@ -454,19 +461,19 @@ async function expandPointers(root: ProviderPayload, fetchBlocks: BlockFetcher):
 }
 
 export function useDictionary() {
-  async function lookup(word: string, lang: string): Promise<DictionaryResult | null> {
+  async function lookup(word: string, lang: string, singleWord = false): Promise<DictionaryResult | null> {
     const normalizedLang = normalizeLang(lang)
     const trimmed = word.trim()
 
     if (normalizedLang === 'en') {
       let payload: ProviderPayload | null = null
       try {
-        payload = await fetchFreeDictionaryPayload(trimmed)
+        payload = await fetchFreeDictionaryPayload(trimmed, singleWord)
       } catch {
         // Fall back to Wiktionary on any Free Dictionary error
       }
       if (payload) {
-        const entries = await expandPointers(payload, async (lemma) => (await fetchFreeDictionaryPayload(lemma))?.blocks ?? [])
+        const entries = await expandPointers(payload, async (lemma) => (singleWord ? [] : ((await fetchFreeDictionaryPayload(lemma))?.blocks ?? [])))
         return { word: payload.word, phonetic: payload.phonetic, audioUrl: payload.audioUrl, entries, provider: 'free-dictionary' }
       }
     }
@@ -474,7 +481,9 @@ export function useDictionary() {
     const payload = await fetchWiktionaryPayload(trimmed, normalizedLang)
     if (!payload) return null
 
-    const entries = await expandPointers(payload, async (lemma) => (await fetchWiktionaryPayload(lemma, normalizedLang))?.blocks ?? [])
+    const entries = await expandPointers(payload, async (lemma) =>
+      singleWord ? [] : ((await fetchWiktionaryPayload(lemma, normalizedLang))?.blocks ?? []),
+    )
     return { word: payload.word, phonetic: payload.phonetic, audioUrl: payload.audioUrl, entries, provider: 'wiktionary' }
   }
 

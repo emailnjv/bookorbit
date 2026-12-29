@@ -1,4 +1,9 @@
-import { Body, Controller, Get, Headers, Post, Res, UseGuards } from '@nestjs/common';
+import { VocabularyOperationInterceptor } from '../../common/interceptors/vocabulary-operation.interceptor';
+import { Permission } from '@bookorbit/types';
+import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { VocabularyImportService } from '../vocabulary/vocabulary-import.service';
+import { VocabularyRunDto, VocabularyBatchDto, VocabularyCompleteDto } from './dto/koreader-vocabulary.dto';
+import { Body, Param, ParseIntPipe, Controller, Get, Headers, Post, Res, UseGuards, UseInterceptors } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -35,8 +40,28 @@ export class KoreaderPluginController {
     private readonly annotationService: KoreaderPluginAnnotationService,
     private readonly annotationExchangeService: KoreaderAnnotationExchangeService,
     private readonly bookmarkExchangeService: KoreaderBookmarkExchangeService,
+    private readonly vocabulary: VocabularyImportService,
     private readonly packageService: KoreaderPackageService,
   ) {}
+
+  @Post('vocabulary/runs')
+  @UseInterceptors(VocabularyOperationInterceptor)
+  @RequirePermission(Permission.KoreaderSync, Permission.Vocabulary)
+  vocabularyRun(@CurrentUser() user: RequestUser, @Body() dto: VocabularyRunDto) {
+    return this.vocabulary.start(user, dto);
+  }
+  @Post('vocabulary/runs/:id/batches')
+  @UseInterceptors(VocabularyOperationInterceptor)
+  @RequirePermission(Permission.KoreaderSync, Permission.Vocabulary)
+  vocabularyBatch(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number, @Body() dto: VocabularyBatchDto) {
+    return this.vocabulary.batch(user, id, dto);
+  }
+  @Post('vocabulary/runs/:id/complete')
+  @UseInterceptors(VocabularyOperationInterceptor)
+  @RequirePermission(Permission.KoreaderSync, Permission.Vocabulary)
+  vocabularyComplete(@CurrentUser() user: RequestUser, @Param('id', ParseIntPipe) id: number, @Body() dto: VocabularyCompleteDto) {
+    return this.vocabulary.finish(user, id, dto);
+  }
 
   @Post('match-check')
   matchCheck(@CurrentUser() user: RequestUser, @Body() dto: MatchCheckDto) {

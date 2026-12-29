@@ -5919,3 +5919,78 @@ msgstr "Подключите Wallabag"
 #: bookorbit_board_widgets.lua
 msgid "No articles"
 msgstr "Нет статей"
+
+msgid "Saved words on this reader"
+msgstr "Слова, сохранённые на этом устройстве"
+
+msgid "Vocabulary"
+msgstr "Словарь"
+
+msgid "On this reader"
+msgstr "На этом устройстве"
+
+msgid "Words"
+msgstr "Слова"
+
+msgid "Vocabulary unavailable"
+msgstr "Словарь недоступен"
+
+msgid "Vocabulary is busy. Try again."
+msgstr "Словарь занят. Повторите попытку."
+
+msgid "Open Vocabulary Builder first."
+msgstr "Сначала откройте словарь для изучения слов."
+
+msgid "No saved words"
+msgstr "Нет сохранённых слов"
+
+msgid "Update the BookOrbit server to sync vocabulary."
+msgstr "Обновите сервер BookOrbit для синхронизации словаря."
+
+msgid "Check your login and Vocabulary permission."
+msgstr "Проверьте данные для входа и право доступа к словарю."
+
+msgid "Confirm the smaller vocabulary list first."
+msgstr "Сначала подтвердите сокращённый список слов."
+
+msgid "Some words could not sync. Check the list and retry."
+msgstr "Некоторые слова не удалось синхронизировать. Проверьте список и повторите попытку."
+
+msgid "Vocabulary paused. Retry to resume."
+msgstr "Синхронизация словаря приостановлена. Повторите попытку."
+
+msgid "Vocabulary changed during sync. Retry to compare again."
+msgstr "Словарь изменился при синхронизации. Повторите сравнение."
+
+msgid "Vocabulary synced"
+msgstr "Словарь синхронизирован"
+
+msgid "Please wait before retrying."
+msgstr "Подождите перед повторной попыткой."
+
+msgid "Confirm missing words?"
+msgstr "Подтвердить отсутствие слов?"
+
+msgid "Import vocabulary?"
+msgstr "Импортировать словарь?"
+
+msgid "This includes words and titles from every book and anyone sharing this reader."
+msgstr "Будут импортированы слова и названия всех книг всех пользователей этого устройства."
+
+msgid "Include selected text and passages"
+msgstr "Включить выделенный текст и отрывки"
+
+msgid "Include device counters"
+msgstr "Включить счётчики устройства"
+
+msgid "Missing words stay in BookOrbit."
+msgstr "Отсутствующие слова останутся в BookOrbit."
+
+msgid "Sync vocabulary"
+msgstr "Синхронизировать словарь"
+
+msgid "Resend all words"
+msgstr "Отправить все слова заново"
+
+msgid "Imported / updated / skipped / failed"
+msgstr "Импортировано / обновлено / пропущено / ошибки"

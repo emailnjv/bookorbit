@@ -357,6 +357,17 @@ function MainMenu:addToMainMenu(menu_items)
         })
     end
     table.insert(items, {
+        id = "vocabulary",
+        text = _("Vocabulary"),
+        callback = function()
+            UIManager:tickAfterNext(function()
+                if not pcall(function() require("bookorbit_vocabulary_sync").menu(self) end) then
+                    require("bookorbit_toast").error(_("Vocabulary unavailable"))
+                end
+            end)
+        end,
+    })
+    table.insert(items, {
         id = "settings",
         text = _("Settings"),
         callback = function()

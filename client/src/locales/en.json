@@ -5644,6 +5644,7 @@
         "kobo_sync": "Kobo sync",
         "koreader_sync": "KOReader sync",
         "hardcover_sync": "Hardcover sync",
+        "vocabulary": "Vocabulary",
         "wallabag_sync": "Wallabag sync",
         "readwise_sync": "Readwise sync",
         "storygraph_sync": "StoryGraph sync",
@@ -13260,6 +13261,7 @@
         "returnsWithWork": "Shows when work is waiting"
       },
       "articles": "Articles",
+      "vocabulary": "Vocabulary",
       "magazines": "Magazines"
     },
     "selectionActionBar": {

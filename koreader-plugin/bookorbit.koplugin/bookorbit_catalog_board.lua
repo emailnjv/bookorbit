@@ -262,6 +262,8 @@ function CatalogBoard:boardItemAction(item, d)
         return { kind = "link", link = item.props and item.props.link }
     elseif t == "yearago" and d.year_ago and d.year_ago.book then
         return { kind = "detail", book_id = d.year_ago.book.id }
+    elseif t == "vocabulary" then
+        return { kind = "vocabulary", latest = item.rh == 1 and item.cw > 1 }
     elseif t == "word" and d.word then
         return { kind = "lookup", word = d.word.word }
     elseif t == "sync" then
@@ -935,6 +937,15 @@ function CatalogBoard:boardRun(action, tile)
         self:boardShuffle()
     elseif kind == "link" then
         self:boardOpenLink(action.link)
+    elseif kind == "vocabulary" then
+        local Reader = require("bookorbit_vocabulary_reader")
+        local page = Reader.recent()
+        if not page.rows[1] then return require("bookorbit_toast").error(Reader.message(page.reason)) end
+        if action.latest then return self:boardLookup(page.rows[1].word) end
+        local choices = {}
+        for _, row in ipairs(page.rows) do table.insert(choices, { label = row.word, sub = row.sourceTitle }) end
+        require("bookorbit_dialog_ui").choose{ title = _("Vocabulary"), options = choices,
+            on_pick = function(i) self:boardLookup(page.rows[i].word) end }
     elseif kind == "lookup" then
         self:boardLookup(action.word)
     elseif kind == "light" then
