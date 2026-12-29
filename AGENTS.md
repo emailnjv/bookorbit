@@ -12,6 +12,14 @@
 4. `cd server && pnpm db:migrate` - apply migrations
 5. `pnpm dev` - start server + client concurrently
 
+## TypeScript code graph
+
+Use `inspect_typescript_graph` on `bookorbit-graph` before searching or editing code for a task in this repository, including when the chat started elsewhere. Start with a relevant symbol lookup, tour, or entry point. Use traces for callers and impact, and details for types and signatures. Query again after edits when the answer depends on changed relationships.
+
+The graph covers BookOrbit's TypeScript client, server, shared packages, worker, and tests. Inspect Vue components, KOReader Lua, and other non-TypeScript files directly. Read the source for implementation details the graph omits. Run the usual checks after changes. If the tool is missing, check the Codex MCP registration and use the local TTSC fallback when available. If the graph cannot run, mention the gap and continue from source.
+
+This checkout registers the server in [the Codex project configuration](.codex/config.toml). See [the development guide](docs/DEVELOPMENT.md#typescript-code-graph) for setup and coverage.
+
 ## Scale Expectations
 
 - BookOrbit is designed for large personal libraries: assume tens of thousands of books per user.
