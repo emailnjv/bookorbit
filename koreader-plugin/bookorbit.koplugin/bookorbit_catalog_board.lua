@@ -27,6 +27,7 @@ local _ = require("bookorbit_gettext")
 local BoardColour = require("bookorbit_board_colour")
 local BoardData = require("bookorbit_board_data")
 local BoardEdit = require("bookorbit_board_edit")
+local Options = require("bookorbit_vocabulary_options")
 local BoardLayout = require("bookorbit_board_layout")
 local BoardMetrics = require("bookorbit_board_metrics")
 local BoardStore = require("bookorbit_board_store")
@@ -247,6 +248,8 @@ function CatalogBoard:boardItemAction(item, d)
         return { kind = "books", params = { sort = "recently_read", readStatus = "reading" }, title = _("In progress") }
     elseif t == "highlight" and d.highlight then
         return { kind = "highlight", highlight = d.highlight }
+    elseif Options.byType[t] then
+        return { kind = "vocab-open", item = item, data = d }
     elseif t == "articles" then
         if d.articles_denied then return nil end
         local page = d.articles and d.articles[item.props.filter]
@@ -353,6 +356,7 @@ function CatalogBoard:boardEditBar(item, index, g, compact)
         hstack({ h = bar_h, gap = px(5) }, { space(px(8) - px(5), 1), unpack(segs) }),
         space(px(8), 1),
         divider(),
+        Options.byType[item.type] and button("menu", _("Edit"), { kind = "edit-vocabulary" }) or false,
         item.type == "articles" and button("menu", _("Edit"), { kind = "edit-articles" }) or false,
         button("layout-grid", _("Page"), { kind = "edit-page" }),
         button("x", _("Remove"), { kind = "edit-remove", index = index }),
@@ -360,7 +364,7 @@ function CatalogBoard:boardEditBar(item, index, g, compact)
     })
     local w = inner:getSize().w
     local ring = px(2)
-    if item.type == "articles" and not compact and w + 2 * ring > g.w then
+    if (item.type == "articles" or Options.byType[item.type]) and not compact and w + 2 * ring > g.w then
         BoardUI.hitTrim(mark)
         return self:boardEditBar(item, index, g, true)
     end
@@ -383,7 +387,7 @@ function CatalogBoard:boardPreview(ctx, entry, box_w, box_h, g)
     local item = { type = entry.type, cw = cw, rh = rh, chrome = entry.chrome or "line", props = entry.props }
     local key = "preview:" .. entry.type .. ":" .. tostring(entry.props and (entry.props.source or entry.props.link or entry.props.animal) or "") .. ":" .. pw .. "x" .. ph .. ":" .. sw
     local shot = BoardUI.snapshot(key, pw, ph, sw, sh, function()
-        return BoardWidgets.tile({ d = ctx.d, tiles = "outline", colour = ctx.colour, menu = self }, item, pw, ph)
+        return BoardWidgets.tile({ d = ctx.d, tiles = "outline", colour = ctx.colour, menu = self, preview = true }, item, pw, ph)
     end)
     return BoardUI.box({ w = box_w, h = box_h, radius = px(12), bg = INK.ge }, hstack({ w = box_w, h = box_h }, { flex(0), shot, flex(0) }))
 end
@@ -401,18 +405,38 @@ function CatalogBoard:boardSheet(ctx, g, screen_w, screen_h)
             table.insert(entries, entry)
         end
     end
-    local tabs = {}
-    for _i, tab in ipairs(BoardEdit.TABS) do
+    local labels, width = {}, 0
+    local gap_min = px(10)
+    for i, tab in ipairs(BoardEdit.TABS) do
         local on = tab.id == edit.sheet_tab
         local label = text(tab.label(), { s = 14, b = on, col = on and INK.black or INK.g4 })
-        table.insert(tabs, BoardUI.hit(vstack({ w = label:getSize().w, h = px(40) }, {
-            flex(0), label, flex(0), on and BoardUI.rect(label:getSize().w, px(3), INK.black) or space(nil, px(3)),
-        }), { kind = "sheet-tab", tab = tab.id }))
+        labels[i] = label
+        width = width + label:getSize().w
     end
-    local tab_row = vstack({ w = w }, {
-        hstack({ w = w, h = px(40), gap = px(BoardMetrics.layoutW() < 560 and 16 or 22), valign = "bottom" }, tabs),
-        BoardUI.rect(w, math.max(1, px(1)), INK.gb),
-    })
+    local wrap = width + (#labels - 1) * gap_min > w
+    local tab_h = px(wrap and 30 or 40)
+    local rows, tabs, used = {}, {}, 0
+    local function finishRow()
+        table.insert(rows, hstack({ w = w, h = tab_h, valign = "bottom" }, tabs))
+        tabs, used = {}, 0
+    end
+    for i, label in ipairs(labels) do
+        local tab = BoardEdit.TABS[i]
+        local tw = label:getSize().w
+        if used + gap_min + tw > w and #tabs > 0 then finishRow() end
+        if #tabs > 0 then
+            table.insert(tabs, flex(gap_min))
+            used = used + gap_min
+        end
+        used = used + tw
+        table.insert(tabs, BoardUI.hit(vstack({ w = tw, h = tab_h }, {
+            flex(0), label, flex(0), tab.id == edit.sheet_tab and BoardUI.rect(tw, px(3), INK.black) or space(nil, px(3)),
+        }), { kind = "sheet-tab", tab = tab.id }))
+        if wrap and i == math.ceil(#labels / 2) then finishRow() end
+    end
+    finishRow()
+    table.insert(rows, BoardUI.rect(w, math.max(1, px(1)), INK.gb))
+    local tab_row = vstack({ w = w }, rows)
     local cols_n = BoardMetrics.layoutW() >= 700 and 3 or 2
     local gap = px(14)
     local card_w = math.floor((w - (cols_n - 1) * gap) / cols_n)
@@ -452,7 +476,7 @@ function CatalogBoard:boardSheet(ctx, g, screen_w, screen_h)
             caption(entry),
         }), { kind = "sheet-add", entry = entry })
     end
-    local head_h = pad + lh1(20) + lh1(13) + px(10) + px(40) + math.max(1, px(1)) + px(16)
+    local head_h = pad + lh1(20) + lh1(13) + px(10) + tab_row:getSize().h + px(16)
     local pager_h = px(52)
     -- Rows are as tall as their tallest caption (a description can take two
     -- lines). Every widget's caption is measured, not just this tab's, so
@@ -473,6 +497,7 @@ function CatalogBoard:boardSheet(ctx, g, screen_w, screen_h)
     -- grown to fill the sheet (up to a little taller than a card is wide), so
     -- a larger interface size leaves no band of empty sheet under the last
     -- row.
+    sheet_h = math.min(screen_h - px(2), math.max(sheet_h, head_h + pager_h + text_h + px(64)))
     local grid_h = sheet_h - head_h - pager_h
     local rows_fit = math.max(1, math.floor((grid_h + vgap) / (px(80) + text_h + vgap)))
     local preview_max = math.max(px(150), math.floor(card_w * 1.2))
@@ -493,13 +518,14 @@ function CatalogBoard:boardSheet(ctx, g, screen_w, screen_h)
             table.insert(grid_rows, hstack({ gap = gap, valign = "top" }, cards))
         end
     end
+    local pager_line = math.max(1, px(0.75))
     local function chev(name, enabled, delta)
-        local b = hstack({ w = px(44), h = pager_h }, { flex(0), icon(name, px(22), { sw = 2.5, col = enabled and "black" or "gb" }), flex(0) })
+        local b = hstack({ w = px(44), h = pager_h - pager_line }, { flex(0), icon(name, px(22), { sw = 2.5, col = enabled and "black" or "gb" }), flex(0) })
         return BoardUI.hit(b, enabled and { kind = "sheet-page", delta = delta } or { kind = "noop" })
     end
     local pager = vstack({ w = w }, {
-        BoardUI.rect(w, math.max(1, px(0.75)), INK.gc),
-        hstack({ w = w, h = pager_h - math.max(1, px(0.75)), gap = px(18) }, {
+        BoardUI.rect(w, pager_line, INK.gc),
+        hstack({ w = w, h = pager_h - pager_line, gap = px(18) }, {
             flex(0), chev("chevron-left", edit.sheet_page > 1, -1),
             text(T(_("%1 of %2"), edit.sheet_page, pages), { s = 13, b = true }),
             chev("chevron-right", edit.sheet_page < pages, 1), flex(0),
@@ -937,6 +963,8 @@ function CatalogBoard:boardRun(action, tile)
         self:boardShuffle()
     elseif kind == "link" then
         self:boardOpenLink(action.link)
+    elseif kind:match("^vocab%-") then
+        return require("bookorbit_board_vocabulary").run(self, action)
     elseif kind == "vocabulary" then
         local Reader = require("bookorbit_vocabulary_reader")
         local page = Reader.recent()
@@ -1094,7 +1122,7 @@ end
 function CatalogBoard:boardSources()
     local m = BoardMetrics.get()
     local cols = BoardLayout.columnsFor(m.LW)
-    local sources, names, articles = {}, {}, {}
+    local sources, names, articles, vocabulary = {}, {}, {}, {}
     local all_pages = {}
     for _i, page in ipairs(self:boardPages(cols)) do table.insert(all_pages, page) end
     -- Before the first run every starter layout is previewed, so each one
@@ -1111,7 +1139,9 @@ function CatalogBoard:boardSources()
     for _i, page in ipairs(all_pages) do
         for _i, list in ipairs({ page.base, page.extras }) do
             for _i, item in ipairs(list or {}) do
-                if item.type == "articles" and item.props then
+                if Options.byType[item.type] then
+                    require("bookorbit_vocabulary_remote").collect(self, vocabulary, item)
+                elseif item.type == "articles" and item.props then
                     local filter = item.props.filter
                     articles[filter] = articles[filter] or item.props.layout == "thumbnail"
                 elseif item.type == "shelf" and item.props and item.props.source then
@@ -1128,7 +1158,7 @@ function CatalogBoard:boardSources()
             end
         end
     end
-    return sources, names, articles
+    return sources, names, articles, vocabulary
 end
 
 -- ------------------------------------------------------------ parity dump

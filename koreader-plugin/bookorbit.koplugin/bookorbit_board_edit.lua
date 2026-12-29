@@ -18,6 +18,7 @@ local BoardLayout = require("bookorbit_board_layout")
 local BoardMetrics = require("bookorbit_board_metrics")
 local BoardStore = require("bookorbit_board_store")
 
+local Options = require("bookorbit_vocabulary_options")
 local px = BoardMetrics.px
 
 local BoardEdit = {}
@@ -30,8 +31,8 @@ BoardEdit.LIBRARY = {
     { type = "goalpace", name = function() return _("Goal pace") end, desc = function() return _("Ahead or behind on your yearly goal") end, sizes = { "M", "S" }, tab = "stats", new = true },
     { type = "light", name = function() return _("Light") end, desc = function() return _("Brightness and warmth steppers") end, sizes = { "M", "S" }, tab = "device", new = true },
     { type = "vocabulary", name = function() return _("Vocabulary") end, desc = function() return _("Saved words on this reader") end,
-        sizes = { "S", "M", "L", "XL" }, tab = "reading", new = true },
-    { type = "word", name = function() return _("Word of the day") end, desc = function() return _("A word you looked up, in context") end, sizes = { "M", "L" }, tab = "reading", new = true },
+        sizes = { "S", "M", "L", "XL" }, tab = "vocabulary", new = true },
+    { type = "word", name = function() return _("Word of the day") end, desc = function() return _("A word you looked up, in context") end, sizes = { "M", "L" }, tab = "vocabulary", new = true },
     { type = "yearago", name = function() return _("A year ago") end, desc = function() return _("What you were reading last year") end, sizes = { "M", "L" }, tab = "reading", new = true },
     { type = "toggles", name = function() return _("Quick settings") end, desc = function() return _("Wi-Fi, light, night mode, rotate, sync") end, sizes = { "M", "S" }, tab = "device", new = true },
     { type = "records", name = function() return _("Reading records") end, desc = function() return _("Your longest and average sessions") end, sizes = { "L", "M" }, tab = "stats", new = true },
@@ -86,10 +87,13 @@ BoardEdit.LIBRARY = {
     { type = "moon", name = function() return _("Moon phase") end, desc = function() return _("Tonight's moon") end, sizes = { "S", "M" }, tab = "decor", new = true, chrome = "ink" },
 }
 
+Options.register(BoardEdit.LIBRARY)
+
 BoardEdit.TABS = {
     { id = "new", label = function() return _.pgettext("Widget category", "New") end },
     { id = "reading", label = function() return _.pgettext("Widget category", "Reading") end },
     { id = "stats", label = function() return _("Stats") end },
+    { id = "vocabulary", label = function() return _("Vocabulary") end },
     { id = "library", label = function() return _("Library") end },
     { id = "device", label = function() return _("Device") end },
     { id = "decor", label = function() return _("Decor") end },
@@ -210,8 +214,9 @@ end
 function BoardEdit:boardRefreshIfMissing()
     self:updateItems(nil, true)
     local body = self.current_context and self.current_context.dashboard
-    local sources, names, articles = self:boardSources()
-    local missing = body == nil
+    local sources, names, articles, vocabulary = self:boardSources()
+    local missing = body == nil or (vocabulary and next(vocabulary) and
+        require("bookorbit_vocabulary_remote").missing(self, vocabulary, body.boardVocabulary))
     for filter, thumbnails in pairs(articles or {}) do
         local page = body and body.boardArticles and body.boardArticles[filter]
         if not page or (thumbnails and not page.thumbnails) then missing = true end
@@ -231,14 +236,20 @@ local function full(text)
     require("bookorbit_toast").error(text)
 end
 
-local article_size_names = { S = _("Small"), M = _("Medium"), L = _("Large"), XL = _("Extra large") }
+local widget_size_names = { S = _("Small"), M = _("Medium"), L = _("Large"), XL = _("Extra large") }
 
 function BoardEdit.sizesFor(entry, cols)
-    if (entry.type == "articles" or entry.type == "vocabulary") and cols == 2 then return { "S", "M", "L" } end
+    if cols == 2 and (entry.type == "articles" or entry.type == "vocabulary" or Options.byType[entry.type]) then
+        local sizes = {}
+        for _, code in ipairs(entry.sizes) do
+            if code ~= "XL" then table.insert(sizes, code) end
+        end
+        return sizes
+    end
     return entry.sizes
 end
 
-local function articleFits(self, g, items, index, candidate)
+local function widgetFits(self, g, items, index, candidate)
     local trial = { unpack(items) }
     trial[index] = candidate
     return self:boardPageFits(g, trial)
@@ -257,20 +268,32 @@ local function chooseWidgetSize(self, g, items, action)
     local function apply(item)
         if self.board_edit ~= edit or self:boardPage() ~= page or edit.pages[page].items ~= items or items[index] ~= original then return end
         local now = self:boardGeometry()
-        if now.cols ~= g.cols or not articleFits(self, now, items, index, item) then
+        if now.cols ~= g.cols or not widgetFits(self, now, items, index, item) then
             return full(_("There is not enough room on this page for that size."))
+        end
+        if Options.byType[item.type] and action.kind ~= "edit-size" then
+            local Remote = require("bookorbit_vocabulary_remote")
+            local p = item.props
+            p.owner = p.value and Remote.source(item.type, p) and Remote.account(self) or nil
         end
         items[index] = item
         edit.sheet, edit.selected, edit.changed = false, index, true
         self:updateItems(nil, true)
     end
 
+    if original and action.kind == "edit-vocabulary" then
+        local item = copyItem(original)
+        if item.props.owner and item.props.owner ~= require("bookorbit_vocabulary_remote").account(self) then
+            item.props.value = nil
+        end
+        return Options.configure(item, apply)
+    end
     if original then
         local current = BoardEdit.sizeCode(original, g.cols)
         local item = candidate(action.code)
         local code = BoardEdit.sizeCode(item, g.cols)
         if code == current then return end
-        if not articleFits(self, g, items, index, item) then
+        if not widgetFits(self, g, items, index, item) then
             return full(_("There is not enough room on this page for that size."))
         end
         -- The active layout also covers widgets saved before per-size choices.
@@ -278,6 +301,7 @@ local function chooseWidgetSize(self, g, items, action)
         if current then props["layout_" .. current] = props.layout end
         props.layout, props["layout_" .. code] = props["layout_" .. code], nil
         if props.layout then return apply(item) end
+        if Options.byType[item.type] then return Options.layout(item, apply) end
         return self:chooseArticleLayout(item, function(layout)
             props.layout = layout
             apply(item)
@@ -287,10 +311,10 @@ local function chooseWidgetSize(self, g, items, action)
     local options, choices = {}, {}
     for _, size in ipairs(BoardEdit.sizesFor(action.entry, g.cols)) do
         local item = candidate(size)
-        if articleFits(self, g, items, index, item) then
+        if widgetFits(self, g, items, index, item) then
             if item.props then item.props.layout = nil end
             table.insert(choices, item)
-            table.insert(options, { label = article_size_names[size] .. " (" .. item.cw .. " × " .. item.rh .. ")" })
+            table.insert(options, { label = widget_size_names[size] .. " (" .. item.cw .. " × " .. item.rh .. ")" })
         end
     end
     if #choices == 0 then return full(_("This page is full. Remove a widget first, or add it on another page.")) end
@@ -299,6 +323,7 @@ local function chooseWidgetSize(self, g, items, action)
             if self.board_edit ~= edit then return end
             local item = choices[i]
             if item.type == "vocabulary" then return apply(item) end
+            if Options.byType[item.type] then return Options.configure(item, apply) end
             self:configureArticles(item, function() apply(item) end)
         end,
     }
@@ -314,6 +339,9 @@ function BoardEdit:boardEditRun(action)
     local kind = action.kind
     if kind == "edit-done" then
         return self:boardExitEdit()
+    elseif kind == "edit-vocabulary" then
+        local item = items[edit.selected or 0]
+        if item and Options.byType[item.type] then return chooseWidgetSize(self, g, items, action) end
     elseif kind == "edit-articles" then
         return self:configureArticles(items[edit.selected])
     elseif kind == "edit-select" then
@@ -329,7 +357,7 @@ function BoardEdit:boardEditRun(action)
     elseif kind == "edit-size" then
         local it = items[edit.selected or 0]
         if it then
-            if it.type == "articles" then return chooseWidgetSize(self, g, items, action) end
+            if it.type == "articles" or Options.byType[it.type] then return chooseWidgetSize(self, g, items, action) end
             local cw, rh = BoardLayout.sizeDims(action.code, g.cols)
             local old_cw, old_rh = it.cw, it.rh
             it.cw, it.rh = cw, rh
@@ -378,7 +406,7 @@ function BoardEdit:boardEditRun(action)
         return self:boardPickShelfSource()
     elseif kind == "sheet-add" then
         local entry = action.entry
-        if entry.type == "articles" or entry.type == "vocabulary" then return chooseWidgetSize(self, g, items, action) end
+        if entry.type == "articles" or entry.type == "vocabulary" or Options.byType[entry.type] then return chooseWidgetSize(self, g, items, action) end
         local cw, rh = BoardLayout.sizeDims(entry.sizes[1], g.cols)
         local item = { type = entry.type, cw = cw, rh = rh, chrome = entry.chrome or "line", props = entry.props and copyItem(entry).props or nil }
         table.insert(items, item)

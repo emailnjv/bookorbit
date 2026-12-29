@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import { DB } from '../../db';
+import { VocabularyWidgetsService } from '../vocabulary/vocabulary-widgets.service';
 import { VocabularyImportService } from '../vocabulary/vocabulary-import.service';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -62,6 +63,7 @@ describe('KOReader auth rate limiting over Fastify HTTP', () => {
       controllers: [KoreaderController, KoreaderPluginController, KoreaderCatalogController, KoreaderDeliveryController],
       providers: [
         VocabularyImportService,
+        { provide: VocabularyWidgetsService, useValue: {} },
         { provide: DB, useValue: {} },
         KoreaderAuthFailureLimiter,
         KoreaderAuthGuard,

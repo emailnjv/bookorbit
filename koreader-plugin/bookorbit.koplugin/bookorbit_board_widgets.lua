@@ -14,6 +14,7 @@ local _ = require("bookorbit_gettext")
 
 local BoardColour = require("bookorbit_board_colour")
 local BoardData = require("bookorbit_board_data")
+local VocabularyOptions = require("bookorbit_vocabulary_options")
 local BoardStore = require("bookorbit_board_store")
 local BoardMetrics = require("bookorbit_board_metrics")
 local BoardUI = require("bookorbit_board_ui")
@@ -2086,6 +2087,9 @@ end
 -- the outline never costs the content any room.
 function BoardWidgets.tile(ctx, item, w, h)
     local fn = W[item.type]
+    if VocabularyOptions.byType[item.type] then
+        fn = require("bookorbit_board_vocabulary").render
+    end
     ctx.tile_key = BoardColour.keyFor(item.type, item.props)
     local ch = BoardColour.chrome(ctx, item.chrome, ctx.tile_key, BoardWidgets.chrome(ctx.tiles, item.chrome), math.max(1, px(1)), math.max(1, px(1.5)))
     local content

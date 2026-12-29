@@ -50,6 +50,8 @@ Colour.FAM = FAM
 local HUE = {
     hero = "cover", also = "blue", streak = "orange", week = "green", today = "green", goalpace = "rose",
     toggles = "violet", highlight = "yellow", heatmap = "green", forecast = "blue", hours = "violet", records = "gold",
+    vocab_growth = "green", vocab_current = "blue", vocab_books = "orange", vocab_inbox = "gold",
+    vocab_favorites = "rose", vocab_milestones = "green", vocab_languages = "blue", vocab_context = "rose", vocab_week = "orange",
     yearago = "blue", word = "rose", sync = "orange", clock = "blue", light = "gold", calendar = "red",
     buddy = "violet", analog = "blue", moon = "night", odometer = "red", glyph = "red", rings = "brown",
     chapters = "cover", badge = "violet", dust = "green",

@@ -42,7 +42,7 @@ const context = hasSource(sql`coalesce(${s.selectedText},'')<>'' or coalesce(${s
 const matched = hasSource(sql`${s.bookId} is not null`);
 const duplicate = (a: Access) =>
   sql`exists(select 1 from vocabulary_entries other where other.user_id=${e.userId} and other.search_form=${e.searchForm} and other.id<>${e.id} and other.archived=false and not exists(select 1 from vocabulary_sources os where os.user_id=other.user_id and os.entry_id=other.id and os.book_id is not null and not exists(select 1 from ${books} where ${books.id}=os.book_id and ${a.allowed})))`;
-function issues(a: Access): Record<VocabularyIssue, SQL> {
+export function issues(a: Access): Record<VocabularyIssue, SQL> {
   return {
     defined: sql`${e.definition}<>''`,
     undefined: eq(e.definition, ''),

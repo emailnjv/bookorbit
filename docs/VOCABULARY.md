@@ -8,7 +8,35 @@ BookOrbit collects words from KOReader and the web reader. Reviews, flashcards, 
 2. Grant **Vocabulary** to the reader. Device imports also require **KOReader sync** and an enabled KOReader account. Web access is interactive only. Demo accounts cannot use vocabulary.
 3. In KOReader, open **Tools → BookOrbit → Vocabulary**. Check the destination and choose whether to include selected text and passages or a snapshot of the device counter. Both options start off. The database may include words from other people using the reader and titles outside BookOrbit.
 4. Choose **Sync vocabulary** and confirm the first import. Each server, username and device has its own consent and checkpoint. After a successful import, optionally enable automatic vocabulary sync and the plugin's general auto-sync. Automatic scans run on eligible Home, close and reconnect events with a 30-minute cooldown.
-5. Open **Reading → Vocabulary** on the web. Select an entry to edit it, look up a meaning, confirm a book, reject suggestions or link a source to another entry. The web reader also offers **Save to Vocabulary** in its dictionary. Add the offline widget through **Customize → Add widget → Reading → Vocabulary**.
+5. Open **Reading → Vocabulary** on the web. Select an entry to edit it, look up a meaning, confirm a book, reject suggestions or link a source to another entry. The web reader also offers **Save to Vocabulary** in its dictionary.
+
+## KOReader Home widgets
+
+In BookOrbit plugin 2.7.5, hold a widget and choose **Add widget → Vocabulary**. Choose the size, data and layout for that copy. You can have several copies with different settings. Use **Edit** to change them. The first time you resize a widget, choose a layout if there is more than one. Switching back restores your choice for that size. Finish with **Done**.
+
+Small occupies one cell. Medium is two cells wide. Large uses two rows of two cells. Extra large takes two full rows. The picker offers only sizes that fit. On two-column pages Large already fills the width, so Extra large is omitted.
+
+| Widget                 | Sizes       | Choices                                                                                                                                                                                      |
+| ---------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vocabulary growth      | S, M, L, XL | Saved words this week, month, last 12 weeks or year. Compare with the previous period or show bars or a calendar.                                                                            |
+| Current book words     | S, M, L, XL | Follow the first Continue reading book, fall back to the last title in KOReader statistics or pin an exact title. Show a count, latest word, passage or list.                                |
+| Vocabulary by book     | M, L, XL    | Rank up to eight titles by total words, most recent addition, this month, words per reading hour or words per 100 distinct pages. Rates require a unique title match in KOReader statistics. |
+| Vocabulary inbox       | S, M, L, XL | Missing definitions, unmatched books, unknown languages or possible duplicates. A word in several groups counts once in the overall total.                                                   |
+| Favorite words         | S, M, L, XL | Choose starred words or filter by tag, language code, book title or author. Show a count, a list or a word with its saved definition and optional notes.                                     |
+| Vocabulary milestones  | S, M, L     | Follow the next milestone or set a target for words, distinct titles, words with context, saved definitions or a language. Show progress or the number remaining.                            |
+| Vocabulary by language | M, L, XL    | See totals, definition coverage or additions this month for the eight largest language groups. Pin a language code to see its summary or word list.                                          |
+| In context             | M, L, XL    | Show a saved passage, its source or a BookOrbit definition. Tap a source to open the linked book details or search by title.                                                                 |
+| This week in words     | S, M, L, XL | See words, books, reading minutes and the top title for this week, the last seven days or this month.                                                                                        |
+
+The original **Vocabulary** and **Word of the day** widgets are in the same category. Tap a word for KOReader's dictionary. Tap a chart bar, book, language or issue to browse matching words. Lists page six words at a time. **Favorite words** and **In context** can rotate daily, shuffle when Home opens or show the most recent entries. **Next** cycles through the displayed page.
+
+### Data and offline use
+
+Growth, current book, book rankings and weekly summaries use local data. Weeks begin on Monday in the device timezone. Local counts use KOReader's save time. The local passage and milestone options work without uploading your vocabulary. Reading time and rates depend on KOReader statistics.
+
+Inbox, favorites, language groups, saved definitions and BookOrbit passages require the server capability `vocabularyWidgetsV1`, enabled vocabulary tools and the Vocabulary and KOReader sync permissions. Account counts use active, accessible entries and the date BookOrbit first saw them. Adding a widget does not enable vocabulary sync.
+
+Home requests only the configured groups and lists. It saves the latest results for that account in the dashboard cache, including notes and passages if requested. Treat this cache as private. **Cached** marks offline or stale results. Additional pages require a connection. Changing account clears the dashboard cache, and access denial clears its vocabulary data. Edit a saved account-specific filter before using it with another login.
 
 ## Sync and recovery
 
@@ -22,7 +50,7 @@ Turning off passage uploads stops future transfers. To erase existing data, use 
 
 ## Statistics, organization and export
 
-Set `VOCABULARY_TOOLS_ENABLED=false` on the server and restart it to disable the overview, bulk changes and exports while keeping collection and privacy controls available. The default is enabled.
+Set `VOCABULARY_TOOLS_ENABLED=false` on the server and restart it to disable the overview, account widgets, bulk changes and exports while keeping collection and privacy controls available. The default is enabled.
 
 The overview counts active entries unless the archive filter is selected. Growth uses the first BookOrbit observation in the browser's timezone. A word can appear under more than one tag, device or title. The initial import is labelled separately. The dictionary sends the requested term to Free Dictionary or Wiktionary only on demand. Chosen senses retain their attribution and licence. See [Free Dictionary response metadata](https://api.dictionaryapi.dev/api/v2/entries/en/example) and [Wiktionary reuse terms](https://en.wiktionary.org/wiki/Wiktionary:Copyrights).
 
@@ -36,6 +64,6 @@ See [the replay fixture](../server/src/modules/vocabulary/vocabulary-export.test
 
 ## Verification
 
-Run `pnpm exec vitest run src/modules/vocabulary src/modules/koreader` from `server`. Supply `VOCABULARY_TEST_URL` and `VOCABULARY_SCALE_URL` pointing to a fully migrated disposable PostgreSQL database to include integration and 50,000-word tests. From `client`, run `pnpm exec vitest run src/features/vocabulary`. From the repository root run `luajit koreader-plugin/spec/bookorbit_vocabulary_test.lua` with the SQLite shared library available.
+Run `pnpm exec vitest run src/modules/vocabulary src/modules/koreader` from `server`. Supply `VOCABULARY_TEST_URL` and `VOCABULARY_SCALE_URL` pointing to a fully migrated disposable PostgreSQL database to include integration and 50,000-word tests. From `client`, run `pnpm exec vitest run src/features/vocabulary`. From the repository root run `luajit koreader-plugin/spec/bookorbit_vocabulary_test.lua` and `luajit koreader-plugin/spec/bookorbit_vocabulary_widgets_test.lua` with the SQLite shared library available.
 
 Before rollout, pilot with a test account and a copy of a reader's database. Check the device's SQLite columns and timestamp units, sleep and reconnect, an interrupted transfer, repeated imports, and dictionary taps in portrait and landscape. Confirm the running server advertises the plugin version and the correct ZIP.

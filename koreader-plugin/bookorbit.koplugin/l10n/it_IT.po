@@ -4451,3 +4451,258 @@ msgstr "Invia di nuovo tutte le parole"
 
 msgid "Imported / updated / skipped / failed"
 msgstr "Importate / aggiornate / ignorate / non riuscite"
+
+msgid "Book title"
+msgstr "Titolo del libro"
+
+msgid "No matching reading statistics."
+msgstr "Nessuna statistica di lettura corrispondente."
+
+msgid "%1 vs previous"
+msgstr "%1 rispetto al periodo precedente"
+
+msgid "%1 words · %2 total"
+msgstr "Parole %1 · Totale %2"
+
+msgid "%1 to go"
+msgstr "Mancano %1"
+
+msgid "Goal reached"
+msgstr "Obiettivo raggiunto"
+
+msgid "%1 words · %2 books · %3 min"
+msgstr "Parole %1 · Libri %2 · %3 min"
+
+msgid "Top book · %1"
+msgstr "Primo libro · %1"
+
+msgid "%1 new this month"
+msgstr "Nuove questo mese · %1"
+
+msgid "%1 words · %2 defined"
+msgstr "Parole %1 · Definite %2"
+
+msgid "Cached"
+msgstr "In cache"
+
+msgid "Vocabulary access denied."
+msgstr "Accesso al vocabolario negato."
+
+msgid "Edit this widget for this account."
+msgstr "Modifica il widget per questo account."
+
+msgid "Update BookOrbit to use this widget."
+msgstr "Aggiorna BookOrbit per usare questo widget."
+
+msgid "Refresh Home while online."
+msgstr "Aggiorna la Home con una connessione attiva."
+
+msgid "Open a book or pin a title."
+msgstr "Apri un libro o fissa un titolo."
+
+msgid "Reading statistics needed."
+msgstr "Servono le statistiche di lettura."
+
+msgid "Previous page"
+msgstr "Pagina precedente"
+
+msgid "Next page"
+msgstr "Pagina successiva"
+
+msgid "Last 12 weeks"
+msgstr "Ultime 12 settimane"
+
+msgid "Last 7 days"
+msgstr "Ultimi 7 giorni"
+
+msgid "This month"
+msgstr "Questo mese"
+
+msgid "This year"
+msgstr "Quest’anno"
+
+msgid "Follow current book"
+msgstr "Segui il libro corrente"
+
+msgid "Latest word"
+msgstr "Ultima parola"
+
+msgid "Pin a book"
+msgstr "Fissa un libro"
+
+msgid "Total words"
+msgstr "Parole totali"
+
+msgid "Most recent"
+msgstr "Più recenti"
+
+msgid "Words per 100 pages"
+msgstr "Parole per 100 pagine"
+
+msgid "Words per reading hour"
+msgstr "Parole per ora di lettura"
+
+msgid "All issues"
+msgstr "Tutti i problemi"
+
+msgid "Missing definitions"
+msgstr "Definizioni mancanti"
+
+msgid "Unmatched books"
+msgstr "Libri non abbinati"
+
+msgid "Possible duplicates"
+msgstr "Possibili duplicati"
+
+msgid "Saved definitions"
+msgstr "Definizioni salvate"
+
+msgid "Unknown languages"
+msgstr "Lingue sconosciute"
+
+msgid "Language code"
+msgstr "Codice lingua"
+
+msgid "Starred words"
+msgstr "Parole preferite"
+
+msgid "Tag"
+msgstr "Etichetta"
+
+msgid "Different books"
+msgstr "Libri diversi"
+
+msgid "Rotate daily"
+msgstr "Cambia ogni giorno"
+
+msgid "Shuffle on opening Home"
+msgstr "Mescola all’apertura della Home"
+
+msgid "All languages"
+msgstr "Tutte le lingue"
+
+msgid "Words with context"
+msgstr "Parole con contesto"
+
+msgid "Count"
+msgstr "Conteggio"
+
+msgid "Definition coverage"
+msgstr "Percentuale con definizione"
+
+msgid "New this month"
+msgstr "Nuove questo mese"
+
+msgid "Bar chart"
+msgstr "Grafico a barre"
+
+msgid "Calendar"
+msgstr "Calendario"
+
+msgid "Summary"
+msgstr "Riepilogo"
+
+msgid "Passage"
+msgstr "Brano"
+
+msgid "Ranked bars"
+msgstr "Classifica a barre"
+
+msgid "Word list"
+msgstr "Elenco parole"
+
+msgid "Definition"
+msgstr "Definizione"
+
+msgid "Definition and notes"
+msgstr "Definizione e note"
+
+msgid "Progress bar"
+msgstr "Barra di avanzamento"
+
+msgid "Remaining"
+msgstr "Rimanenti"
+
+msgid "Custom target"
+msgstr "Obiettivo personalizzato"
+
+msgid "Next milestone"
+msgstr "Prossimo traguardo"
+
+msgid "Original passage"
+msgstr "Brano originale"
+
+msgid "Passage and source"
+msgstr "Brano e fonte"
+
+msgid "Vocabulary growth"
+msgstr "Crescita del vocabolario"
+
+msgid "Words added over time"
+msgstr "Parole aggiunte nel tempo"
+
+msgid "Current book words"
+msgstr "Parole del libro corrente"
+
+msgid "Follow your reading or pin a title"
+msgstr "Segui la lettura o fissa un titolo"
+
+msgid "Rank titles by words or reading rate"
+msgstr "Ordina per parole o ritmo di lettura"
+
+msgid "Vocabulary by book"
+msgstr "Vocabolario per libro"
+
+msgid "Definitions and sources to check"
+msgstr "Definizioni e fonti da verificare"
+
+msgid "Vocabulary inbox"
+msgstr "Posta del vocabolario"
+
+msgid "Favorite words"
+msgstr "Parole preferite"
+
+msgid "Stars, tags, languages and books"
+msgstr "Preferiti, etichette, lingue e libri"
+
+msgid "Track a collection target"
+msgstr "Segui un obiettivo di raccolta"
+
+msgid "Vocabulary milestones"
+msgstr "Traguardi del vocabolario"
+
+msgid "Language totals and definitions"
+msgstr "Totali e definizioni per lingua"
+
+msgid "Vocabulary by language"
+msgstr "Vocabolario per lingua"
+
+msgid "In context"
+msgstr "Nel contesto"
+
+msgid "Rediscover a word in its passage"
+msgstr "Ritrova una parola nel suo brano"
+
+msgid "Reading time, titles and new words"
+msgstr "Tempo di lettura, titoli e nuove parole"
+
+msgid "This week in words"
+msgstr "La settimana in parole"
+
+msgid "Layout"
+msgstr "Disposizione"
+
+msgid "Enter a valid value."
+msgstr "Inserisci un valore valido."
+
+msgid "Goal"
+msgstr "Obiettivo"
+
+msgid "Word order"
+msgstr "Ordine delle parole"
+
+msgid "Unknown"
+msgstr "Sconosciuto"
+
+msgid "Connect to load more words."
+msgstr "Connettiti per caricare altre parole."

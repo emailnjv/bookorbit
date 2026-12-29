@@ -1,3 +1,4 @@
+import { VocabularyWidgetsService } from './vocabulary-widgets.service';
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../../common/common.module';
 import { VocabularyController } from './vocabulary.controller';
@@ -8,7 +9,7 @@ import { VocabularyImportService } from './vocabulary-import.service';
 @Module({
   imports: [CommonModule],
   controllers: [VocabularyController],
-  providers: [VocabularyRepository, VocabularyService, VocabularyJobs, VocabularyImportService],
-  exports: [VocabularyImportService],
+  providers: [VocabularyWidgetsService, VocabularyRepository, VocabularyService, VocabularyJobs, VocabularyImportService],
+  exports: [VocabularyWidgetsService, VocabularyImportService],
 })
 export class VocabularyModule {}

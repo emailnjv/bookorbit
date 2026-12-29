@@ -41,6 +41,7 @@ function makeController() {
       annotationExchangeService as never,
       bookmarkExchangeService as never,
       {} as never,
+      {} as never,
       packageService as never,
     ),
     pluginService,

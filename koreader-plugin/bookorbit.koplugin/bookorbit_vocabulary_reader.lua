@@ -34,7 +34,7 @@ local function columns(db, name)
     return cols
 end
 
-local function read(db, cursor, limit, options)
+local function inspect(db, action, ...)
     if db.set_busy_timeout then db:set_busy_timeout(150) else db:exec("PRAGMA busy_timeout=150") end
     local v = columns(db, "vocabulary")
     if not v.word then return nil, "unsupported" end
@@ -45,6 +45,10 @@ local function read(db, cursor, limit, options)
             title, join = "t.name", " LEFT JOIN title t ON t.id=v.title_id"
         end
     end
+    return action(db, v, title, join, ...)
+end
+
+local function read(db, v, title, join, cursor, limit, options)
     local function col(name, enabled)
         return v[name] and enabled and ("v." .. name) or "NULL"
     end
@@ -66,18 +70,22 @@ local function read(db, cursor, limit, options)
     return { rows = items, total = total }
 end
 
-function Reader.page(cursor, limit, options)
+function Reader.inspect(action, ...)
     if not Reader.signature() then return nil, "missing" end
-    local ok, db = pcall(require("lua-ljsqlite3/init").open, path(), "ro")
+    local ok, db = pcall(function() return require("lua-ljsqlite3/init").open(path(), "ro") end)
     local result, reason
     if ok and db then
-        ok, result, reason = pcall(read, db, cursor, math.min(100, limit), options)
+        ok, result, reason = pcall(inspect, db, action, ...)
         pcall(db.close, db)
         if ok then return result, reason end
     end
     local msg = tostring(result or db):lower()
     if msg:find("busy") or msg:find("locked") then return nil, "busy" end
     return nil, "unavailable"
+end
+
+function Reader.page(cursor, limit, options)
+    return Reader.inspect(read, cursor, math.min(100, limit), options)
 end
 
 function Reader.recent()

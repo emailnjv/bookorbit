@@ -51,7 +51,7 @@ local BookOrbitSidecar = require("bookorbit_sidecar")
 local BookOrbitSweep = require("bookorbit_sweep")
 local BookOrbitUpdater = require("bookorbit_updater")
 
-local PLUGIN_VERSION = "2.7.4"
+local PLUGIN_VERSION = "2.7.5"
 
 local SYNC_STRATEGY = {
     PROMPT = 1,

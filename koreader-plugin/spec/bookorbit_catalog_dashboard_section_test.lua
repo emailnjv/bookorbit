@@ -244,4 +244,27 @@ local books = CatalogDashboard.dashboardBooks({
 assertEqual(#books, 4, "books shared between lists are prefetched once")
 assertEqual(#CatalogDashboard.dashboardBooks(nil), 0, "no body yields no books")
 
+connected = true
+catalog = newCatalog{}
+Capabilities.remember(catalog.client, { capabilities = { "vocabularyWidgetsV1" } })
+function catalog:boardSources() return {}, {}, {}, { inbox = true } end
+function catalog:listEnsureCapabilities() end
+function catalog.client:withDevice(body) return body end
+function catalog.client:request(method, path, body)
+    assert(method == "POST" and path == "/koreader/plugin/vocabulary/widgets")
+    assert(body.inbox and not body.lists)
+    return {schemaVersion = 1, inbox = {any = 3}, lists = {}}
+end
+_, context = catalog:dashboardRoot()
+assert(context.dashboard.boardVocabulary.inbox.any == 3)
+assert(catalog:dashboardCache().boardVocabulary.account == "https://example.test|reader")
+connected = false
+catalog.prefer_cached_dashboard = true
+_, context = catalog:dashboardRoot()
+assert(context.stale and context.dashboard.boardVocabulary.inbox.any == 3)
+connected = true
+function catalog.client:catalogDashboard() return nil, 403 end
+_, context = catalog:dashboardRoot()
+assert(not context.dashboard.boardVocabulary and not catalog:dashboardCache().boardVocabulary)
+
 print("bookorbit_catalog_dashboard_section_test.lua: ok")

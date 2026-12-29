@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  IsIn,
   IsArray,
   IsBoolean,
   IsInt,
@@ -14,7 +15,7 @@ import {
   Equals,
   IsObject,
 } from 'class-validator';
-import type { VocabularySnapshot } from '@bookorbit/types';
+import { VOCABULARY_WIDGET_LISTS, type VocabularyWidgetList, type VocabularyWidgetsRequest, type VocabularySnapshot } from '@bookorbit/types';
 import { PluginDeviceDto } from './koreader-plugin.dto';
 const optional = () => ValidateIf((_o, v) => v !== undefined);
 class RowDto implements VocabularySnapshot {
@@ -43,4 +44,25 @@ export class VocabularyBatchDto extends VocabularySequenceDto {
 export class VocabularyCompleteDto extends VocabularySequenceDto {
   @IsBoolean() clean: boolean;
   @IsBoolean() confirmDrop: boolean;
+}
+
+class WidgetListDto implements VocabularyWidgetList {
+  @IsIn(VOCABULARY_WIDGET_LISTS) kind: VocabularyWidgetList['kind'];
+  @optional() @IsString() @MaxLength(250) value?: string;
+  @optional() @Matches(/^[0-9-]{1,20}$/) seed?: string;
+  @optional() @IsBoolean() notes?: boolean;
+  @optional() @IsInt() @Min(0) @Max(100000) page?: number;
+}
+export class VocabularyWidgetsDto extends PluginDeviceDto implements VocabularyWidgetsRequest {
+  @Equals(1) schemaVersion: 1;
+  @optional() @IsBoolean() inbox?: boolean;
+  @optional() @IsBoolean() languages?: boolean;
+  @optional() @IsInt() @Min(0) @Max(253402300799) monthStart?: number;
+  @optional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => WidgetListDto)
+  lists?: WidgetListDto[];
 }

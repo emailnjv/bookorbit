@@ -22,7 +22,9 @@ for _, name in ipairs({
 }) do package.loaded[name] = {} end
 package.loaded["device"] = { screen = screen, hasFrontlight = function() return false end }
 package.loaded["bookorbit_catalog_widgets"] = { focusable = function(child) return child end }
-package.loaded["bookorbit_gettext"] = function(s) return s end
+package.loaded["bookorbit_gettext"] = setmetatable({ pgettext = function(_, s) return s end }, {
+    __call = function(_, s) return s end,
+})
 package.loaded["ffi/util"] = { template = function(s) return s end }
 package.loaded["logger"] = { warn = function(...) error(table.concat({ ... }, " ")) end }
 package.loaded["bookorbit_dialog_ui"] = { choose = function(opts) assert(not dialog); dialog = opts end }
@@ -256,6 +258,98 @@ local function drawVocabulary(size)
     assert(tile:actionAt().kind=="vocabulary")
     if rh>1 then assert(#tile.hits>0) end
 end
+local Options = require("bookorbit_vocabulary_options")
+local types = {}
+for _, spec in ipairs(Edit.LIBRARY) do
+    if Options.byType[spec.type] then
+        assert(not types[spec.type] and spec.tab == "vocabulary")
+        types[spec.type] = spec
+    end
+end
+local expected = {
+    vocab_growth = "SMLXL", vocab_current = "SMLXL", vocab_books = "MLXL",
+    vocab_inbox = "SMLXL", vocab_favorites = "SMLXL", vocab_week = "SMLXL",
+    vocab_milestones = "SML", vocab_context = "MLXL", vocab_languages = "MLXL",
+}
+for name, codes in pairs(expected) do
+    local spec = assert(types[name])
+    assert(table.concat(Edit.sizesFor(spec, 4)) == codes)
+    assert(table.concat(Edit.sizesFor(spec, 2)) == codes:gsub("XL", ""))
+    start({})
+    menu:boardEditRun{ kind = "sheet-add", entry = spec }
+    assert(dialog and #dialog.options == #spec.sizes)
+end
+
+items = {}
+edit = start(items)
+menu:boardEditRun{ kind = "sheet-add", entry = types.vocab_growth }
+pick("Small")
+pick("This week")
+pick("Change")
+resize("M")
+pick("Bar chart")
+resize("XL")
+pick("Calendar")
+resize("S")
+assert(not dialog and items[1].props.layout == "change")
+resize("M")
+assert(not dialog and items[1].props.layout == "chart")
+menu:boardEditRun{ kind = "edit-vocabulary" }
+pick("This year")
+pick("Summary")
+assert(items[1].props.mode == "year" and items[1].props.layout == "summary")
+resize("XL")
+assert(not dialog and items[1].props.layout == "calendar")
+local stored = Store.withCustomPages({}, 4, edit.pages, false)
+local saved = Store.pages({catalog_board = stored}, 4, false, false)[1].base[1]
+assert(saved.props.layout_M == "summary" and saved.props.layout_S == "change")
+assert(types.vocab_growth.props.mode == "week" and types.vocab_growth.props.layout == nil)
+
+local function panel(kind, code, p, d)
+    local cw, rh = Layout.sizeDims(code, g.cols)
+    local item = {type = kind, cw = cw, rh = rh, index = 1, props = p}
+    local ctx = { d = d or {continue_reading={}}, preview = not d, tiles = "outline", colour = "tinted", menu = menu }
+    item.action = menu:boardItemAction(item, ctx.d)
+    labels = {}
+    local fits, tile, why, detail = UI.fits(function()
+        return menu:boardBuildTile(ctx, item, Layout.spanWidth(g, 0, cw), rh*g.min_row + (rh-1)*g.gap, false)
+    end)
+    assert(fits and not labels["Could not draw this widget."], table.concat({
+        kind, code, p.layout, tostring(why), tostring(detail), tostring(tile), tostring(g.min_row),
+    }, " "))
+    assert(tile:actionAt().kind == "vocab-open")
+    return tile
+end
+
+local function drawPanels()
+    for kind, spec in pairs(types) do
+        for _, code in ipairs(Edit.sizesFor(spec, g.cols)) do
+            local cw, rh = Layout.sizeDims(code, g.cols)
+            local p = { mode = spec.props.mode, order = "daily" }
+            for _, layout in ipairs(Options.layouts({ type = kind, cw = cw, rh = rh, props = p })) do
+                p.layout = layout
+                panel(kind, code, p)
+            end
+        end
+    end
+    panel("vocab_inbox", "M", {mode = "undefined", layout = "list"})
+    panel("vocab_context", "M", {mode = "account", layout = "meaning"})
+    panel("vocab_languages", "M", {mode = "language", layout = "summary", value = "fr"})
+end
+
+function menu:articlesAvailable() return true end
+local function drawPicker()
+    local old = menu.boardPreview
+    menu.boardPreview = function(_, _, _, w, h) return box(w, h) end
+    menu.board_edit = { sheet_tab = "vocabulary" }
+    labels = {}
+    local fits, _, why, detail = UI.fits(function()
+        return menu:boardSheet({d = {}}, g, screen.w, screen.h)
+    end)
+    assert(fits and labels.Vocabulary, table.concat({screen.w,screen.h,tostring(why),tostring(detail)}, " "))
+    menu.board_edit, menu.boardPreview = nil, old
+end
+
 local devices = {
     { 600, 800, 167 }, { 600, 800, 200 }, { 1072, 1448, 300 }, { 1264, 1680, 300 }, { 824, 1648, 300 },
     { 1404, 1872, 227 }, { 1860, 2480, 300 }, { 1080, 2400, 420 }, { 720, 1280, 320 }, { 1600, 2560, 320 },
@@ -272,12 +366,14 @@ for _, device in ipairs(devices) do
         for _, scale in ipairs(Metrics.UI_SCALES) do
             Metrics.setUserScale(scale)
             g = Layout.geometry(Metrics.px, screen.w, screen.h, Metrics.get().LW)
+            drawPicker()
             labels = {}
             local bar = menu:boardEditBar({ type = "articles", cw = 1, rh = 1 }, 1, g)
             assert(bar:getSize().w <= g.w, "edit bar wider than grid at " .. scale)
             for _, colour in ipairs({ true, false }) do
                 Colour._env = { colour = colour, eink = true }
                 cases = cases + 1
+                drawPanels()
                 for _, code in ipairs({"S","M","L","XL"}) do drawVocabulary(code) end
                 for _, filter in ipairs({ "unread", "favorites", "archived", "all" }) do
                     local small = draw(1, "preview", filter, two)
@@ -317,7 +413,54 @@ for _, device in ipairs(devices) do
     end
 end
 local opened
-function menu:articlesAvailable() return true end
+local function checkWidgetActions()
+    package.loaded.bookorbit_capabilities.cached = function() return { vocabularyWidgetsV1 = true } end
+    package.loaded.bookorbit_delivery.key = function(client) return client.username end
+    local input
+    package.loaded.bookorbit_text_entry = { open = function(o) input = o end }
+    menu.client = { username = "one" }
+    local configured = {}
+    start(configured)
+    menu:boardEditRun{ kind = "sheet-add", entry = types.vocab_favorites }
+    pick("Large")
+    pick("Tag")
+    assert(input.validate(" ") and not input.validate("tagged"))
+    input.on_submit("tagged")
+    pick("Rotate daily")
+    pick("Definition and notes")
+    assert(configured[1].props.owner == "one" and configured[1].props.layout == "notes")
+    local _, _, _, wanted = menu:boardSources()
+    assert(wanted.lists["tag|daily|1|tagged"].notes)
+    menu.board_edit = nil
+    local first = {word="café", definition="coffee", notes="French", bookId=54, sourceTitle="Books", before="A ", after="."}
+    local second = {word="bonjour", definition="hello"}
+    local page = {total=2, rows={first, second}}
+    local d = {continue_reading={}, online=false, vocabulary_cache={account="one", lists={
+        ["tag|daily|1|tagged"]=page, ["context|recent|0|"]=page,
+    }}}
+    local tile = panel("vocab_favorites", "L", configured[1].props, d)
+    assert(labels["Cached · tagged"] and labels["coffee\nFrench"] and labels["café"])
+    assert(tile.hits[1].action.kind == "vocab-next")
+    menu:boardRun(tile.hits[1].action)
+    panel("vocab_favorites", "L", configured[1].props, d)
+    assert(labels["bonjour"])
+    menu.vocabulary_offsets = {}
+    function menu:loadBookDetail(id) opened = id end
+    function menu:boardLookup(word) opened = word end
+    tile = panel("vocab_context", "M", {mode="account", order="recent", layout="source"}, d)
+    for _, hit in ipairs(tile.hits) do
+        if hit.action.kind=="vocab-source" then menu:boardRun(hit.action) end
+    end
+    assert(opened == 54)
+    menu:boardRun(tile:actionAt())
+    pick("café")
+    assert(opened == "café")
+    menu.client.username = "two"
+    panel("vocab_favorites", "L", configured[1].props, d)
+    assert(not labels["café"] and labels["Edit this widget for this account."])
+    menu.client = nil
+end
+checkWidgetActions()
 function menu:loadArticles(filter) opened = filter end
 function menu:openArticle(article) opened = article end
 function menu:boardEnterEdit(index) opened = index end

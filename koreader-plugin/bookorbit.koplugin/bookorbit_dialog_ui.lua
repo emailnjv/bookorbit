@@ -293,13 +293,20 @@ end
 -- ({ label, sub, selected }), on_pick(index). Picking closes the sheet.
 function DialogUI.choose(o)
     local build = function(page, sw, sh)
-        return DialogUI.sheet(page, sw, sh, function(w)
+        return DialogUI.sheet(page, sw, sh, function(w, max_h)
             local iw = MenuUI.rowsIn(w)
             local rows = {}
+            local heading = DialogUI.titleRow(w, o.title, o.sub)
+            local compact = o.data and max_h and #o.options * px(62) + hOf(heading) + px(20) > max_h
             for index, opt in ipairs(o.options) do
-                table.insert(rows, MenuUI.row(iw, { label = opt.label, sub = opt.sub, radio = opt.selected == true, action = { kind = "pick", index = index } }))
+                local row = { label = opt.label, sub = opt.sub, radio = opt.selected == true, action = { kind = "pick", index = index } }
+                if o.data then
+                    row.data, row.sub_data, row.radio = true, true, nil
+                    if compact then row.h, row.sub, row.s = 40, nil, 14 end
+                end
+                table.insert(rows, MenuUI.row(iw, row))
             end
-            return { DialogUI.titleRow(w, o.title, o.sub), MenuUI.group(w, rows) }
+            return { heading, MenuUI.group(w, rows) }
         end, { pop_w = 420 })
     end
     return DialogUI.open{

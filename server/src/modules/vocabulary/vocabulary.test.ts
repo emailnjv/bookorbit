@@ -11,7 +11,8 @@ import { DB } from '../../db';
 import * as schema from '../../db/schema';
 import type { RequestUser } from '../../common/types/request-user';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
-import { VocabularyRunDto, VocabularyBatchDto, VocabularyCompleteDto } from '../koreader/dto/koreader-vocabulary.dto';
+import { VocabularyWidgetsService } from './vocabulary-widgets.service';
+import { VocabularyWidgetsDto, VocabularyRunDto, VocabularyBatchDto, VocabularyCompleteDto } from '../koreader/dto/koreader-vocabulary.dto';
 import { VocabularyImportService } from './vocabulary-import.service';
 import { VocabularyJobs } from './vocabulary-jobs.service';
 import { VocabularyService } from './vocabulary.service';
@@ -36,6 +37,17 @@ const parse = (metatype: new () => unknown, value: unknown) => pipe.transform(va
 describe('Vocabulary contracts', () => {
   it('accepts the device and browser payloads and denies undeclared data', async () => {
     for (const [type, value] of [
+      [
+        VocabularyWidgetsDto,
+        {
+          ...device,
+          schemaVersion: 1,
+          inbox: true,
+          languages: true,
+          monthStart: 1672531200,
+          lists: [{ kind: 'tag', value: 'drink', seed: '2026-01-02', page: 0, notes: false }],
+        },
+      ],
       [VocabularyRunDto, start],
       [VocabularyBatchDto, batch],
       [VocabularyCompleteDto, finish],
@@ -49,6 +61,14 @@ describe('Vocabulary contracts', () => {
     await expect(parse(VocabularyQueryDto, { archived: 'false', bookId: '7' })).resolves.toMatchObject({ archived: false, bookId: 7 });
     await expect(parse(VocabularyBatchDto, { ...batch, rows: [{ word: 'x', due: 1 }] })).rejects.toThrow();
     await expect(parse(VocabularyEditDto, { revision: 1, term: null })).rejects.toThrow();
+    for (const lists of [
+      [{ kind: 'favorite', userId: 7 }],
+      [{ kind: 'favorite', page: -1 }],
+      [{ kind: 'due' }],
+      Array(9).fill({ kind: 'favorite' }),
+    ]) {
+      await expect(parse(VocabularyWidgetsDto, { ...device, schemaVersion: 1, lists })).rejects.toThrow();
+    }
   });
   it('escapes spreadsheet formulas, delimiters and embedded Markdown', () => {
     const entry = {
@@ -87,6 +107,7 @@ it.skipIf(!url)(
       providers: [
         VocabularyService,
         VocabularyImportService,
+        VocabularyWidgetsService,
         VocabularyRepository,
         VocabularyJobs,
         { provide: DB, useValue: db },
@@ -117,12 +138,36 @@ it.skipIf(!url)(
       const edit = {
         revision: entry.revision,
         definition: 'coffee',
+        favorite: true,
         tags: ['drink'],
         notes: 'private',
         sourceId: entry.sources[0].id,
         bookId: book.id,
       };
       await api.edit(user, entry.id, edit);
+      const widgets = module.get(VocabularyWidgetsService);
+      const panels = {
+        schemaVersion: 1 as const,
+        inbox: true,
+        languages: true,
+        monthStart: 0,
+        lists: [
+          { kind: 'favorite' as const, seed: '2026-01-02' },
+          { kind: 'tag' as const, value: 'drink', notes: true },
+          { kind: 'context' as const },
+          { kind: 'book' as const, value: 'Fixture' },
+        ],
+      };
+      const data = await widgets.read(user, panels);
+      expect(data.inbox).toEqual({ any: 2, undefined: 1, unmatched: 1, unknown: 2, duplicates: 2 });
+      expect(data.languages).toEqual([{ language: '', count: 2, defined: 1, added: 2 }]);
+      expect(data.lists.map((list) => list.total)).toEqual([1, 1, 1, 1]);
+      expect(data.lists[0].rows[0]).toMatchObject({ word: 'café', definition: 'coffee', bookId: book.id });
+      expect(JSON.stringify(data.lists[0])).not.toContain('private');
+      expect(data.lists[1].rows[0].notes).toBe('private');
+      expect(data.lists[2].rows[0].before).toBe('private');
+      expect((await widgets.read(other, panels)).lists[0].rows).toHaveLength(0);
+      await expect(widgets.read({ ...user, permissions: [Permission.KoreaderSync] }, panels)).rejects.toThrow();
       await expect(api.edit(user, entry.id, edit)).rejects.toThrow();
       const { generation: g2 } = await sync.start(user, { ...start, runId: randomUUID() });
       await expect(sync.batch(user, g, batch)).rejects.toThrow();
@@ -170,6 +215,7 @@ it.skipIf(!url)(
         { entryId: entry.id, definition: 'coffee', sources: [{ bookId: book.id, sourceTitle: 'New title' }] },
       ]);
       visible = [];
+      expect((await widgets.read(user, panels)).lists.map((list) => list.total)).toEqual([0, 0, 0, 0]);
       await expect(jobs.download(user, job.id)).rejects.toThrow();
       expect((await api.list(user, filter)).items).toHaveLength(0);
       visible = [library.id];

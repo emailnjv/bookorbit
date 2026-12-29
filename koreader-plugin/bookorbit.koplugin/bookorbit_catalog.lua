@@ -271,6 +271,8 @@ function BookOrbitCatalog:setApi(api)
     if changed then
         self.download_generation = (self.download_generation or 0) + 1
         self.settings.catalog_account_identity = identity
+        self.vocabulary_denied = nil
+        self.vocabulary_local = nil
         self.settings.catalog_dashboard_cache = nil
         self.settings.catalog_dashboard_cache_section = nil
         self.settings.catalog_recent_searches = nil

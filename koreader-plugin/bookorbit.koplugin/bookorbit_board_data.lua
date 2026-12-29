@@ -649,6 +649,8 @@ function BoardData.build(catalog, context, now)
     local body = context.dashboard or {}
     local d = {}
     d.now = now
+    d.rotation = catalog.vocabulary_rotation
+    d.vocabulary_cache = body.boardVocabulary
     d.loading = context.loading == true
     d.unavailable = context.unavailable == true
     d.online = NetworkMgr:isConnected()

@@ -67,6 +67,8 @@ end
 -- replaces in place. Offline the placeholder says the dashboard could not be
 -- loaded, because a connection may never come.
 function CatalogDashboard:initialDashboardContext()
+    self.vocabulary_rotation = math.random(100000, 9999999)
+    self.vocabulary_offsets = {}
     local cached = self:dashboardCache()
     if cached then
         return self:cachedDashboardContext(cached)
@@ -196,8 +198,14 @@ function CatalogDashboard:dashboardRootFetch(opts)
 
         -- The board asks only for the shelves and names its pages show. A
         -- source that failed is left empty rather than failing the dashboard.
-        local sources, names, articles = {}, {}, {}
-        if self.boardSources then sources, names, articles = self:boardSources() end
+        local sources, names, articles, vocabulary = {}, {}, {}
+        if self.boardSources then sources, names, articles, vocabulary = self:boardSources() end
+        if vocabulary and next(vocabulary) then
+            local Remote = require("bookorbit_vocabulary_remote")
+            local data, widget_err = Remote.refresh(self, vocabulary, cached and cached.boardVocabulary, opts)
+            if widget_err == "cancelled" or not requestIsCurrent() then return nil, "cancelled" end
+            body.boardVocabulary = data
+        end
         self.articles_denied = body.articlesAllowed == false
         if not self.articles_denied and articles and next(articles) then
             local pages, article_err = self:fetchArticlePreviews(articles, cached, opts)
@@ -235,6 +243,9 @@ function CatalogDashboard:dashboardRootFetch(opts)
         return self:dashboardContext(body)
     end
 
+    if (err == 401 or err == 403) and cached and cached.boardVocabulary and requestIsCurrent() then
+        require("bookorbit_vocabulary_remote").forget(self)
+    end
     if isDashboardUnsupported(err) then
         if requestIsCurrent() then
             require("bookorbit_toast").show(_("Home needs a newer BookOrbit server. Showing the catalog instead."), { icon = "info", timeout = 4 })

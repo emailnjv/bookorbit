@@ -2,7 +2,8 @@ import { VocabularyOperationInterceptor } from '../../common/interceptors/vocabu
 import { Permission } from '@bookorbit/types';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { VocabularyImportService } from '../vocabulary/vocabulary-import.service';
-import { VocabularyRunDto, VocabularyBatchDto, VocabularyCompleteDto } from './dto/koreader-vocabulary.dto';
+import { VocabularyWidgetsService } from '../vocabulary/vocabulary-widgets.service';
+import { VocabularyWidgetsDto, VocabularyRunDto, VocabularyBatchDto, VocabularyCompleteDto } from './dto/koreader-vocabulary.dto';
 import { Body, Param, ParseIntPipe, Controller, Get, Headers, Post, Res, UseGuards, UseInterceptors } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 
@@ -40,9 +41,17 @@ export class KoreaderPluginController {
     private readonly annotationService: KoreaderPluginAnnotationService,
     private readonly annotationExchangeService: KoreaderAnnotationExchangeService,
     private readonly bookmarkExchangeService: KoreaderBookmarkExchangeService,
+    private readonly widgets: VocabularyWidgetsService,
     private readonly vocabulary: VocabularyImportService,
     private readonly packageService: KoreaderPackageService,
   ) {}
+
+  @Post('vocabulary/widgets')
+  @UseInterceptors(VocabularyOperationInterceptor)
+  @RequirePermission(Permission.KoreaderSync, Permission.Vocabulary)
+  vocabularyWidgets(@CurrentUser() user: RequestUser, @Body() dto: VocabularyWidgetsDto) {
+    return this.widgets.read(user, dto);
+  }
 
   @Post('vocabulary/runs')
   @UseInterceptors(VocabularyOperationInterceptor)

@@ -10,6 +10,7 @@ import { vocabularyEntries as entries } from '../../db/schema';
 import { appConfig } from '../../config/config';
 import type { RequestUser } from '../../common/types/request-user';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
+import { VocabularyWidgetsService } from './vocabulary-widgets.service';
 import { VocabularyRepository } from './vocabulary.repository';
 
 const url = process.env.VOCABULARY_SCALE_URL;
@@ -36,6 +37,7 @@ it.skipIf(!url)(
         const module = await Test.createTestingModule({
           providers: [
             VocabularyRepository,
+            VocabularyWidgetsService,
             { provide: appConfig.KEY, useValue: { vocabularyTools: true } },
             { provide: DB, useValue: tx },
             { provide: LibraryScopeService, useValue: { visibleIds: () => [library.id] } },
@@ -64,6 +66,23 @@ it.skipIf(!url)(
         expect(stats.total).toBe(50000);
         expect(stats.ambiguous).toBe(0);
         expect((await repo.list(access, { q: 'word-49999' })).items).toHaveLength(1);
+        const widgets = module.get(VocabularyWidgetsService);
+        const startedWidgets = Date.now();
+        const dashboard = await widgets.read({ ...owner, isSuperuser: true, permissions: [] } as unknown as RequestUser, {
+          schemaVersion: 1,
+          inbox: true,
+          languages: true,
+          lists: [
+            { kind: 'unknown', seed: '2026-03-09' },
+            { kind: 'unknown', seed: '2026-03-09', page: 1 },
+            { kind: 'book', value: '/fixture/2' },
+          ],
+        });
+        console.info('Vocabulary dashboard time (ms)', Date.now() - startedWidgets);
+        expect(dashboard.inbox?.any).toBe(50000);
+        expect(dashboard.languages?.[0].count).toBe(50000);
+        expect(dashboard.lists.map((page) => page.rows.length)).toEqual([6, 6, 3]);
+        expect(new Set(dashboard.lists.slice(0, 2).flatMap((page) => page.rows.map((row) => row.word))).size).toBe(12);
         await module.close();
         tx.rollback();
       });

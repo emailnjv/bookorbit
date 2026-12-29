@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookorbit.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookorbit/bookorbit/issues\n"
-"POT-Creation-Date: 2026-12-29 06:13+0000\n"
+"POT-Creation-Date: 2026-12-29 07:31+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -638,6 +638,7 @@ msgstr ""
 #: bookorbit_catalog_board.lua bookorbit_catalog_detail.lua
 #: bookorbit_detail_view.lua bookorbit_download_sheet.lua
 #: bookorbit_list_data.lua bookorbit_list_view.lua bookorbit_text_pages.lua
+#: bookorbit_vocabulary_actions.lua
 msgid "%1 of %2"
 msgstr ""
 
@@ -730,7 +731,7 @@ msgid "Saved words on this reader"
 msgstr ""
 
 #: bookorbit_board_edit.lua bookorbit_catalog_board.lua bookorbit_main_menu.lua
-#: bookorbit_vocabulary_sync.lua
+#: bookorbit_vocabulary_actions.lua bookorbit_vocabulary_sync.lua
 msgid "Vocabulary"
 msgstr ""
 
@@ -845,6 +846,7 @@ msgid "Minutes read each day"
 msgstr ""
 
 #: bookorbit_board_edit.lua bookorbit_board_widgets.lua
+#: bookorbit_vocabulary_options.lua
 msgid "This week"
 msgstr ""
 
@@ -1263,6 +1265,54 @@ msgstr ""
 
 #: bookorbit_board_store.lua
 msgid "Insights"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua bookorbit_vocabulary_options.lua
+msgid "Book title"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "No matching reading statistics."
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "%1 vs previous"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "%1 words · %2 total"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "%1 to go"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "Goal reached"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "%1 words · %2 books · %3 min"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "Top book · %1"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "%1 new this month"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "%1 words · %2 defined"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua bookorbit_signin_page.lua
+msgid "Next"
+msgstr ""
+
+#: bookorbit_board_vocabulary.lua
+msgid "Cached"
 msgstr ""
 
 #: bookorbit_board_widgets.lua
@@ -1770,11 +1820,12 @@ msgstr ""
 msgid "%1 left at ~%2 min a day"
 msgstr ""
 
-#: bookorbit_board_widgets.lua bookorbit_vocabulary_sync.lua
+#: bookorbit_board_widgets.lua bookorbit_vocabulary_options.lua
+#: bookorbit_vocabulary_sync.lua
 msgid "On this reader"
 msgstr ""
 
-#: bookorbit_board_widgets.lua
+#: bookorbit_board_widgets.lua bookorbit_vocabulary_options.lua
 msgid "Words"
 msgstr ""
 
@@ -1915,7 +1966,8 @@ msgid "This device"
 msgstr ""
 
 #: bookorbit_book_sheet.lua bookorbit_catalog.lua bookorbit_main_menu.lua
-#: bookorbit_settings_page.lua bookorbit_sync_sheet.lua main.lua
+#: bookorbit_settings_page.lua bookorbit_sync_sheet.lua
+#: bookorbit_vocabulary_options.lua main.lua
 msgid "BookOrbit"
 msgstr ""
 
@@ -2453,11 +2505,11 @@ msgstr ""
 msgid "Two article previews"
 msgstr ""
 
-#: bookorbit_catalog_articles.lua
+#: bookorbit_catalog_articles.lua bookorbit_vocabulary_options.lua
 msgid "Compact"
 msgstr ""
 
-#: bookorbit_catalog_articles.lua
+#: bookorbit_catalog_articles.lua bookorbit_vocabulary_options.lua
 msgid "Detailed"
 msgstr ""
 
@@ -2474,6 +2526,7 @@ msgid "Article filter"
 msgstr ""
 
 #: bookorbit_catalog_articles.lua bookorbit_catalog_dashboard.lua
+#: bookorbit_vocabulary_remote.lua
 msgid "Updating Home…"
 msgstr ""
 
@@ -3084,6 +3137,7 @@ msgid "Any"
 msgstr ""
 
 #: bookorbit_catalog_lists.lua bookorbit_catalog_util.lua
+#: bookorbit_vocabulary_options.lua
 msgid "Author"
 msgstr ""
 
@@ -4940,7 +4994,7 @@ msgstr ""
 msgid "This device has no touchscreen. KOReader's keyboard shortcuts can open BookOrbit: its action is \"BookOrbit: open\"."
 msgstr ""
 
-#: bookorbit_settings_page.lua
+#: bookorbit_settings_page.lua bookorbit_vocabulary_options.lua
 msgid "Change"
 msgstr ""
 
@@ -5325,10 +5379,6 @@ msgid "Your KOReader login, made in BookOrbit on the web: Settings, KOReader."
 msgstr ""
 
 #: bookorbit_signin_page.lua
-msgid "Next"
-msgstr ""
-
-#: bookorbit_signin_page.lua
 msgid "Type the server's address first"
 msgstr ""
 
@@ -5703,6 +5753,294 @@ msgstr ""
 msgid "Update failed: %1"
 msgstr ""
 
+#: bookorbit_vocabulary_actions.lua
+msgid "Vocabulary access denied."
+msgstr ""
+
+#: bookorbit_vocabulary_actions.lua
+msgid "Edit this widget for this account."
+msgstr ""
+
+#: bookorbit_vocabulary_actions.lua
+msgid "Update BookOrbit to use this widget."
+msgstr ""
+
+#: bookorbit_vocabulary_actions.lua
+msgid "Refresh Home while online."
+msgstr ""
+
+#: bookorbit_vocabulary_actions.lua
+msgid "Open a book or pin a title."
+msgstr ""
+
+#: bookorbit_vocabulary_actions.lua
+msgid "Reading statistics needed."
+msgstr ""
+
+#: bookorbit_vocabulary_actions.lua
+msgid "Previous page"
+msgstr ""
+
+#: bookorbit_vocabulary_actions.lua
+msgid "Next page"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "This month"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Last 12 weeks"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "This year"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Last 7 days"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Follow current book"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Pin a book"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Total words"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Latest word"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Most recent"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Words per reading hour"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Words per 100 pages"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "All issues"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Missing definitions"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Unmatched books"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Unknown languages"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Possible duplicates"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Saved definitions"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Starred words"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Tag"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Language code"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Rotate daily"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Shuffle on opening Home"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Different books"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Words with context"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "All languages"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "New this month"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Definition coverage"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Count"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Summary"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Bar chart"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Calendar"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Passage"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Word list"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Ranked bars"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Definition"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Definition and notes"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Progress bar"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Remaining"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Next milestone"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Custom target"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Original passage"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Passage and source"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Vocabulary growth"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Words added over time"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Current book words"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Follow your reading or pin a title"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Vocabulary by book"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Rank titles by words or reading rate"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Vocabulary inbox"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Definitions and sources to check"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Favorite words"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Stars, tags, languages and books"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Vocabulary milestones"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Track a collection target"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Vocabulary by language"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Language totals and definitions"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "In context"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Rediscover a word in its passage"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "This week in words"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Reading time, titles and new words"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Layout"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Enter a valid value."
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Goal"
+msgstr ""
+
+#: bookorbit_vocabulary_options.lua
+msgid "Word order"
+msgstr ""
+
 #: bookorbit_vocabulary_reader.lua
 msgid "Vocabulary is busy. Try again."
 msgstr ""
@@ -5713,6 +6051,14 @@ msgstr ""
 
 #: bookorbit_vocabulary_reader.lua
 msgid "No saved words"
+msgstr ""
+
+#: bookorbit_vocabulary_remote.lua
+msgid "Unknown"
+msgstr ""
+
+#: bookorbit_vocabulary_remote.lua
+msgid "Connect to load more words."
 msgstr ""
 
 #: bookorbit_vocabulary_sync.lua

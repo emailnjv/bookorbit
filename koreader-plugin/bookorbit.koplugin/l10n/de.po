@@ -5878,3 +5878,258 @@ msgstr "Alle Wörter erneut senden"
 
 msgid "Imported / updated / skipped / failed"
 msgstr "Importiert / aktualisiert / übersprungen / fehlgeschlagen"
+
+msgid "Book title"
+msgstr "Buchtitel"
+
+msgid "No matching reading statistics."
+msgstr "Keine passenden Lesestatistiken."
+
+msgid "%1 vs previous"
+msgstr "%1 zum Vorzeitraum"
+
+msgid "%1 words · %2 total"
+msgstr "Wörter %1 · Gesamt %2"
+
+msgid "%1 to go"
+msgstr "Noch %1"
+
+msgid "Goal reached"
+msgstr "Ziel erreicht"
+
+msgid "%1 words · %2 books · %3 min"
+msgstr "Wörter %1 · Bücher %2 · %3 Min."
+
+msgid "Top book · %1"
+msgstr "Spitzenreiter · %1"
+
+msgid "%1 new this month"
+msgstr "%1 neu diesen Monat"
+
+msgid "%1 words · %2 defined"
+msgstr "Wörter %1 · Definiert %2"
+
+msgid "Cached"
+msgstr "Gespeichert"
+
+msgid "Vocabulary access denied."
+msgstr "Kein Zugriff auf den Wortschatz."
+
+msgid "Edit this widget for this account."
+msgstr "Widget für dieses Konto anpassen."
+
+msgid "Update BookOrbit to use this widget."
+msgstr "Für dieses Widget BookOrbit aktualisieren."
+
+msgid "Refresh Home while online."
+msgstr "Startseite online aktualisieren."
+
+msgid "Open a book or pin a title."
+msgstr "Buch öffnen oder anheften."
+
+msgid "Reading statistics needed."
+msgstr "Lesestatistiken erforderlich."
+
+msgid "Previous page"
+msgstr "Vorherige Seite"
+
+msgid "Next page"
+msgstr "Nächste Seite"
+
+msgid "Last 12 weeks"
+msgstr "Letzte 12 Wochen"
+
+msgid "Last 7 days"
+msgstr "Letzte 7 Tage"
+
+msgid "This month"
+msgstr "Dieser Monat"
+
+msgid "This year"
+msgstr "Dieses Jahr"
+
+msgid "Follow current book"
+msgstr "Aktuellem Buch folgen"
+
+msgid "Latest word"
+msgstr "Neuestes Wort"
+
+msgid "Pin a book"
+msgstr "Buch anheften"
+
+msgid "Total words"
+msgstr "Wörter insgesamt"
+
+msgid "Most recent"
+msgstr "Zuletzt hinzugefügt"
+
+msgid "Words per 100 pages"
+msgstr "Wörter pro 100 Seiten"
+
+msgid "Words per reading hour"
+msgstr "Wörter pro Lesestunde"
+
+msgid "All issues"
+msgstr "Alle Probleme"
+
+msgid "Missing definitions"
+msgstr "Fehlende Definitionen"
+
+msgid "Unmatched books"
+msgstr "Nicht zugeordnete Bücher"
+
+msgid "Possible duplicates"
+msgstr "Mögliche Duplikate"
+
+msgid "Saved definitions"
+msgstr "Gespeicherte Definitionen"
+
+msgid "Unknown languages"
+msgstr "Unbekannte Sprachen"
+
+msgid "Language code"
+msgstr "Sprachcode"
+
+msgid "Starred words"
+msgstr "Markierte Wörter"
+
+msgid "Tag"
+msgstr "Schlagwort"
+
+msgid "Different books"
+msgstr "Verschiedene Bücher"
+
+msgid "Rotate daily"
+msgstr "Täglich wechseln"
+
+msgid "Shuffle on opening Home"
+msgstr "Beim Öffnen der Startseite mischen"
+
+msgid "All languages"
+msgstr "Alle Sprachen"
+
+msgid "Words with context"
+msgstr "Wörter mit Kontext"
+
+msgid "Count"
+msgstr "Anzahl"
+
+msgid "Definition coverage"
+msgstr "Anteil mit Definition"
+
+msgid "New this month"
+msgstr "Neu diesen Monat"
+
+msgid "Bar chart"
+msgstr "Balkendiagramm"
+
+msgid "Calendar"
+msgstr "Kalender"
+
+msgid "Summary"
+msgstr "Übersicht"
+
+msgid "Passage"
+msgstr "Textstelle"
+
+msgid "Ranked bars"
+msgstr "Rangliste mit Balken"
+
+msgid "Word list"
+msgstr "Wortliste"
+
+msgid "Definition"
+msgstr "Definition"
+
+msgid "Definition and notes"
+msgstr "Definition und Notizen"
+
+msgid "Progress bar"
+msgstr "Fortschrittsbalken"
+
+msgid "Remaining"
+msgstr "Verbleibend"
+
+msgid "Custom target"
+msgstr "Eigenes Ziel"
+
+msgid "Next milestone"
+msgstr "Nächster Meilenstein"
+
+msgid "Original passage"
+msgstr "Originaltext"
+
+msgid "Passage and source"
+msgstr "Textstelle und Quelle"
+
+msgid "Vocabulary growth"
+msgstr "Wortschatzzuwachs"
+
+msgid "Words added over time"
+msgstr "Neue Wörter im Zeitverlauf"
+
+msgid "Current book words"
+msgstr "Wörter im aktuellen Buch"
+
+msgid "Follow your reading or pin a title"
+msgstr "Aktuelles oder angeheftetes Buch"
+
+msgid "Rank titles by words or reading rate"
+msgstr "Bücher nach Wortzahl oder Leserate sortieren"
+
+msgid "Vocabulary by book"
+msgstr "Wortschatz nach Buch"
+
+msgid "Definitions and sources to check"
+msgstr "Definitionen und Quellen prüfen"
+
+msgid "Vocabulary inbox"
+msgstr "Wortschatz-Eingang"
+
+msgid "Favorite words"
+msgstr "Lieblingswörter"
+
+msgid "Stars, tags, languages and books"
+msgstr "Favoriten, Schlagwörter, Sprachen und Bücher"
+
+msgid "Track a collection target"
+msgstr "Sammlungsziel verfolgen"
+
+msgid "Vocabulary milestones"
+msgstr "Wortschatzziele"
+
+msgid "Language totals and definitions"
+msgstr "Wörter und Definitionen je Sprache"
+
+msgid "Vocabulary by language"
+msgstr "Wortschatz nach Sprache"
+
+msgid "In context"
+msgstr "Im Kontext"
+
+msgid "Rediscover a word in its passage"
+msgstr "Wort im Originaltext wiederfinden"
+
+msgid "Reading time, titles and new words"
+msgstr "Lesezeit, Titel und neue Wörter"
+
+msgid "This week in words"
+msgstr "Wörter der Woche"
+
+msgid "Layout"
+msgstr "Layout"
+
+msgid "Enter a valid value."
+msgstr "Gültigen Wert eingeben."
+
+msgid "Goal"
+msgstr "Ziel"
+
+msgid "Word order"
+msgstr "Wortreihenfolge"
+
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgid "Connect to load more words."
+msgstr "Zum Laden weiterer Wörter verbinden."

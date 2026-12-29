@@ -38,6 +38,7 @@ const SERVER_CAPABILITIES: readonly KoreaderPluginCapability[] = [
   'annotationPendingBooks',
   'catalogBooksQuery',
   'vocabularySyncV1',
+  'vocabularyWidgetsV1',
   'catalogArticles',
 ];
 

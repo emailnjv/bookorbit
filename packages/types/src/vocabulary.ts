@@ -192,3 +192,50 @@ export interface VocabularyExport {
   notes: boolean;
   context: boolean;
 }
+
+export const VOCABULARY_WIDGET_LISTS = [
+  "favorite",
+  "tag",
+  "book",
+  "author",
+  "language",
+  "context",
+  "undefined",
+  "unknown",
+  "unmatched",
+  "duplicates",
+  "defined",
+] as const;
+export interface VocabularyWidgetList {
+  kind: (typeof VOCABULARY_WIDGET_LISTS)[number];
+  value?: string;
+  seed?: string;
+  notes?: boolean;
+  page?: number;
+}
+export interface VocabularyWidgetsRequest {
+  schemaVersion: 1;
+  inbox?: boolean;
+  languages?: boolean;
+  monthStart?: number;
+  lists?: VocabularyWidgetList[];
+}
+export interface VocabularyWidgetWord {
+  word: string;
+  definition: string;
+  provider: string;
+  language: string;
+  notes?: string;
+  sourceTitle?: string;
+  bookId?: number;
+  author?: string;
+  before?: string;
+  after?: string;
+  selectedText?: string;
+}
+export interface VocabularyWidgetsResponse {
+  schemaVersion: 1;
+  inbox?: Record<"undefined" | "unmatched" | "unknown" | "duplicates" | "any", number>;
+  languages?: { language: string; count: number; defined: number; added: number }[];
+  lists: { rows: VocabularyWidgetWord[]; total: number; defined: number; added: number }[];
+}

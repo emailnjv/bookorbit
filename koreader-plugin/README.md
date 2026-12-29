@@ -1,6 +1,6 @@
 # BookOrbit Sync plugin for KOReader
 
-The [Vocabulary Builder guide](../docs/VOCABULARY.md) covers importing saved words, the offline widget, privacy controls and exports.
+The [Vocabulary Builder guide](../docs/VOCABULARY.md) covers importing saved words, privacy controls and exports. In **Customize → Add widget → Vocabulary**, choose a [Home widget and size](../docs/VOCABULARY.md#koreader-home-widgets) for local reading statistics, saved passages, milestones or your BookOrbit collection.
 
 Syncs your KOReader reading life into BookOrbit:
 

@@ -3,7 +3,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import {
-  Permission,
   type VocabularyImportStart,
   type VocabularyBatch,
   type VocabularyComplete,
@@ -14,7 +13,7 @@ import { DB } from '../../db';
 import type * as schema from '../../db/schema';
 import { vocabularyEntries as entries, vocabularySources as sources, vocabularyDevices as devices, vocabularyImports as runs } from '../../db/schema';
 import type { RequestUser } from '../../common/types/request-user';
-import { vocabularyKey } from './vocabulary.utils';
+import { requireVocabularySync, vocabularyKey } from './vocabulary.utils';
 type Database = NodePgDatabase<typeof schema>;
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Device = { deviceId: string };
@@ -23,9 +22,7 @@ type Batch = Device & VocabularyBatch;
 type Finish = Device & VocabularyComplete;
 const limits = { maxRows: 100, maxBytes: 262144 };
 function access(user: RequestUser, deviceId: string) {
-  if (user.permissions.includes(Permission.DemoRestricted)) throw new ForbiddenException('Demo account');
-  if (!user.isSuperuser && (!user.permissions.includes(Permission.Vocabulary) || !user.permissions.includes(Permission.KoreaderSync)))
-    throw new ForbiddenException('Vocabulary sync is disabled');
+  requireVocabularySync(user);
   return and(eq(devices.userId, user.id), eq(devices.deviceId, deviceId));
 }
 function receipt(run: typeof runs.$inferSelect): VocabularyReceipt {

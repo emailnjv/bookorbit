@@ -5994,3 +5994,258 @@ msgstr "Отправить все слова заново"
 
 msgid "Imported / updated / skipped / failed"
 msgstr "Импортировано / обновлено / пропущено / ошибки"
+
+msgid "Book title"
+msgstr "Название книги"
+
+msgid "No matching reading statistics."
+msgstr "Нет подходящей статистики чтения."
+
+msgid "%1 vs previous"
+msgstr "%1 к прошлому периоду"
+
+msgid "%1 words · %2 total"
+msgstr "Слов %1 · Всего %2"
+
+msgid "%1 to go"
+msgstr "Осталось %1"
+
+msgid "Goal reached"
+msgstr "Цель достигнута"
+
+msgid "%1 words · %2 books · %3 min"
+msgstr "Слов %1 · Книг %2 · %3 мин"
+
+msgid "Top book · %1"
+msgstr "Книга-лидер · %1"
+
+msgid "%1 new this month"
+msgstr "За месяц добавлено %1"
+
+msgid "%1 words · %2 defined"
+msgstr "Слов %1 · С толкованием %2"
+
+msgid "Cached"
+msgstr "Из кеша"
+
+msgid "Vocabulary access denied."
+msgstr "Нет доступа к словарю."
+
+msgid "Edit this widget for this account."
+msgstr "Настройте виджет для этой учётной записи."
+
+msgid "Update BookOrbit to use this widget."
+msgstr "Обновите BookOrbit для работы виджета."
+
+msgid "Refresh Home while online."
+msgstr "Обновите главную страницу при подключении к сети."
+
+msgid "Open a book or pin a title."
+msgstr "Откройте или закрепите книгу."
+
+msgid "Reading statistics needed."
+msgstr "Нужна статистика чтения."
+
+msgid "Previous page"
+msgstr "Предыдущая страница"
+
+msgid "Next page"
+msgstr "Следующая страница"
+
+msgid "Last 12 weeks"
+msgstr "Последние 12 недель"
+
+msgid "Last 7 days"
+msgstr "Последние 7 дней"
+
+msgid "This month"
+msgstr "Этот месяц"
+
+msgid "This year"
+msgstr "Этот год"
+
+msgid "Follow current book"
+msgstr "Следовать за текущей книгой"
+
+msgid "Latest word"
+msgstr "Последнее слово"
+
+msgid "Pin a book"
+msgstr "Закрепить книгу"
+
+msgid "Total words"
+msgstr "Всего слов"
+
+msgid "Most recent"
+msgstr "Недавние"
+
+msgid "Words per 100 pages"
+msgstr "Слов на 100 страниц"
+
+msgid "Words per reading hour"
+msgstr "Слов за час чтения"
+
+msgid "All issues"
+msgstr "Все проблемы"
+
+msgid "Missing definitions"
+msgstr "Без толкования"
+
+msgid "Unmatched books"
+msgstr "Без привязки к книге"
+
+msgid "Possible duplicates"
+msgstr "Возможные дубликаты"
+
+msgid "Saved definitions"
+msgstr "Сохранённые толкования"
+
+msgid "Unknown languages"
+msgstr "Неизвестные языки"
+
+msgid "Language code"
+msgstr "Код языка"
+
+msgid "Starred words"
+msgstr "Избранные слова"
+
+msgid "Tag"
+msgstr "Метка"
+
+msgid "Different books"
+msgstr "Разные книги"
+
+msgid "Rotate daily"
+msgstr "Менять ежедневно"
+
+msgid "Shuffle on opening Home"
+msgstr "Перемешивать при открытии главной"
+
+msgid "All languages"
+msgstr "Все языки"
+
+msgid "Words with context"
+msgstr "Слова с контекстом"
+
+msgid "Count"
+msgstr "Количество"
+
+msgid "Definition coverage"
+msgstr "Доля слов с толкованием"
+
+msgid "New this month"
+msgstr "Новые за месяц"
+
+msgid "Bar chart"
+msgstr "Столбчатая диаграмма"
+
+msgid "Calendar"
+msgstr "Календарь"
+
+msgid "Summary"
+msgstr "Сводка"
+
+msgid "Passage"
+msgstr "Отрывок"
+
+msgid "Ranked bars"
+msgstr "Рейтинг с полосами"
+
+msgid "Word list"
+msgstr "Список слов"
+
+msgid "Definition"
+msgstr "Толкование"
+
+msgid "Definition and notes"
+msgstr "Толкование и заметки"
+
+msgid "Progress bar"
+msgstr "Индикатор прогресса"
+
+msgid "Remaining"
+msgstr "Осталось"
+
+msgid "Custom target"
+msgstr "Своя цель"
+
+msgid "Next milestone"
+msgstr "Следующая цель"
+
+msgid "Original passage"
+msgstr "Исходный отрывок"
+
+msgid "Passage and source"
+msgstr "Отрывок и источник"
+
+msgid "Vocabulary growth"
+msgstr "Рост словаря"
+
+msgid "Words added over time"
+msgstr "Добавление слов по периодам"
+
+msgid "Current book words"
+msgstr "Слова из текущей книги"
+
+msgid "Follow your reading or pin a title"
+msgstr "Текущая или закреплённая книга"
+
+msgid "Rank titles by words or reading rate"
+msgstr "Книги по числу слов или темпу чтения"
+
+msgid "Vocabulary by book"
+msgstr "Слова по книгам"
+
+msgid "Definitions and sources to check"
+msgstr "Проверка толкований и источников"
+
+msgid "Vocabulary inbox"
+msgstr "Входящие слова"
+
+msgid "Favorite words"
+msgstr "Избранные слова"
+
+msgid "Stars, tags, languages and books"
+msgstr "Избранное, метки, языки и книги"
+
+msgid "Track a collection target"
+msgstr "Прогресс пополнения словаря"
+
+msgid "Vocabulary milestones"
+msgstr "Цели словаря"
+
+msgid "Language totals and definitions"
+msgstr "Число слов и толкований по языкам"
+
+msgid "Vocabulary by language"
+msgstr "Слова по языкам"
+
+msgid "In context"
+msgstr "В контексте"
+
+msgid "Rediscover a word in its passage"
+msgstr "Слово в исходном отрывке"
+
+msgid "Reading time, titles and new words"
+msgstr "Время чтения, книги и новые слова"
+
+msgid "This week in words"
+msgstr "Неделя в словах"
+
+msgid "Layout"
+msgstr "Макет"
+
+msgid "Enter a valid value."
+msgstr "Введите допустимое значение."
+
+msgid "Goal"
+msgstr "Цель"
+
+msgid "Word order"
+msgstr "Порядок слов"
+
+msgid "Unknown"
+msgstr "Неизвестно"
+
+msgid "Connect to load more words."
+msgstr "Подключитесь к сети, чтобы загрузить ещё слова."
