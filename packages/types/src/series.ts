@@ -1,15 +1,7 @@
 import type { BooksPage } from "./book";
-import type {
-  BookIssue,
-  IssueDate,
-  IssueNameAnswer,
-  IssueNameFields,
-  IssueNameShape,
-  IssueNameTwoWay,
-  IssueNaming,
-  SeriesKind,
-} from "./periodical";
+import type { BookIssue, IssueDate, IssueNameAnswer, IssueNameFields, IssueNameShape, IssueNameTwoWay, IssueNaming, SeriesKind } from "./periodical";
 import type { SeriesIndex } from "./series-index";
+import type { SortTextSource } from "./title-order";
 import type { SeriesUnit, SeriesUnitCounts } from "./series-unit";
 
 export const SERIES_BOOK_SORTS = ["seriesIndex", "title", "addedAt", "publishedDate"] as const;
@@ -19,12 +11,18 @@ export type SeriesVolumeStatus = "read" | "reading" | "unread" | "missing";
 
 /**
  * One position on a series' volume ladder. A `missing` slot is a number the series should
- * have and the library does not; every other slot has a book behind it. Slots with no usable
- * index sit at the end with `index: null`. The ladder holds volumes and unclassified books only;
- * chapters and issues are counted in `SeriesSummary.unitCounts`.
+ * have and the library does not; every other slot has a book behind it. Slots come in series order:
+ * a book numbered between two whole numbers, such as 3.1, sits between them with `index: null` and
+ * its number in `seriesIndex`, and books with no number follow the numbered ones. The ladder holds
+ * volumes and unclassified books only; chapters and issues are counted in `SeriesSummary.unitCounts`.
  */
 export type SeriesVolumeSlot = {
   index: number | null;
+  /**
+   * The number of a book that has one `index` cannot hold. Text, because 5.10 and 5.1 are different
+   * positions. Absent from every other slot, and from older servers, which put these books last.
+   */
+  seriesIndex?: SeriesIndex;
   /**
    * The run a chapter or issue slot belongs to, in a series whose numbers restart in each volume.
    * Absent from servers without `series-runs`.
@@ -276,6 +274,14 @@ export type SeriesPage = {
 export type SeriesDetail = {
   id: number;
   name: string;
+  /** The text Library Order files the series under. Absent from servers without `title-sorting`. */
+  sortName?: string;
+  /** Where `sortName` came from. Absent from servers without `title-sorting`. */
+  sortNameSource?: SortTextSource;
+  /** The language whose article rules generated `sortName`, set only while the source is automatic and a language has rules. */
+  sortNameLanguage?: string | null;
+  /** Whether the reader may edit the shared Sort Name across all libraries containing the series. */
+  canEditSortName?: boolean;
   bookCount: number;
   /** Books counted once per work: linked editions count as one. Absent from servers without `book-editions`. */
   workCount?: number;

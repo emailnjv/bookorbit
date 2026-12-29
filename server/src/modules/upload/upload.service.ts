@@ -43,7 +43,6 @@ import { resolveExistingPathSpelling } from '../../common/utils/path-identity.ut
 import { resolveSingleFileBookPath } from '../../common/utils/book-path.utils';
 import { inspectEpubMediaOverlayFields, mediaOverlayCapabilityFromFields } from '../reader/epub/epub-media-overlay-capability';
 import { PathPolicyService } from '../path/path-policy.service';
-import { FORMATS_WITH_UNBOUNDED_METADATA_READS, MAX_BUFFERED_METADATA_BYTES } from '../../common/constants/upload.constants';
 import { UploadDestinationExistsError } from './upload-storage.service';
 import { uploadError } from './upload-errors';
 
@@ -130,7 +129,7 @@ export class UploadService {
     );
 
     const library = await this.findLibraryOrFail(libraryId);
-    await this.libraryService.verifyAccess(user, libraryId);
+    await this.libraryService.verifyAccessLevel(user, libraryId, 'editor');
     using _write = libraryFilePolicy.beginWrite(libraryId, library.readOnly);
 
     const folder = await this.resolveFolder(libraryId, folderId);
@@ -235,7 +234,7 @@ export class UploadService {
 
     if (!bookRow) throw new NotFoundException(`Book ${bookId} not found`);
 
-    await this.libraryService.verifyAccess(user, bookRow.libraryId);
+    await this.libraryService.verifyAccessLevel(user, bookRow.libraryId, 'editor');
     using _write = libraryFilePolicy.beginWrite(bookRow.libraryId, bookRow.readOnly);
 
     if (bookRow.organizationMode === 'book_per_file') {
@@ -551,8 +550,6 @@ export class UploadService {
     const startedAt = Date.now();
 
     try {
-      const fileSize = (await stat(tempPath)).size;
-      if (FORMATS_WITH_UNBOUNDED_METADATA_READS.has(format) && fileSize > MAX_BUFFERED_METADATA_BYTES) return fallback;
       let parsed: (PatternTokenMetadata & { authors: { name: string }[]; narrators?: string[] }) | null = null;
 
       if (format === 'epub') {
@@ -624,12 +621,6 @@ export class UploadService {
   }
 
   private logPdfPatternTokenWarning(warning: PdfParseWarning): void {
-    if (warning.code === 'buffered-large-pdf') {
-      this.logger.warn(
-        `[upload.pattern_tokens_pdf] [end] path="${warning.absolutePath}" code=${warning.code} sizeBytes=${warning.sizeBytes ?? 0} thresholdBytes=${warning.thresholdBytes ?? 0} - large pdf buffered in memory`,
-      );
-      return;
-    }
     this.logger.warn(
       `[upload.pattern_tokens_pdf] [fail] path="${warning.absolutePath}" code=${warning.code} errorClass=${warning.errorClass} error="${warning.errorMessage}" - pdf token extraction warning emitted`,
     );

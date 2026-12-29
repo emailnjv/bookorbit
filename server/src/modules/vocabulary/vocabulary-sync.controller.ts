@@ -5,7 +5,7 @@ import { ForbidPermission } from '../../common/decorators/forbid-permission.deco
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
 import { VocabularyOperationInterceptor } from '../../common/interceptors/vocabulary-operation.interceptor';
 import type { RequestUser } from '../../common/types/request-user';
-import { VocabularyStatusDto, VocabularySyncDto } from './dto/vocabulary.dto';
+import { VocabularyDayDto, VocabularyStatusDto, VocabularySyncDto } from './dto/vocabulary.dto';
 import { VocabularySyncService } from './vocabulary-sync.service';
 
 @Controller('vocabulary/sync')
@@ -14,6 +14,11 @@ import { VocabularySyncService } from './vocabulary-sync.service';
 @ForbidPermission(Permission.DemoRestricted, 'Vocabulary is unavailable for demo accounts')
 export class VocabularySyncController {
   constructor(private readonly sync: VocabularySyncService) {}
+
+  @Get('day')
+  day(@CurrentUser() user: RequestUser, @Query() query: VocabularyDayDto) {
+    return this.sync.day(user, query);
+  }
 
   @Get('entries')
   entries(@CurrentUser() user: RequestUser, @Query() query: VocabularySyncDto) {

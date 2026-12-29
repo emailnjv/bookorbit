@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 import type { BookRequestDownloadRow } from '../src/db/schema';
+import { BookRequestEventsService } from '../src/modules/book-request/book-request-events.service';
 import { BookRequestGateway } from '../src/modules/book-request/book-request.gateway';
 import { BookRequestRepository } from '../src/modules/book-request/book-request.repository';
 import { QbittorrentAdapter } from '../src/modules/book-request/download-clients/adapters/qbittorrent.adapter';
@@ -16,6 +17,7 @@ import { DownloadClientRegistry } from '../src/modules/book-request/download-cli
 import { BookRequestDownloadRepository } from '../src/modules/book-request/fulfillment/book-request-download.repository';
 import { DirectDownloadService } from '../src/modules/book-request/fulfillment/direct-download.service';
 import { DownloadMonitorService } from '../src/modules/book-request/fulfillment/download-monitor.service';
+import { DownloadRemovalService } from '../src/modules/book-request/fulfillment/download-removal.service';
 import { RequestFulfillmentService } from '../src/modules/book-request/fulfillment/request-fulfillment.service';
 import { RequestImportService } from '../src/modules/book-request/fulfillment/request-import.service';
 import { infoHashFromMagnet } from '../src/modules/book-request/fulfillment/torrent.utils';
@@ -186,6 +188,7 @@ describe.skipIf(process.env.BO_REPRO_1318 !== '1')('issue 1318 against real qBit
     const importDownload = vi.fn().mockResolvedValue(true);
     const monitorModule = await Test.createTestingModule({
       providers: [
+        BookRequestEventsService,
         DownloadMonitorService,
         {
           provide: BookRequestDownloadRepository,
@@ -204,6 +207,7 @@ describe.skipIf(process.env.BO_REPRO_1318 !== '1')('issue 1318 against real qBit
         { provide: DownloadClientConfigService, useValue: { resolveConfig: vi.fn().mockResolvedValue(config) } },
         { provide: DownloadClientRegistry, useValue: { require: vi.fn().mockReturnValue(adapter) } },
         { provide: DirectDownloadService, useValue: {} },
+        { provide: DownloadRemovalService, useValue: { cleanupStagedClientDownload: vi.fn() } },
         { provide: RequestImportService, useValue: { importDownload } },
         { provide: RequestFulfillmentService, useValue: { failDownload } },
         { provide: BookRequestGateway, useValue: { emitProgress: vi.fn() } },

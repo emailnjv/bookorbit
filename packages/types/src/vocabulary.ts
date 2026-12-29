@@ -267,3 +267,12 @@ export interface VocabularySyncStatus {
   accountId: string;
   entries: ({ entryId: string; state: "active" | "archived" | "removed"; revision: number } | { entryId: string; state: "unavailable" })[];
 }
+
+export interface VocabularyDaySummary {
+  /** Only included when a detail page was requested. */
+  items?: { word: string; language: string }[];
+  nextPage?: number;
+  day: string;
+  timezone: string;
+  count: number;
+}

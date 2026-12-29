@@ -164,6 +164,11 @@ it.skipIf(!url)(
       await api.edit(user, entry.id, edit);
       const read = module.get(VocabularySyncController);
       const first = await read.entries(user, { summary: true, limit: 1 });
+      const observed = first.entries[0].firstSeenAt.slice(0, 10);
+      const summary = await read.day({ ...user, settings: { ...user.settings, timezone: 'UTC' } }, { day: observed });
+      expect(Object.keys(summary).sort()).toEqual(['count', 'day', 'timezone']);
+      expect(summary.count).toBeGreaterThan(0);
+      expect((await read.day(other, { day: observed })).count).toBe(0);
       const second = await read.entries(user, { cursor: first.nextCursor!, limit: 1 });
       expect(second.nextCursor).toBeNull();
       expect(first.entries[0].entryId).not.toBe(second.entries[0].entryId);

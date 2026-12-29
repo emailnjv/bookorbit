@@ -276,7 +276,8 @@ export type GroupRule = {
  *
  * Most fields map directly to `book_metadata` columns. The exceptions:
  * - `author` - sorts by first author's `sort_name` via `book_authors` → `authors` join
- * - `fileSize` - fetched from `book_files.size_bytes` for the primary file (correlated subquery)
+ * - `fileSize` - sum of `book_files.size_bytes` over every file of the book (correlated subquery); the `fileSize` rule
+ *   field still reads the primary file only
  * - `readProgress` - aggregated from `reading_progress.percentage` (per-user, correlated subquery)
  * - `readStatus` - from `user_book_status.status` (per-user, correlated subquery)
  * - `lastReadAt` - latest session start or saved reading progress across all files (per-user, correlated subquery)
@@ -470,6 +471,21 @@ export type BookQuery = {
    */
   randomSeed?: number;
 };
+
+/**
+ * What names the books of a page that lists its own, so a request can act on everything the page
+ * shows. A library needs none: a `libraryId` beside the query already names it.
+ */
+export type BookListingRef =
+  | { kind: "smartScope"; id: number }
+  | { kind: "collection"; id: number }
+  | { kind: "genre"; id: number; libraryId?: number }
+  | { kind: "tag"; id: number; libraryId?: number }
+  | { kind: "statistics"; lens: string; libraryIds?: number[] };
+
+export type BookListingKind = BookListingRef["kind"];
+
+export const BOOK_LISTING_KINDS = ["smartScope", "collection", "genre", "tag", "statistics"] as const satisfies readonly BookListingKind[];
 
 /** Upper bound for `BookQuery.randomSeed`, chosen so the seed always fits a signed 32-bit int. */
 export const MAX_RANDOM_SORT_SEED = 2_147_483_647;

@@ -121,3 +121,16 @@ export class VocabularySyncDto extends PartialType(VocabularyStatusDto) {
   @optional() @csv() @IsArray() @ArrayMaxSize(100) @Matches(/^[1-9][0-9]{0,9}$/, { each: true }) books?: string[];
   @optional() @IsIn(['koreader', 'web']) origin?: 'koreader' | 'web';
 }
+
+export class VocabularyDayDto {
+  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  day!: string;
+
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  @MaxLength(64)
+  fallbackLanguage?: string;
+
+  @optional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) page?: number;
+}

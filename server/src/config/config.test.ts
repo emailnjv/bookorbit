@@ -54,6 +54,9 @@ describe('config', () => {
 
   it('uses app defaults, including local-build fallback version', () => {
     expect(appConfig()).toEqual({
+      vocabularyTools: true,
+      wallabagKey: undefined,
+      wallabagPrivateUrl: undefined,
       nodeEnv: 'development',
       host: '0.0.0.0',
       appUrl: 'http://localhost:6263',
@@ -84,6 +87,9 @@ describe('config', () => {
     process.env.METADATA_PROVIDER_DIRECTORY_URL = ' OFF ';
 
     expect(appConfig()).toEqual({
+      vocabularyTools: true,
+      wallabagKey: undefined,
+      wallabagPrivateUrl: undefined,
       nodeEnv: 'production',
       host: '127.0.0.1',
       appUrl: 'https://bookorbit.local',
@@ -123,6 +129,7 @@ describe('config', () => {
       setupBootstrapToken: '',
       refreshRotationGraceMs: 30_000,
       passwordLoginEnabled: true,
+      publicDemo: false,
     });
     expect(emailConfig().encryptionKey).toBe('');
     expect(migrationConfig()).toEqual({ encryptionKey: '', importRoot: undefined });

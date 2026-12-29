@@ -9,6 +9,7 @@ import BookCoverStack from '../../details/BookCoverStack.vue'
 import BookCoverLightbox from '@/features/book/components/BookCoverLightbox.vue'
 import ReadAloudInviteChip from '@/features/read-aloud/components/ReadAloudInviteChip.vue'
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
+import PersonalRatingStars from '@/features/book/components/PersonalRatingStars.vue'
 import { useDisplaySettings } from '@/composables/useDisplaySettings'
 import { useProviderLinkSettings } from '@/features/book/composables/useProviderLinkSettings'
 
@@ -735,15 +736,16 @@ describe('DetailsTab cover surface', () => {
     expect(tooltips.some((t) => t.includes('4.3 / 5') && t.includes('12,345'))).toBe(true)
   })
 
-  it('adds no CAWPILE chip and leaves the phone hero as it was while the setting is off', async () => {
+  it('keeps the compact personal stars interactive while CAWPILE is off', async () => {
     const wrapper = mountDetails(makeBook({ rating: 4 }))
     await flushPromises()
 
+    const row = wrapper.get('[data-test="compact-rating-row"]')
+    expect(row.getComponent(PersonalRatingStars).props()).toMatchObject({ rating: 4, interactive: true })
     expect(wrapper.findAllComponents(CawpileRatingControl)).toHaveLength(0)
-    expect(wrapper.find('[data-test="compact-rating-row"]').exists()).toBe(false)
   })
 
-  it('puts the chip beside the stars, adds the phone rating row, and saves through the book route', async () => {
+  it('puts the CAWPILE chip beside the compact stars and saves through the book route', async () => {
     mocks.user.value.settings.cawpileRatings = true
     const cawpile = { variant: 'fiction' as const, scores: { c: 9, a: 8, w: 9, p: 7, i: 8, l: 8, e: 10 }, score: 8.4 }
     const saved = makeBook({ rating: 4, cawpile })
@@ -754,12 +756,12 @@ describe('DetailsTab cover surface', () => {
     await flushPromises()
 
     const row = wrapper.get('[data-test="compact-rating-row"]')
-    expect(row.findComponent({ name: 'PersonalRatingStars' }).exists()).toBe(true)
-    const controls = wrapper.findAllComponents(CawpileRatingControl)
-    expect(controls).toHaveLength(2)
-    expect(controls[0]!.props()).toMatchObject({ cawpile: null, stars: 2, readonly: false })
+    expect(row.getComponent(PersonalRatingStars).props('rating')).toBe(2)
+    const control = row.getComponent(CawpileRatingControl)
+    expect(wrapper.findAllComponents(CawpileRatingControl)).toHaveLength(2)
+    expect(control.props()).toMatchObject({ cawpile: null, stars: 2, readonly: false })
 
-    await expect(controls[0]!.props('persist')({ variant: 'fiction', scores: cawpile.scores })).resolves.toBe(true)
+    await expect(control.props('persist')({ variant: 'fiction', scores: cawpile.scores })).resolves.toBe(true)
     await flushPromises()
 
     expect(mocks.api).toHaveBeenCalledWith('/api/v1/books/12/cawpile', expect.objectContaining({ method: 'PUT' }))
@@ -1335,6 +1337,67 @@ describe('DetailsTab cover surface', () => {
       expect(wrapper.findComponent(ReadAloudInviteChip).exists()).toBe(false)
       expect(wrapper.find('[data-test="read-aloud-sync-create"]').exists()).toBe(false)
       expect(wrapper.find('[data-test="read-aloud-sync"]').exists()).toBe(false)
+    })
+
+    describe('progress sync from saved timings', () => {
+      const plainEpub = { ...epub, id: 103, absolutePath: '/books/other.epub', filename: 'other.epub' }
+      const saved = (overrides: Partial<BookDetail['readAloudSync']> = {}): BookDetail['readAloudSync'] => ({
+        mode: 'auto',
+        state: 'enabled',
+        unavailableReason: null,
+        overlayFileId: null,
+        audioDurationSeconds: 3600,
+        overlayDurationSeconds: null,
+        durationDifferenceSeconds: null,
+        durationDifferenceRatio: null,
+        koreaderDownloadAvailable: false,
+        source: 'alignment',
+        ...overrides,
+      })
+      const mountSynced = async (readAloudSync: BookDetail['readAloudSync'], capability: Record<string, unknown>) => {
+        answerCapability(capability)
+        const wrapper = mountDetails(makeBook({ files: [epub, plainEpub, m4b], readAloudSync }))
+        await flushPromises()
+        return wrapper
+      }
+
+      it('shows the book as synced, and can be turned off, without a read-aloud EPUB', async () => {
+        const wrapper = await mountSynced(saved(), { ...canCreate, alignedAt: '2026-11-20T12:00:00.000Z' })
+        expect(wrapper.get('[data-test="read-aloud-sync-trigger"]').text()).toBe('Synced')
+        expect(wrapper.find('[data-test="read-aloud-sync-toggle"]').exists()).toBe(true)
+        expect(wrapper.findComponent(ReadAloudInviteChip).exists()).toBe(false)
+      })
+
+      it('says a source changed and offers to set it up again, never claiming the EPUB copies are in sync', async () => {
+        const stale = saved({ state: 'unavailable', unavailableReason: 'source_changed' })
+        const wrapper = await mountSynced(stale, { ...canCreate, alignedAt: null })
+        const panel = wrapper.get('[data-test="read-aloud-sync"]')
+        expect(wrapper.get('[data-test="read-aloud-sync-trigger"]').text()).toBe('Sync issue')
+        expect(panel.text()).toContain('The ebook or the audiobook changed after they were matched')
+        expect(panel.text()).not.toContain('EPUB copies')
+
+        const again = wrapper.get('[data-test="read-aloud-sync-create"]')
+        expect(again.text()).toBe('Set up again')
+        await again.trigger('click')
+        expect(mocks.push).toHaveBeenLastCalledWith({ ...createRoute, query: { tab: 'files', readAloud: 'sync' } })
+        expect(wrapper.findComponent(ReadAloudInviteChip).exists()).toBe(false)
+      })
+
+      it('leaves the reason without a button for someone who cannot set it up again', async () => {
+        const offline = { ...canCreate, eligible: false, reason: 'worker_unavailable' }
+        const wrapper = await mountSynced(saved({ state: 'unavailable', unavailableReason: 'source_changed' }), offline)
+        expect(wrapper.find('[data-test="read-aloud-sync-create"]').exists()).toBe(false)
+        expect(wrapper.get('[data-test="read-aloud-sync"]').text()).toContain('changed after they were matched')
+      })
+
+      it('offers a read-aloud without a new file where the library takes none', async () => {
+        answerCapability({ ...canCreate, eligible: false, reason: 'library_read_only', syncOnly: { eligible: true, reason: null } })
+        const wrapper = mountDetails(makeBook({ files: [epub, m4b] }))
+        await flushPromises()
+        expect(wrapper.getComponent(ReadAloudInviteChip).props('syncOnly')).toBe(true)
+        expect(wrapper.get('[data-test="read-aloud-sync-create"]').text()).toBe('Set up read-aloud')
+        expect(wrapper.get('[data-test="read-aloud-sync"]').text()).toContain('Nothing links the audiobook and the text yet.')
+      })
     })
 
     it('does not ask, or offer, without the permission', async () => {

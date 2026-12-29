@@ -8,7 +8,7 @@ import { blankWord, toFilter, range, root } from './vocabulary'
 
 const state = vi.hoisted(() => ({ allowed: true }))
 vi.mock('@/features/auth/composables/usePermissions', () => ({ usePermissions: () => ({ hasPermission: () => state.allowed }) }))
-vi.mock('@/lib/api', () => ({ api: vi.fn() }))
+vi.mock('@/lib/api', () => ({ api: vi.fn<typeof api>() }))
 enableAutoUnmount(afterEach)
 const word = { ...blankWord('running', 'en'), id: 'a', revision: 2, firstSeenAt: new Date().toISOString(), sources: [] }
 const stats = {
@@ -45,7 +45,7 @@ async function view(path = '/vocabulary') {
   await flushPromises()
   const click = async (text: string) => {
     const button = wrapper.findAll('button').find((b) => b.text().includes(text))
-    expect(button, 'missing button ' + text).toBeDefined()
+    expect(button).toBeDefined()
     await button!.trigger('click')
     await flushPromises()
   }

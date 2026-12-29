@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import type { Locale } from '@bookorbit/types'
 import { i18n } from '@/i18n'
+import { withClockFormat } from './clock-format'
 
 const numberFormatters = new Map<string, Intl.NumberFormat>()
 const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
@@ -49,8 +50,7 @@ export function formatCompactNumber(value: number): string {
 }
 
 /** Joins values into a locale-aware list: "Audiobooks, Comics, Novels" in English. */
-function listFormatter(options: Intl.ListFormatOptions): Intl.ListFormat {
-  const locale = activeLocale()
+function listFormatter(options: Intl.ListFormatOptions, locale: Locale = activeLocale()): Intl.ListFormat {
   const key = formatterKey(locale, options)
   let formatter = listFormatters.get(key)
   if (!formatter) {
@@ -64,9 +64,9 @@ export function formatList(values: string[]): string {
   return listFormatter({ style: 'short', type: 'unit' }).format(values)
 }
 
-/** A sentence-style list: "A, B and C" in English. */
-export function formatConjunctionList(values: string[]): string {
-  return listFormatter({ style: 'long', type: 'conjunction' }).format(values)
+/** A sentence-style list: "A, B and C" in English. Pass a locale for a text in another language than the page. */
+export function formatConjunctionList(values: string[], locale?: Locale): string {
+  return listFormatter({ style: 'long', type: 'conjunction' }, locale).format(values)
 }
 
 export interface ListPart {
@@ -82,8 +82,9 @@ export function formatListParts(values: string[]): ListPart[] {
   return listFormatter({ style: 'long', type: 'conjunction' }).formatToParts(values)
 }
 
-function dateTimeFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+function dateTimeFormatter(requested: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const locale = activeLocale()
+  const options = withClockFormat(requested)
   const key = formatterKey(locale, options)
   let formatter = dateTimeFormatters.get(key)
   if (!formatter) {

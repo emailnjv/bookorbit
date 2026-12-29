@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { VocabularySyncEntry, VocabularySyncPage, VocabularySyncStatus } from '@bookorbit/types';
+import type { VocabularyDaySummary, VocabularySyncEntry, VocabularySyncPage, VocabularySyncStatus } from '@bookorbit/types';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { RequestUser } from '../../common/types/request-user';
 import { vocabularyEntries as e, vocabularySources as s, vocabularyRemovals as removed } from '../../db/schema';
-import type { VocabularySyncDto } from './dto/vocabulary.dto';
+import { resolveTimeZone, toTimeZoneStartOfDay } from '../../common/utils/timezone.utils';
+import type { VocabularyDayDto, VocabularySyncDto } from './dto/vocabulary.dto';
 import { VocabularyRepository } from './vocabulary.repository';
 
 function sourceScope(q: VocabularySyncDto) {
@@ -18,6 +19,36 @@ function sourceScope(q: VocabularySyncDto) {
 @Injectable()
 export class VocabularySyncService {
   constructor(private readonly repo: VocabularyRepository) {}
+
+  async day(user: RequestUser, q: VocabularyDayDto): Promise<VocabularyDaySummary> {
+    const timezone = resolveTimeZone(user.settings?.timezone);
+    const start = toTimeZoneStartOfDay(q.day, timezone);
+    const next = new Date(q.day + 'T00:00:00Z');
+    next.setUTCDate(next.getUTCDate() + 1);
+    const end = toTimeZoneStartOfDay(next.toISOString().slice(0, 10), timezone);
+    const { visible } = await this.repo.access(user);
+    const language = sql<string>`lower(coalesce(nullif(trim(${e.language}),''), ${q.fallbackLanguage?.trim() ?? ''}))`;
+    const groups = this.repo.db
+      .select({ word: e.searchForm, language: language.as('observed_language') })
+      .from(e)
+      .where(and(visible, sql`${e.firstSeenAt} < ${end.toISOString()}`))
+      .groupBy(e.searchForm, sql`observed_language`)
+      .having(sql`min(${e.firstSeenAt}) >= ${start.toISOString()}`)
+      .as('observations');
+    const [row] = await this.repo.db.select({ count: sql<number>`count(*)::int` }).from(groups);
+    const result: VocabularyDaySummary = { day: q.day, timezone, count: row.count };
+    if (q.page !== undefined) {
+      const size = 50;
+      result.items = await this.repo.db
+        .select({ word: groups.word, language: groups.language })
+        .from(groups)
+        .orderBy(groups.word, groups.language)
+        .limit(size)
+        .offset((q.page - 1) * size);
+      if (q.page * size < row.count) result.nextPage = q.page + 1;
+    }
+    return result;
+  }
 
   async entries(user: RequestUser, q: VocabularySyncDto): Promise<VocabularySyncPage> {
     const access = await this.repo.access(user);

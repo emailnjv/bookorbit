@@ -1,3 +1,4 @@
+import { refreshSortTitlesForBooks } from '../../db/book-sort-title';
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -355,6 +356,7 @@ export class WallabagRepository {
           .values({ libraryId, libraryFolderId: folder.id, folderPath: join(folder.path, String(entry.remoteId)), status: 'processing' })
           .returning({ id: books.id });
         await tx.insert(bookMetadata).values({ bookId: book.id, title: entry.title });
+        await refreshSortTitlesForBooks(tx, [book.id]);
         await tx.insert(e).values({ ...values, userId, bookId: book.id });
         return;
       }

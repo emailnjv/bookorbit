@@ -24,6 +24,7 @@ import type {
   ActivityPaceDurationBand,
   ActivitySessionDurationBucket,
   ActivitySessionPatternsResponse,
+  ContentFilterRules,
   FinishedBooksResponse,
   GenreHoursResponse,
   NightstandResponse,
@@ -46,12 +47,18 @@ import type {
   UserStatisticsSummary,
   WhereYouStopResponse,
 } from '@bookorbit/types';
-import { ACTIVITY_MEDIA_BUCKETS, READING_SESSION_SOURCE_BUCKETS, emptySourceBucketRecord, toReadingSessionSourceBucket } from '@bookorbit/types';
+import {
+  ACTIVITY_MEDIA_BUCKETS,
+  READING_SESSION_SOURCE_BUCKETS,
+  emptySourceBucketRecord,
+  isContentFilterEmpty,
+  toReadingSessionSourceBucket,
+} from '@bookorbit/types';
 
 import type { RequestUser } from '../../common/types/request-user';
 import { StatsCache } from '../../common/cache/stats-cache';
 import { addDateKeyDays, getDayRangeForDateKeys, splitReadingSessionByDay } from '../../common/utils/reading-daily-stats.utils';
-import { isDateKey, resolveTimeZone, toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
+import { cachedDateTimeFormat, isDateKey, resolveTimeZone, toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
 import type { ActivityCalendarQueryDto } from './dto/activity-calendar-query.dto';
 import type { ActivityCompletionSpeedQueryDto } from './dto/activity-completion-speed-query.dto';
 import type { ActivityDayQueryDto } from './dto/activity-day-query.dto';
@@ -88,6 +95,7 @@ const USER_STATS_CACHE_MAX_ENTRIES = 2_000;
 const ACTIVITY_OVERVIEW_DAYS = 365;
 const ACTIVITY_DAILY_DAYS = 84;
 const ACTIVITY_SESSION_BATCH_SIZE = 2_000;
+const hourFormatters = new Map<string, Intl.DateTimeFormat>();
 const ACTIVITY_DETAILS_WINDOW_DAYS = 365;
 const ACTIVITY_DETAILS_LONG_WINDOW_DAYS = 1825;
 const NIGHTSTAND_BOOK_LIMIT = 25;
@@ -97,6 +105,8 @@ const STOPPED_BOOKS_LIMIT = 50;
 
 @Injectable()
 export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
+  /** Readers whose daily totals are being rebuilt, and how many rebuilds of each are running. */
+  private readonly rebuilding = new Map<number, number>();
   private readonly cache = new StatsCache({
     ttlMs: USER_STATS_CACHE_TTL_MS,
     maxEntries: USER_STATS_CACHE_MAX_ENTRIES,
@@ -193,12 +203,29 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private buildUserCacheKey(metric: string, user: RequestUser, params: Record<string, string | number | undefined>): string {
-    const scoped: Record<string, string | number | undefined> = { ...params, hidden: hiddenLibrariesCacheKey(user, 'stats') };
+    const scoped: Record<string, string | number | undefined> = {
+      ...params,
+      hidden: hiddenLibrariesCacheKey(user, 'stats'),
+      contentFilters: this.contentFiltersCacheKey(user),
+    };
     const pieces = Object.entries(scoped)
       .filter((entry): entry is [string, string | number] => entry[1] !== undefined)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([key, value]) => `${key}=${value}`);
     return `${metric}|su=${user.isSuperuser ? 1 : 0}|${pieces.join('|')}`;
+  }
+
+  /** Content filters never apply to a superuser. */
+  private contentFilters(user: RequestUser): ContentFilterRules | undefined {
+    return user.isSuperuser ? undefined : user.contentFilters;
+  }
+
+  /** Changes with the account's content filters, so an answer built under other rules is never served. */
+  private contentFiltersCacheKey(user: RequestUser): string | undefined {
+    const rules = this.contentFilters(user);
+    if (!rules || isContentFilterEmpty(rules)) return undefined;
+    const lists = [rules.includeTagIds, rules.excludeTagIds, rules.includeGenreIds, rules.excludeGenreIds];
+    return [...lists.map((ids) => [...new Set(ids)].sort((a, b) => a - b).join(',')), rules.exemptRequestsFromUserId ?? ''].join(';');
   }
 
   private statsLibraryIds(user: RequestUser, requestedLibraryIds?: number[]): Promise<number[] | null> {
@@ -249,11 +276,11 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private localHour(date: Date, timeZone: string): number {
-    const value = new Intl.DateTimeFormat('en-US', {
+    const value = cachedDateTimeFormat(
+      hourFormatters,
       timeZone,
-      hour: '2-digit',
-      hourCycle: 'h23',
-    }).format(date);
+      () => new Intl.DateTimeFormat('en-US', { timeZone, hour: '2-digit', hourCycle: 'h23' }),
+    ).format(date);
     const hour = Number(value);
     return Number.isFinite(hour) ? Math.min(23, Math.max(0, hour)) : 0;
   }
@@ -264,11 +291,12 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     start: Date,
     end: Date,
     consume: (row: ActivitySessionRow, device?: KoreaderDeviceDescription) => void,
+    contentFilters?: ContentFilterRules,
     resolveDevices = false,
   ): Promise<void> {
     let afterId = 0;
     while (true) {
-      const rows = await this.repo.getActivitySessionPage(userId, libraryIds, start, end, afterId, ACTIVITY_SESSION_BATCH_SIZE);
+      const rows = await this.repo.getActivitySessionPage(userId, libraryIds, start, end, afterId, ACTIVITY_SESSION_BATCH_SIZE, contentFilters);
       const ids = resolveDevices ? rows.flatMap((row) => (row.source === 'koreader' && row.syncSessionId ? [row.syncSessionId] : [])) : [];
       const devices = ids.length ? await this.directory?.describeSessionDevices(userId, ids) : undefined;
       for (const row of rows) consume(row, devices?.get(row.syncSessionId ?? ''));
@@ -296,10 +324,9 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     currentUntilExclusive.setUTCDate(currentUntilExclusive.getUTCDate() + 1);
     const previousSince = new Date(currentSince);
     previousSince.setUTCDate(previousSince.getUTCDate() - OVERVIEW_PROGRESS_FUNNEL_DAYS);
-    const [current, previous] = await Promise.all([
-      this.repo.getProgressFunnelInRange(user.id, accessibleLibraryIds, requestedLibraryIds, currentSince, currentUntilExclusive),
-      this.repo.getProgressFunnelInRange(user.id, accessibleLibraryIds, requestedLibraryIds, previousSince, currentSince),
-    ]);
+    const funnel = (since: Date, untilExclusive: Date) =>
+      this.repo.getProgressFunnelInRange(user.id, accessibleLibraryIds, requestedLibraryIds, this.contentFilters(user), since, untilExclusive);
+    const [current, previous] = await Promise.all([funnel(currentSince, currentUntilExclusive), funnel(previousSince, currentSince)]);
     return { days: OVERVIEW_PROGRESS_FUNNEL_DAYS, current, previous };
   }
 
@@ -357,7 +384,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
 
       const [availableYearsRaw, completionRows, funnel, pace] = await Promise.all([
         this.repo.getActivityAvailableYears(user.id, libraryIds, timeZone),
-        this.repo.getActivityCompletionTimeline(user.id, libraryIds),
+        this.repo.getActivityCompletionTimeline(user.id, libraryIds, this.contentFilters(user)),
         this.getOverviewProgressFunnel(user, query.libraryIds),
         this.repo.getActivityPaceSummary(user.id, libraryIds),
       ]);
@@ -551,7 +578,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     const totals = this.emptyActivityDay(day);
     const sessions: ActivityDayDetailResponse['sessions'] = [];
 
-    await this.forEachActivitySession(user.id, libraryIds, range.start, range.end, (session) => {
+    const consume = (session: ActivitySessionRow) => {
       const segment = splitReadingSessionByDay(session, timeZone).find((item) => item.day === day);
       if (!segment) return;
       const mediaBucket = this.mediaBucket(session.sessionType);
@@ -559,6 +586,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
       this.addDuration(totals, segment.readingSeconds, mediaBucket);
       totals.sessionsCount += 1;
       totals.bySource[sourceBucket] += segment.readingSeconds;
+      if (session.blocked) return;
       sessions.push({
         id: session.id,
         bookId: session.bookId,
@@ -574,7 +602,8 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
         durationOnDaySeconds: segment.readingSeconds,
         progressDelta: session.progressDelta,
       });
-    });
+    };
+    await this.forEachActivitySession(user.id, libraryIds, range.start, range.end, consume, this.contentFilters(user));
     sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
     return { day, timezone: timeZone, totals, sessions };
   }
@@ -655,7 +684,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     return this.cache.get(String(user.id), principalCacheKey(user, key), async () => {
       const libraryIds = this.repo.resolveActivityLibraryIds(await this.statsLibraryIds(user, query.libraryIds), query.libraryIds);
       const range = getDayRangeForDateKeys([startDay, today], timeZone)!;
-      const rows = await this.repo.getActivityCompletionSpeedRows(user.id, libraryIds, range.start);
+      const rows = await this.repo.getActivityCompletionSpeedRows(user.id, libraryIds, this.contentFilters(user), range.start);
       const availableFormats = [...new Set(rows.map((row) => row.format.toUpperCase()))].sort();
       const values = rows
         .filter((row) => selectedFormat == null || row.format.toUpperCase() === selectedFormat)
@@ -710,7 +739,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     return this.cache.get(String(user.id), principalCacheKey(user, key), async () => {
       const libraryIds = this.repo.resolveActivityLibraryIds(await this.statsLibraryIds(user, query.libraryIds), query.libraryIds);
       const range = getDayRangeForDateKeys([startDay, today], timeZone)!;
-      const rows = await this.repo.getActivityGenreTimeRows(user.id, libraryIds, range.start);
+      const rows = await this.repo.getActivityGenreTimeRows(user.id, libraryIds, this.contentFilters(user), range.start);
       const genres: ActivityGenreTimeResponse['genres'] = [];
       for (const row of rows) {
         let genre = genres.find((item) => item.genre === row.genre);
@@ -779,7 +808,12 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     const key = this.buildUserCacheKey('summary', user, { libraries: this.normalizeLibraryIds(query.libraryIds) });
     this.readingAttemptEvents.flushPendingChanges(user.id);
     return this.cache.get(String(user.id), principalCacheKey(user, key), async () => {
-      const summary = await this.repo.getSummary(user.id, await this.statsLibraryIds(user, query.libraryIds), query.libraryIds);
+      const summary = await this.repo.getSummary(
+        user.id,
+        await this.statsLibraryIds(user, query.libraryIds),
+        query.libraryIds,
+        this.contentFilters(user),
+      );
       return {
         ...summary,
         meanProgressPercent: Number(summary.meanProgressPercent.toFixed(2)),
@@ -832,6 +866,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
         user.id,
         await this.statsLibraryIds(user, query.libraryIds),
         query.libraryIds,
+        this.contentFilters(user),
         weekStart,
         weekEndExclusive,
         SESSION_TIMELINE_MAX_SESSIONS,
@@ -868,6 +903,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
       user.id,
       await this.libraryScope.visibleIdsOrAll(user),
       query.libraryIds,
+      this.contentFilters(user),
       sessionId,
     );
     if (!existing) {
@@ -975,7 +1011,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
       const [activeDayRows, availableYearsRaw, finished] = await Promise.all([
         this.repo.getActivityActiveDays(user.id, libraryIds),
         this.repo.getActivityAvailableYears(user.id, libraryIds, timeZone),
-        this.repo.getFinishedInPeriod(user.id, libraryIds, period.startDay, period.endDay, goalBooks),
+        this.repo.getFinishedInPeriod(user.id, libraryIds, this.contentFilters(user), period.startDay, period.endDay, goalBooks),
       ]);
       const activeDays = new Set(activeDayRows);
       for (const [day, seconds] of secondsByDay) if (seconds > 0) activeDays.add(day);
@@ -1032,6 +1068,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
             parts.set(partKey, part);
           }
         },
+        this.contentFilters(user),
         true,
       );
 
@@ -1056,37 +1093,32 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
       const range = getDayRangeForDateKeys([day], timeZone)!;
       const response: ReadingDayResponse = { day, timezone: timeZone, readingSeconds: 0, listeningSeconds: 0, sessionsCount: 0, sessions: [] };
 
-      await this.forEachActivitySession(
-        user.id,
-        libraryIds,
-        range.start,
-        range.end,
-        (session, deviceInfo) => {
-          const segment = splitReadingSessionByDay(session, timeZone).find((item) => item.day === day);
-          if (!segment) return;
-          const medium = this.mediaBucket(session.sessionType);
-          if (medium === 'listening') response.listeningSeconds += segment.readingSeconds;
-          else response.readingSeconds += segment.readingSeconds;
-          response.sessionsCount += 1;
-          const item: ReadingDaySession = {
-            id: session.id,
-            bookId: session.bookId,
-            bookTitle: session.bookTitle,
-            hasCover: session.coverSource != null,
-            coverVersion: session.metadataUpdatedAt?.toISOString() ?? null,
-            format: this.sessionFormat(session.format),
-            medium,
-            device: session.source ?? 'unknown',
-            deviceInfo,
-            startedAt: session.startedAt.toISOString(),
-            endedAt: session.endedAt.toISOString(),
-            secondsOnDay: segment.readingSeconds,
-            progressDelta: session.progressDelta,
-          };
-          response.sessions.push(item);
-        },
-        true,
-      );
+      const consume = (session: ActivitySessionRow, deviceInfo?: KoreaderDeviceDescription) => {
+        const segment = splitReadingSessionByDay(session, timeZone).find((item) => item.day === day);
+        if (!segment) return;
+        const medium = this.mediaBucket(session.sessionType);
+        if (medium === 'listening') response.listeningSeconds += segment.readingSeconds;
+        else response.readingSeconds += segment.readingSeconds;
+        response.sessionsCount += 1;
+        if (session.blocked) return;
+        const item: ReadingDaySession = {
+          id: session.id,
+          bookId: session.bookId,
+          bookTitle: session.bookTitle,
+          hasCover: session.coverSource != null,
+          coverVersion: session.metadataUpdatedAt?.toISOString() ?? null,
+          format: this.sessionFormat(session.format),
+          medium,
+          device: session.source ?? 'unknown',
+          deviceInfo,
+          startedAt: session.startedAt.toISOString(),
+          endedAt: session.endedAt.toISOString(),
+          secondsOnDay: segment.readingSeconds,
+          progressDelta: session.progressDelta,
+        };
+        response.sessions.push(item);
+      };
+      await this.forEachActivitySession(user.id, libraryIds, range.start, range.end, consume, this.contentFilters(user), true);
 
       response.sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id - b.id);
       return response;
@@ -1111,7 +1143,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     return this.cachedReadingStats('nightstand', user, query, { timeZone, today }, async (libraryIds) => {
       const paceSince = getDayRangeForDateKeys([addDateKeyDays(today, -(USUAL_PACE_DAYS - 1))], timeZone)!.start;
       const [shelf, usualPace] = await Promise.all([
-        this.repo.getNightstandBooks(user.id, libraryIds, NIGHTSTAND_BOOK_LIMIT),
+        this.repo.getNightstandBooks(user.id, libraryIds, this.contentFilters(user), NIGHTSTAND_BOOK_LIMIT),
         this.repo.getUsualPaceByMedium(user.id, libraryIds, paceSince),
       ]);
       const stalledBefore = addDateKeyDays(today, -STALLED_AFTER_DAYS);
@@ -1145,8 +1177,8 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
 
     return this.cachedReadingStats('finished-books', user, query, { ...this.periodCacheParams(period), goal: goalBooks ?? 0 }, async (libraryIds) => {
       const [rows, months] = await Promise.all([
-        this.repo.getFinishedBooksInPeriod(user.id, libraryIds, period.startDay, period.endDay, FINISHED_BOOKS_LIMIT + 1),
-        this.repo.getActivityCompletionTimeline(user.id, libraryIds),
+        this.repo.getFinishedBooksInPeriod(user.id, libraryIds, this.contentFilters(user), period.startDay, period.endDay, FINISHED_BOOKS_LIMIT + 1),
+        this.repo.getActivityCompletionTimeline(user.id, libraryIds, this.contentFilters(user)),
       ]);
 
       return {
@@ -1172,7 +1204,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
 
     return this.cachedReadingStats('genre-hours', user, query, this.periodCacheParams(period), async (libraryIds) => {
       const range = this.periodRange(period);
-      const result = await this.repo.getGenreHours(user.id, libraryIds, range.start, range.end, {
+      const result = await this.repo.getGenreHours(user.id, libraryIds, this.contentFilters(user), range.start, range.end, {
         genres: GENRE_HOURS_GENRE_LIMIT,
         authors: GENRE_HOURS_AUTHOR_LIMIT,
         books: GENRE_HOURS_BOOK_LIMIT,
@@ -1193,10 +1225,9 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     return this.cachedReadingStats('where-you-stop', user, query, this.periodCacheParams(period), async (libraryIds) => {
       const current = this.periodRange(period);
       const previous = this.periodRange(period, true);
-      const [currentFunnels, previousFunnels] = await Promise.all([
-        this.repo.getStopFunnels(user.id, libraryIds, current.start, current.end, READING_STATS_FINISHED_PROGRESS),
-        this.repo.getStopFunnels(user.id, libraryIds, previous.start, previous.end, READING_STATS_FINISHED_PROGRESS),
-      ]);
+      const funnels = (range: { start: Date; end: Date }) =>
+        this.repo.getStopFunnels(user.id, libraryIds, this.contentFilters(user), range.start, range.end, READING_STATS_FINISHED_PROGRESS);
+      const [currentFunnels, previousFunnels] = await Promise.all([funnels(current), funnels(previous)]);
       return { period, current: currentFunnels, previous: previousFunnels };
     });
   }
@@ -1208,7 +1239,16 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
 
     return this.cachedReadingStats('where-you-stop-books', user, query, { ...this.periodCacheParams(period), stage, medium }, async (libraryIds) => {
       const range = this.periodRange(period);
-      const result = await this.repo.getStoppedBooks(user.id, libraryIds, range.start, range.end, medium, stopStageRange(stage), STOPPED_BOOKS_LIMIT);
+      const result = await this.repo.getStoppedBooks(
+        user.id,
+        libraryIds,
+        this.contentFilters(user),
+        range.start,
+        range.end,
+        medium,
+        stopStageRange(stage),
+        STOPPED_BOOKS_LIMIT,
+      );
       return {
         stage,
         medium,
@@ -1289,8 +1329,20 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async rebuildDailyStatsForUser(userId: number, timeZone: string) {
-    const result = await this.repo.rebuildDailyStatsForUser(userId, timeZone);
-    this.cache.clearForScope(String(userId));
-    return result;
+    this.rebuilding.set(userId, (this.rebuilding.get(userId) ?? 0) + 1);
+    try {
+      const result = await this.repo.rebuildDailyStatsForUser(userId, timeZone);
+      this.cache.clearForScope(String(userId));
+      return result;
+    } finally {
+      const others = this.rebuilding.get(userId)! - 1;
+      if (others > 0) this.rebuilding.set(userId, others);
+      else this.rebuilding.delete(userId);
+    }
+  }
+
+  /** Whether the reader's daily totals may still be cut in another time zone than their sessions are. */
+  isRebuildingDailyStats(userId: number): boolean {
+    return this.rebuilding.has(userId);
   }
 }

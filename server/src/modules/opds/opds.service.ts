@@ -1,10 +1,11 @@
 import { Injectable, Optional } from '@nestjs/common';
 
-import { esc, fileMimeType, OPDS_MIME_ACQ, OPDS_MIME_ATOM, OPDS_MIME_NAV, OPDS_MIME_SEARCH, xmlEl, xmlLink } from './opds-xml.helpers';
+import { esc, fileMimeType, OPDS_MIME_ACQ, OPDS_MIME_ATOM, OPDS_MIME_NAV, OPDS_MIME_SEARCH, xmlEl, xmlFacetLink, xmlLink } from './opds-xml.helpers';
 import { htmlToPlainText } from '../../common/utils/html-to-text.utils';
 import { DeliverySelectionService } from '../book/delivery-selection.service';
 import type { OpdsRequestUser } from './opds-auth.guard';
-import type { OpdsBookEntry } from './opds-book.service';
+import type { OpdsBookEntry, OpdsSortOrder } from './opds-book.service';
+import { OPDS_FACET_SORTS } from './opds-sort.helpers';
 
 const BASE = '/api/v1/opds';
 const SEARCH_TEMPLATE = `${BASE}/catalog?q={searchTerms}`;
@@ -88,25 +89,29 @@ export class OpdsService {
     );
   }
 
-  generateAuthorsNavigation(items: { name: string; bookCount: number }[]): string {
+  // Author entries link by id. ?author=<name> still filters, so links clients
+  // saved before the switch keep working, but new links never depend on a name.
+  generateAuthorsNavigation(items: { id: number; name: string; bookCount: number }[], page = 1, size = 50, hasNext = false, total?: number): string {
     const now = new Date().toISOString();
     const entries = items.map((a) =>
-      this.navEntry(
-        `urn:bookorbit:author:${encodeURIComponent(a.name)}`,
-        a.name,
-        `${a.bookCount} books`,
-        `${BASE}/catalog?author=${encodeURIComponent(a.name)}`,
-        now,
-        OPDS_MIME_ACQ,
-      ),
+      this.navEntry(`urn:bookorbit:author:${a.id}`, a.name, `${a.bookCount} books`, `${BASE}/catalog?authorId=${a.id}`, now, OPDS_MIME_ACQ),
     );
-    return this.wrapFeed(
-      'Authors',
-      'urn:bookorbit:authors',
-      now,
-      [xmlLink('self', `${BASE}/authors`, OPDS_MIME_NAV), xmlLink('start', BASE, OPDS_MIME_NAV), ...this.searchLinks()],
-      entries,
-    );
+
+    const pageUrl = (p: number) => `${BASE}/authors?page=${p}&size=${size}`;
+    const links = [xmlLink('self', pageUrl(page), OPDS_MIME_NAV), xmlLink('start', BASE, OPDS_MIME_NAV), ...this.searchLinks()];
+    if (page > 1) {
+      links.push(xmlLink('first', pageUrl(1), OPDS_MIME_NAV));
+      links.push(xmlLink('previous', pageUrl(page - 1), OPDS_MIME_NAV));
+    }
+    if (hasNext) {
+      links.push(xmlLink('next', pageUrl(page + 1), OPDS_MIME_NAV));
+    }
+    if (total !== undefined) {
+      const lastPage = Math.max(1, Math.ceil(total / size));
+      links.push(xmlLink('last', pageUrl(lastPage), OPDS_MIME_NAV));
+    }
+
+    return this.wrapFeed('Authors', 'urn:bookorbit:authors', now, links, entries);
   }
 
   generateSeriesNavigation(items: { id?: number; name: string; bookCount: number }[]): string {
@@ -140,10 +145,16 @@ export class OpdsService {
     selfPath: string,
     coverToken: string,
     profile?: OpdsRequestUser,
+    activeSort?: OpdsSortOrder,
+    upPath?: string,
   ): string {
     const now = new Date().toISOString();
     const totalPages = Math.max(1, Math.ceil(total / size));
     const links = [xmlLink('self', selfPath, OPDS_MIME_ACQ), xmlLink('start', BASE, OPDS_MIME_NAV), ...this.searchLinks()];
+
+    if (upPath) {
+      links.push(xmlLink('up', upPath, OPDS_MIME_NAV));
+    }
 
     const url = new URL(selfPath, 'http://localhost');
     const pageUrl = (p: number) => {
@@ -158,6 +169,16 @@ export class OpdsService {
     if (page < totalPages) {
       links.push(xmlLink('next', pageUrl(page + 1), OPDS_MIME_ACQ));
       links.push(xmlLink('last', pageUrl(totalPages), OPDS_MIME_ACQ));
+    }
+
+    // Pagination links are already serialized. Changing a facet starts at page 1.
+    if (activeSort !== undefined) {
+      url.searchParams.set('page', '1');
+      for (const facet of OPDS_FACET_SORTS) {
+        url.searchParams.set('sort', facet.value);
+        const href = `${url.pathname}?${url.searchParams.toString()}`;
+        links.push(xmlFacetLink(href, facet.label, 'Sort', facet.sort === activeSort));
+      }
     }
 
     const entries = books.map((book) => this.bookEntry(book, coverToken, profile));

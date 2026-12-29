@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, PayloadTooLargeException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, PayloadTooLargeException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -9,7 +9,7 @@ import {
   type VocabularyReceipt,
   type VocabularySnapshot,
 } from '@bookorbit/types';
-import { DB } from '../../db';
+import { VocabularyRepository } from './vocabulary.repository';
 import type * as schema from '../../db/schema';
 import { vocabularyEntries as entries, vocabularySources as sources, vocabularyDevices as devices, vocabularyImports as runs } from '../../db/schema';
 import type { RequestUser } from '../../common/types/request-user';
@@ -39,11 +39,11 @@ function receipt(run: typeof runs.$inferSelect): VocabularyReceipt {
 @Injectable()
 export class VocabularyImportService {
   private readonly logger = new Logger(VocabularyImportService.name);
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(private readonly repo: VocabularyRepository) {}
   async start(user: RequestUser, input: Start) {
     const { deviceId, runId, context, counters } = input;
     const where = access(user, deviceId);
-    return this.db.transaction(async (tx) => {
+    return this.repo.db.transaction(async (tx) => {
       await tx.insert(devices).values({ userId: user.id, deviceId, blocked: true }).onConflictDoNothing();
       const [device] = await tx.select().from(devices).where(where).for('update');
       const [prior] = await tx
@@ -87,7 +87,7 @@ export class VocabularyImportService {
     if (!size || size > limits.maxRows || new Set([...words, ...missing]).size !== size || payload.includes('\\u0000'))
       throw new BadRequestException('Invalid or duplicate vocabulary rows');
     const digest = createHash('sha256').update(payload).digest('hex');
-    return this.db.transaction(async (tx) => {
+    return this.repo.db.transaction(async (tx) => {
       const run = await this.active(tx, user, deviceId, generation);
       if (sequence === run.sequence && digest === run.digest) return receipt(run);
       if (run.completedAt || sequence !== run.sequence + 1) throw new ConflictException('Unexpected vocabulary batch');
@@ -188,7 +188,7 @@ export class VocabularyImportService {
   }
   async finish(user: RequestUser, generation: number, input: Finish) {
     const { deviceId } = input;
-    return this.db.transaction(async (tx) => {
+    return this.repo.db.transaction(async (tx) => {
       const run = await this.active(tx, user, deviceId, generation);
       if (run.completedAt) return receipt(run);
       if (input.sequence !== run.sequence || !input.clean) throw new ConflictException('Incomplete vocabulary scan');

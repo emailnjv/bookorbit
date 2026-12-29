@@ -1,3 +1,4 @@
+import { Test } from '@nestjs/testing';
 import { XMLParser } from 'fast-xml-parser';
 
 import { OpdsService } from '../opds.service';
@@ -14,6 +15,7 @@ const OPENSEARCH_NS = 'http://a9.com/-/spec/opensearch/1.1/';
 const ACQ_REL = 'http://opds-spec.org/acquisition';
 const IMAGE_REL = 'http://opds-spec.org/image';
 const THUMBNAIL_REL = 'http://opds-spec.org/image/thumbnail';
+const FACET_REL = 'http://opds-spec.org/facet';
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -41,7 +43,7 @@ function entries(feed: Record<string, any>): Array<Record<string, any>> {
   return (feed.entry ?? []) as Array<Record<string, any>>;
 }
 
-function sampleBook(): OpdsBookEntry {
+function sampleBook(overrides?: Partial<OpdsBookEntry>): OpdsBookEntry {
   return {
     id: 1,
     title: 'Mistborn: The Final Empire',
@@ -58,6 +60,7 @@ function sampleBook(): OpdsBookEntry {
     hasCover: true,
     authors: ['Brandon Sanderson'],
     files: [{ id: 10, format: 'epub' }],
+    ...overrides,
   };
 }
 
@@ -122,8 +125,15 @@ function assertNavigationFeed(xml: string, expectedEntryTypes: Record<string, st
 }
 
 describe('OPDS 1.2 conformance', () => {
+  let service: OpdsService;
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({ providers: [OpdsService] }).compile();
+    service = module.get(OpdsService);
+  });
+
   it('generates a conformant root navigation feed', () => {
-    const xml = new OpdsService().generateRootNavigation();
+    const xml = service.generateRootNavigation();
     assertNavigationFeed(xml, {
       'All Books': OPDS_MIME_ACQ,
       'Recent Books': OPDS_MIME_ACQ,
@@ -137,7 +147,7 @@ describe('OPDS 1.2 conformance', () => {
   });
 
   it('generates a conformant libraries navigation feed', () => {
-    const xml = new OpdsService().generateLibrariesNavigation([
+    const xml = service.generateLibrariesNavigation([
       { id: 1, name: 'Fiction', bookCount: 42 },
       { id: 2, name: 'Non-Fiction', bookCount: 13 },
     ]);
@@ -145,27 +155,36 @@ describe('OPDS 1.2 conformance', () => {
   });
 
   it('generates a conformant collections navigation feed', () => {
-    const xml = new OpdsService().generateCollectionsNavigation([{ id: 5, name: 'Favorites', bookCount: 7 }]);
+    const xml = service.generateCollectionsNavigation([{ id: 5, name: 'Favorites', bookCount: 7 }]);
     assertNavigationFeed(xml, { Favorites: OPDS_MIME_ACQ });
   });
 
   it('generates a conformant smart-scopes navigation feed', () => {
-    const xml = new OpdsService().generateSmartScopesNavigation([{ id: 3, name: 'Unread', icon: null }]);
+    const xml = service.generateSmartScopesNavigation([{ id: 3, name: 'Unread', icon: null }]);
     assertNavigationFeed(xml, { Unread: OPDS_MIME_ACQ });
   });
 
   it('generates a conformant authors navigation feed', () => {
-    const xml = new OpdsService().generateAuthorsNavigation([{ name: 'Frank Herbert', bookCount: 3 }]);
+    const xml = service.generateAuthorsNavigation([{ id: 12, name: 'Frank Herbert', bookCount: 3 }]);
     assertNavigationFeed(xml, { 'Frank Herbert': OPDS_MIME_ACQ });
   });
 
+  it('links author entries to an id-keyed acquisition feed', () => {
+    const feed = parseFeed(service.generateAuthorsNavigation([{ id: 12, name: 'Frank Herbert', bookCount: 3 }]));
+    const [entry] = (feed.entry ?? []) as Array<Record<string, any>>;
+    const [subsection] = (Array.isArray(entry.link) ? entry.link : [entry.link]) as Array<Record<string, string>>;
+
+    expect(entry.id).toBe('urn:bookorbit:author:12');
+    expect(subsection).toMatchObject({ '@_rel': 'subsection', '@_href': `${BASE}/catalog?authorId=12`, '@_type': OPDS_MIME_ACQ });
+  });
+
   it('generates a conformant series navigation feed', () => {
-    const xml = new OpdsService().generateSeriesNavigation([{ id: 42, name: 'The Lord of the Rings', bookCount: 3 }]);
+    const xml = service.generateSeriesNavigation([{ id: 42, name: 'The Lord of the Rings', bookCount: 3 }]);
     assertNavigationFeed(xml, { 'The Lord of the Rings': OPDS_MIME_ACQ });
   });
 
   it('generates a conformant acquisition feed and entry', () => {
-    const xml = new OpdsService().generateAcquisitionFeed(
+    const xml = service.generateAcquisitionFeed(
       'Catalog',
       'urn:bookorbit:catalog',
       [sampleBook()],
@@ -200,7 +219,7 @@ describe('OPDS 1.2 conformance', () => {
   });
 
   it('generates a conformant OpenSearch descriptor', () => {
-    const xml = new OpdsService().generateOpenSearchDescription();
+    const xml = service.generateOpenSearchDescription();
     const description = parser.parse(xml).OpenSearchDescription;
 
     expect(description).toBeDefined();
@@ -210,5 +229,91 @@ describe('OPDS 1.2 conformance', () => {
     const urls = Array.isArray(description.Url) ? description.Url : [description.Url];
     const acquisitionUrl = urls.find((url: Record<string, string>) => url['@_type'] === OPDS_MIME_ACQ);
     expect(acquisitionUrl?.['@_template']).toContain('{searchTerms}');
+  });
+
+  describe('authors navigation pagination', () => {
+    it('emits navigation-typed first/previous/next links on a middle page', () => {
+      const xml = service.generateAuthorsNavigation([{ id: 12, name: 'Frank Herbert', bookCount: 3 }], 2, 10, true);
+      const feed = parseFeed(xml);
+
+      assertFeedEssentials(xml, feed);
+      expect(linkByRel(feed, 'self')?.['@_href']).toBe(`${BASE}/authors?page=2&size=10`);
+      expect(linkByRel(feed, 'first')?.['@_href']).toBe(`${BASE}/authors?page=1&size=10`);
+      expect(linkByRel(feed, 'previous')?.['@_href']).toBe(`${BASE}/authors?page=1&size=10`);
+      expect(linkByRel(feed, 'next')?.['@_href']).toBe(`${BASE}/authors?page=3&size=10`);
+      for (const rel of ['self', 'first', 'previous', 'next']) {
+        expect(linkByRel(feed, rel)?.['@_type']).toBe(OPDS_MIME_NAV);
+      }
+    });
+
+    it('omits first/previous on page 1, next on the final page, and last without a total', () => {
+      const xml = service.generateAuthorsNavigation([{ id: 12, name: 'Frank Herbert', bookCount: 3 }], 1, 10, false);
+      const feed = parseFeed(xml);
+
+      for (const rel of ['first', 'previous', 'next', 'last']) {
+        expect(linkByRel(feed, rel)).toBeUndefined();
+      }
+    });
+
+    it('links to the final author beyond the SQL offset window', () => {
+      const feed = parseFeed(service.generateAuthorsNavigation([{ id: 12, name: 'Frank Herbert', bookCount: 3 }], 50_001, 1, true, 50_002));
+      for (const rel of ['next', 'last']) {
+        expect(linkByRel(feed, rel)?.['@_href']).toBe(`${BASE}/authors?page=50002&size=1`);
+      }
+    });
+
+    it('emits a navigation-typed last link to the final page when a total is supplied', () => {
+      const xml = service.generateAuthorsNavigation([{ id: 12, name: 'Frank Herbert', bookCount: 3 }], 2, 10, true, 95);
+      const feed = parseFeed(xml);
+
+      expect(linkByRel(feed, 'last')).toMatchObject({ '@_href': `${BASE}/authors?page=10&size=10`, '@_type': OPDS_MIME_NAV });
+    });
+  });
+
+  it('generates conformant sort facets on an acquisition feed', () => {
+    const xml = service.generateAcquisitionFeed(
+      'Catalog',
+      'urn:bookorbit:catalog',
+      [sampleBook()],
+      100,
+      2,
+      10,
+      `${BASE}/catalog?page=2&size=10&sort=title_asc`,
+      'test-token',
+      undefined,
+      'title_asc',
+    );
+    const feed = parseFeed(xml);
+
+    assertFeedEssentials(xml, feed);
+    const facetLinks = links(feed).filter((link) => link['@_rel'] === FACET_REL);
+    expect(facetLinks).toHaveLength(10);
+    expect(xml).toContain('xmlns:opds="http://opds-spec.org/2010/catalog"');
+    for (const facet of facetLinks) {
+      expect(facet['@_type']).toBe(OPDS_MIME_ACQ);
+      expect(facet['@_title']).toBeTruthy();
+      expect(facet['@_opds:facetGroup']).toBe('Sort');
+    }
+    expect(facetLinks.filter((link) => link['@_opds:activeFacet'] === 'true')).toHaveLength(1);
+  });
+
+  it('carries an up link from a filtered acquisition feed to its parent navigation feed', () => {
+    const xml = service.generateAcquisitionFeed(
+      'Catalog',
+      'urn:bookorbit:catalog:author:Frank%20Herbert',
+      [sampleBook({ id: 7, authors: ['Frank Herbert'], seriesId: null, seriesName: null, seriesIndex: null })],
+      3,
+      1,
+      50,
+      `${BASE}/catalog?author=Frank+Herbert&page=1&size=50&sort=author_asc`,
+      'test-token',
+      undefined,
+      'author_asc',
+      `${BASE}/authors`,
+    );
+    const feed = parseFeed(xml);
+
+    assertFeedEssentials(xml, feed);
+    expect(linkByRel(feed, 'up')).toMatchObject({ '@_href': `${BASE}/authors`, '@_type': OPDS_MIME_NAV });
   });
 });

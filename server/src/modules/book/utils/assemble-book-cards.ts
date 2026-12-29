@@ -41,6 +41,8 @@ type BookRow = {
   language: string | null;
   rating: number | null;
   ratingExact?: number | null;
+  audibleId?: string | null;
+  goodreadsId?: string | null;
   metadataScore?: number | null;
   coverSource: string | null;
   lockedFields: string[] | null;
@@ -90,7 +92,7 @@ export type CardSeriesMembershipRow = {
   expectedBookCount?: number | null;
   kind?: SeriesKind;
 } & Partial<Omit<IssueColumns, 'seriesIndex' | 'seriesVolumeIndex'>>;
-type ProgressRow = { bookFileId: number; percentage: number | null };
+type ProgressRow = { bookFileId: number; textProgress?: number | null; listeningProgress?: number | null; percentage: number | null };
 type StatusRow = {
   bookId: number;
   status: string;
@@ -178,9 +180,9 @@ export function assembleBookCards(
     genresByBook.set(row.bookId, list);
   }
 
-  const progressByFileId = new Map<number, number | null>();
+  const progressByFileId = new Map<number, ProgressRow>();
   for (const row of progressRows) {
-    progressByFileId.set(row.bookFileId, row.percentage);
+    progressByFileId.set(row.bookFileId, row);
   }
 
   const statusByBookId = new Map<number, UserBookStatus>();
@@ -246,7 +248,7 @@ export function assembleBookCards(
         ...(mediaOverlay ? { mediaOverlay } : {}),
       };
     });
-    const readingProgress = primaryFile != null ? (progressByFileId.get(primaryFile.id) ?? null) : null;
+    const progress = primaryFile != null ? progressByFileId.get(primaryFile.id) : undefined;
 
     return {
       id: row.id,
@@ -282,7 +284,12 @@ export function assembleBookCards(
       genres: genresByBook.get(row.id) ?? [],
       rating: row.rating ?? null,
       ratingExact: row.ratingExact ?? null,
-      readingProgress,
+      readingProgress: progress?.percentage ?? null,
+      textProgress: progress?.textProgress ?? null,
+      listeningProgress: progress?.listeningProgress ?? null,
+      ...(row.goodreadsId !== undefined || row.audibleId !== undefined
+        ? { discoveryIds: { goodreads: row.goodreadsId ?? null, audible: row.audibleId ?? null } }
+        : {}),
       readStatus: statusByBookId.get(row.id) ?? null,
       addedAt: row.addedAt.toISOString(),
       updatedAt: row.updatedAt?.toISOString() ?? null,

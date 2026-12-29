@@ -7,7 +7,6 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import { InteractiveOnly } from '../../common/decorators/api-key-policy.decorator';
 import type { RequestUser } from '../../common/types/request-user';
-import { VocabularyRepository } from './vocabulary.repository';
 import { VocabularyService } from './vocabulary.service';
 import { VocabularyJobs } from './vocabulary-jobs.service';
 import {
@@ -29,20 +28,19 @@ import {
 export class VocabularyController {
   constructor(
     private readonly service: VocabularyService,
-    private readonly repo: VocabularyRepository,
     private readonly jobs: VocabularyJobs,
   ) {}
   @Get() async list(@CurrentUser() user: RequestUser, @Query() query: VocabularyQueryDto) {
-    return this.repo.list(await this.repo.access(user), query);
+    return this.service.list(user, query);
   }
   @Get('info') async info(@CurrentUser() user: RequestUser, @Query() query: VocabularyQueryDto) {
-    return this.repo.info(await this.repo.access(user), query);
+    return this.service.info(user, query);
   }
   @Get('stats') async stats(@CurrentUser() user: RequestUser, @Query() query: VocabularyQueryDto) {
-    return this.repo.stats(await this.repo.access(user), query);
+    return this.service.stats(user, query);
   }
   @Get('books') async books(@CurrentUser() user: RequestUser, @Query() query: VocabularyBookQueryDto) {
-    return this.repo.books(await this.repo.access(user), query.q);
+    return this.service.books(user, query);
   }
   @Post() create(@CurrentUser() user: RequestUser, @Body() dto: VocabularyWriteDto) {
     return this.service.create(user, dto);
@@ -83,7 +81,7 @@ export class VocabularyController {
     return this.service.purge(user, dto.deviceId, false);
   }
   @Get(':id') async detail(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.repo.detail(await this.repo.access(user), id);
+    return this.service.detail(user, id);
   }
   @Patch(':id') edit(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VocabularyEditDto) {
     return this.service.edit(user, id, dto);

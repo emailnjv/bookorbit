@@ -8,12 +8,27 @@ import {
   vocabularyRemovals as removals,
 } from '../../db/schema';
 import type { RequestUser } from '../../common/types/request-user';
-import type { VocabularyEditDto, VocabularyWriteDto } from './dto/vocabulary.dto';
+import type { VocabularyQueryDto, VocabularyBookQueryDto, VocabularyEditDto, VocabularyWriteDto } from './dto/vocabulary.dto';
 import { VocabularyRepository, type Access } from './vocabulary.repository';
 import { vocabularyKey } from './vocabulary.utils';
 
 @Injectable()
 export class VocabularyService {
+  async list(user: RequestUser, query: VocabularyQueryDto) {
+    return this.repo.list(await this.repo.access(user), query);
+  }
+  async info(user: RequestUser, query: VocabularyQueryDto) {
+    return this.repo.info(await this.repo.access(user), query);
+  }
+  async stats(user: RequestUser, query: VocabularyQueryDto) {
+    return this.repo.stats(await this.repo.access(user), query);
+  }
+  async books(user: RequestUser, query: VocabularyBookQueryDto) {
+    return this.repo.books(await this.repo.access(user), query.q);
+  }
+  async detail(user: RequestUser, id: string) {
+    return this.repo.detail(await this.repo.access(user), id);
+  }
   constructor(private readonly repo: VocabularyRepository) {}
   private async book(a: Access, bookId?: number) {
     if (!bookId) return;

@@ -19,6 +19,7 @@ import { basename } from 'node:path';
 
 import type { FastifyReply } from 'fastify';
 
+import { ClientLabel } from '../../common/decorators/client-label.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ResolvesMergedBook } from '../../common/decorators/resolves-merged-book.decorator';
 import type { RequestUser } from '../../common/types/request-user';
@@ -75,8 +76,14 @@ export class AudiobookController {
 
   @ResolvesMergedBook({ params: ['bookId'] })
   @Put(':bookId/playback-state')
-  putPlaybackState(@Param('bookId', ParseIntPipe) bookId: number, @Body() dto: PutAudiobookPlaybackStateDto, @CurrentUser() user: RequestUser) {
-    return this.service.putPlaybackState(bookId, dto, user);
+  putPlaybackState(
+    @Param('bookId', ParseIntPipe) bookId: number,
+    @Body() dto: PutAudiobookPlaybackStateDto,
+    @CurrentUser() user: RequestUser,
+    @ClientLabel() savedFrom: string | null,
+    @Headers('user-agent') userAgent?: string,
+  ) {
+    return this.service.putPlaybackState(bookId, dto, user, userAgent, savedFrom);
   }
 
   @Delete(':bookId/playback-state')

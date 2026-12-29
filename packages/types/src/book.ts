@@ -2,13 +2,14 @@ import type { BookCommunityRating, MetadataFetchDiagnostics, MetadataProviderKey
 import type { BookMetadataLockField } from "./metadata-lock";
 import type { AudiobookChapter, AudiobookChapterSource, NarratorRef } from "./audiobook";
 import type { ComicMetadataFields } from "./metadata-fetch";
-import type { BookFileWriteField, WriteResult } from "./file-write";
+import type { BookFileWriteField, FileRenameResult, WriteResult } from "./file-write";
 import type { CustomMetadataBookValue } from "./custom-metadata";
 import type { CoverAspectRatio } from "./library";
 import { DEFAULT_FORMAT_PRIORITY } from "./library";
 import type { BookIssue, SeriesKind } from "./periodical";
 import type { SeriesIndex } from "./series-index";
 import type { SeriesUnit } from "./series-unit";
+import type { SortTextSource } from "./title-order";
 import type { EpubMediaOverlayCapability } from "./epub";
 import { READ_ALONG_FORMAT_PRIORITY } from "./format-priority";
 
@@ -252,6 +253,9 @@ export type BookCard = {
   /** Fractional personal rating when present. Fall back to rating. */
   ratingExact?: number | null;
   readingProgress: number | null;
+  textProgress?: number | null;
+  listeningProgress?: number | null;
+  discoveryIds?: { audible: string | null; goodreads: string | null };
   readStatus: UserBookStatus | null;
   addedAt: string;
   updatedAt: string | null;
@@ -312,7 +316,16 @@ export type ReadAloudProgressSyncMode = "auto" | "disabled";
 
 export type ReadAloudProgressSyncState = "enabled" | "disabled" | "unavailable";
 
-export type ReadAloudProgressSyncUnavailableReason = "no_media_overlay_epub" | "no_audio_files" | "missing_duration" | "duration_mismatch";
+export type ReadAloudProgressSyncUnavailableReason =
+  | "no_media_overlay_epub"
+  | "no_audio_files"
+  | "missing_duration"
+  | "duration_mismatch"
+  /** The EPUB or the audiobook changed since the timings were made, so they are not used until it is aligned again. */
+  | "source_changed";
+
+/** What links the text to the audiobook: a narrated EPUB in the book, or timings saved without one. */
+export type ReadAloudProgressSyncSource = "read_along" | "alignment";
 
 export type ReadAloudProgressSync = {
   mode: ReadAloudProgressSyncMode;
@@ -324,6 +337,8 @@ export type ReadAloudProgressSync = {
   durationDifferenceSeconds: number | null;
   durationDifferenceRatio: number | null;
   koreaderDownloadAvailable: boolean;
+  /** Null when neither exists. A playable narrated EPUB is `overlayFileId`; sync alone may come from saved timings. */
+  source?: ReadAloudProgressSyncSource | null;
 };
 
 /** Returned only for an opted-in book detail request when sync status requires a separate read. */
@@ -365,6 +380,12 @@ export type BookDetail = {
   addedAt: string;
   updatedAt: string | null;
   title: string | null;
+  /** The text Library Order files the book under, equal to the title when nothing moves. Absent from servers without `title-sorting`. */
+  sortTitle?: string | null;
+  /** Where `sortTitle` came from. Absent from servers without `title-sorting`. */
+  sortTitleSource?: SortTextSource;
+  /** The language whose article rules generated `sortTitle`, set only while the source is automatic and a language has rules. */
+  sortTitleLanguage?: string | null;
   subtitle: string | null;
   description: string | null;
   isbn10: string | null;
@@ -447,6 +468,8 @@ export type BookMetadataSaveResult = {
   book: BookDetail;
   write: WriteResult | null;
   libraryAutoWriteEnabled: boolean;
+  /** Present only when the save held back a rename for a reason the client words itself. */
+  rename?: FileRenameResult;
 };
 
 export type BookMetadataRefreshPreviewFields = {

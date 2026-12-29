@@ -42,7 +42,10 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'user_book_status.book_id': 'reconcile',
   'reading_sessions.book_id': 'repoint',
   'reading_session_sync_cursors.book_id': 'repoint',
+  'reading_session_deletions.book_id': 'repoint',
   'audiobook_progress.book_id': 'follow-audio',
+  'audiobook_up_next_items.book_id': 'repoint',
+  'vocabulary_sources.book_id': 'repoint',
   'annotations.book_id': 'repoint',
   'bookmarks.book_id': 'repoint',
   'book_journal_entries.book_id': 'repoint',
@@ -52,6 +55,7 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
   'story_edits.book_id': 'reconcile',
   'user_book_read_aloud_sync_settings.book_id': 'fill',
   'collection_books.book_id': 'repoint',
+  'discovery_seed_exclusions.book_id': 'repoint',
 
   'kobo_book_entitlements.book_id': 'follow-entitlement',
   'kobo_reading_states.book_id': 'follow-entitlement',
@@ -93,6 +97,7 @@ export const BOOK_MERGE_RULES: Readonly<Record<string, BookMergeRuleKind>> = {
 
 /** Columns whose foreign key is ON DELETE SET NULL. Deleting the source would orphan them, so none may be left to the delete. */
 export const BOOK_MERGE_SET_NULL_COLUMNS = [
+  'vocabulary_sources.book_id',
   'book_requests.matched_book_id',
   'book_requests.target_book_id',
   'email_send_log.book_id',

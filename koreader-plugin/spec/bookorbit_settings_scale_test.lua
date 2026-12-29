@@ -1,4 +1,5 @@
 package.path = "koreader-plugin/bookorbit.koplugin/?.lua;" .. package.path
+package.loaded["bookorbit_api"] = {}
 package.loaded["device"] = { screen = {
     getWidth = function() return 600 end,
     getHeight = function() return 800 end,

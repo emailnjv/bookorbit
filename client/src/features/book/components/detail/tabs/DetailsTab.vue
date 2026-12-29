@@ -10,7 +10,6 @@ import {
   ChevronDown,
   Combine,
   Crown,
-  Eye,
   Library,
   Headphones,
   Link2,
@@ -32,6 +31,8 @@ import { useCawpileSetting } from '@/features/book/composables/useCawpileSetting
 import CawpileRatingControl from '@/features/book/components/cawpile/CawpileRatingControl.vue'
 import BookFormatChip from '@/features/book/components/BookFormatChip.vue'
 import { bookFormatEntries, fileFormatKey, formatKeyName } from '@/features/book/lib/book-formats'
+import { peekableFiles } from '@/features/book/lib/peek-files'
+import BookPeekButton from '@/features/book/components/BookPeekButton.vue'
 import { providerIconPathSafe } from '@/features/book/lib/provider-icons'
 import { createBookProviderLinks, createExternalProviderLinks } from '@/features/book/lib/provider-links'
 import { useMetadataProviderLabels } from '@/features/book/composables/useMetadataProviderLabels'
@@ -430,6 +431,7 @@ const openableFiles = computed(() =>
     .filter((file) => READER_OPENABLE_FORMATS.has(file.format!.toLowerCase())),
 )
 const hasMultipleFiles = computed(() => openableFiles.value.length > 1)
+const peekFiles = computed(() => peekableFiles(openableFiles.value))
 const {
   sync: readAloudSync,
   loadState: readAloudSyncLoadState,
@@ -439,23 +441,42 @@ const {
 const readAloudSyncSaving = ref(false)
 const readAloudSyncError = ref<string | null>(null)
 const readAloudInviteBook = computed(() => props.book)
-const { invite: readAloudInvite } = useReadAloudInvite(readAloudInviteBook)
+const { invite: readAloudInvited, available: readAloudAvailable, syncOnly: readAloudSyncOnly } = useReadAloudInvite(readAloudInviteBook)
+/** Timings that no longer fit already ask for a rebuild in the sync chip beside it. */
+const readAloudInvite = computed(() => readAloudInvited.value && readAloudSync.value.source !== 'alignment')
 const offersReadAloudInSync = computed(
   () => readAloudInvite.value && readAloudSync.value.state === 'unavailable' && readAloudSync.value.unavailableReason === 'no_media_overlay_epub',
 )
 const hasOtherEpubCopy = computed(() => props.book.files.filter((file) => file.format?.toLowerCase() === 'epub').length > 1)
-// Sync bridges a read-along EPUB to an audiobook or to other EPUB copies; a book with only one side has nothing to sync.
+// Sync bridges a read-along EPUB to an audiobook or to other EPUB copies, or a plain EPUB to an audiobook through
+// saved timings; a book with only one side has nothing to sync.
 const showReadAloudSync = computed(
-  () => (readAlongFile.value != null && (hasAudioFile.value || hasOtherEpubCopy.value)) || offersReadAloudInSync.value,
+  () =>
+    (readAlongFile.value != null && (hasAudioFile.value || hasOtherEpubCopy.value)) ||
+    readAloudSync.value.source === 'alignment' ||
+    offersReadAloudInSync.value,
 )
+/** Matching the changed files again brings sync back, for whoever may start that. */
+const offersSyncRebuild = computed(
+  () => readAloudAvailable.value && readAloudSync.value.state === 'unavailable' && readAloudSync.value.unavailableReason === 'source_changed',
+)
+const readAloudSyncOfferLabel = computed(() => {
+  if (offersSyncRebuild.value) return t('book.detail.details.readAloudSync.setUpAgain')
+  return readAloudSyncOnly.value ? t('book.detail.details.readAloudSync.setUp') : t('book.detail.files.readAloud.action')
+})
 
 function handleCreateReadAloud() {
-  void router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: 'files', readAloud: 'create' } })
+  const readAloud = offersSyncRebuild.value ? 'sync' : 'create'
+  void router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: 'files', readAloud } })
 }
 // Another EPUB beside the read-along file keeps its position in sync through the read-along's
 // narration even when no audiobook can be matched, so only the audiobook half is unavailable.
 const syncsEpubCopiesOnly = computed(
-  () => readAloudSync.value.state === 'unavailable' && readAloudSync.value.unavailableReason !== 'no_media_overlay_epub' && hasOtherEpubCopy.value,
+  () =>
+    readAloudSync.value.state === 'unavailable' &&
+    readAloudSync.value.unavailableReason !== 'no_media_overlay_epub' &&
+    readAloudSync.value.source !== 'alignment' &&
+    hasOtherEpubCopy.value,
 )
 const readAloudSyncStatus = computed(() =>
   syncsEpubCopiesOnly.value
@@ -463,6 +484,9 @@ const readAloudSyncStatus = computed(() =>
     : t(`book.detail.details.readAloudSync.state.${readAloudSync.value.state}`),
 )
 const readAloudSyncDescription = computed(() => {
+  if (offersReadAloudInSync.value) {
+    return readAloudSyncOnly.value ? t('book.detail.details.readAloudSync.noneYetSyncOnly') : t('book.detail.details.readAloudSync.noneYet')
+  }
   if (readAloudSync.value.state === 'enabled') return t('book.detail.details.readAloudSync.enabledDescription')
   if (readAloudSync.value.state === 'disabled') return t('book.detail.details.readAloudSync.disabledDescription')
   if (syncsEpubCopiesOnly.value) return t('book.detail.details.readAloudSync.epubCopiesDescription')
@@ -879,6 +903,11 @@ const supplementalLoading = ref(false)
 const resettingFileIds = ref<number[]>([])
 const providerIconErrors = ref<Record<string, boolean>>({})
 
+const supportsDiscovery = computed(() => {
+  const { status, issue, title, authors, providerIds } = props.book
+  return status === 'present' && !issue && !!title?.trim() && (authors.some((author) => author.name.trim()) || !!providerIds.audible)
+})
+
 const providerLinks = computed(() => [
   ...createBookProviderLinks(props.book.providerIds, providerLinkSettings.value),
   ...createExternalProviderLinks(props.book.providerIds, props.book.providerLinks, providerLabels.value),
@@ -1248,30 +1277,22 @@ function openEditCover() {
   router.push({ name: 'book-detail', params: { bookId: props.book.id }, query: { tab: 'edit' } })
 }
 
-function openBookWithMode(mode?: 'peek') {
+function openBook() {
   if (!primaryFile.value) return
   router.push({
     name: 'reader',
     params: { bookId: props.book.id, fileId: primaryFile.value.id },
-    query: mode === 'peek' ? { format: primaryFile.value.format ?? 'epub', mode } : { format: primaryFile.value.format ?? 'epub' },
+    query: { format: primaryFile.value.format ?? 'epub' },
   })
 }
 
-function openBook() {
-  openBookWithMode()
-}
-
-function peekBook() {
-  openBookWithMode('peek')
-}
-
-function openBookFile(file: BookDetail['files'][number], mode?: 'peek') {
+function openBookFile(file: BookDetail['files'][number]) {
   readMenuOpen.value = false
   mobileReadMenuOpen.value = false
   router.push({
     name: 'reader',
     params: { bookId: props.book.id, fileId: file.id },
-    query: mode === 'peek' ? { format: file.format ?? 'epub', mode } : { format: file.format ?? 'epub' },
+    query: { format: file.format ?? 'epub' },
   })
 }
 
@@ -1531,12 +1552,13 @@ watch(
               <span v-else class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{{ series.label }}</span>
             </template>
           </div>
-          <div v-if="cawpileEnabled" class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5" data-test="compact-rating-row">
+          <div class="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5" data-test="compact-rating-row">
             <span class="inline-flex items-center gap-1">
               <PersonalRatingStars :rating="localRating" :interactive="!isRatingLocked" :disabled="isSavingRating" :size="18" @rate="setRating" />
               <span v-if="localRating !== null" class="text-xs tabular-nums text-muted-foreground">{{ formatNumber(localRating) }}</span>
             </span>
             <CawpileRatingControl
+              v-if="cawpileEnabled"
               :cawpile="localCawpile"
               :stars="localRating"
               :readonly="isRatingLocked"
@@ -1630,19 +1652,7 @@ watch(
               {{ isPrimaryAudio ? t('book.detail.details.listen') : t('book.detail.details.read') }}
             </button>
 
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  class="flex items-center justify-center h-9 w-12 shrink-0 rounded-md border border-input bg-background hover:bg-muted transition-colors disabled:opacity-50"
-                  :disabled="!primaryFile"
-                  :aria-label="t('book.detail.details.peek')"
-                  @click="peekBook"
-                >
-                  <Eye class="size-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{{ t('book.detail.details.peek') }}</TooltipContent>
-            </Tooltip>
+            <BookPeekButton :book-id="book.id" :files="peekFiles" />
           </div>
 
           <div class="flex gap-2">
@@ -1859,7 +1869,7 @@ watch(
           :primary="entry.primary"
           class="rounded-xs px-2 py-0.5 text-[10px] tracking-wider"
         />
-        <ReadAloudInviteChip v-if="readAloudInvite" @create="handleCreateReadAloud" />
+        <ReadAloudInviteChip v-if="readAloudInvite" :sync-only="readAloudSyncOnly" @create="handleCreateReadAloud" />
         <Popover v-if="showReadAloudSync">
           <PopoverTrigger as-child>
             <button
@@ -1898,7 +1908,7 @@ watch(
                 <span class="text-[11px] text-muted-foreground">{{ readAloudSyncStatus }}</span>
               </div>
               <p class="mt-1 text-xs text-muted-foreground">
-                {{ offersReadAloudInSync ? t('book.detail.details.readAloudSync.noneYet') : readAloudSyncDescription }}
+                {{ readAloudSyncDescription }}
               </p>
               <p v-if="readAloudSyncAudiobookNote" data-test="read-aloud-sync-audiobook-note" class="mt-1 text-xs text-muted-foreground">
                 {{ readAloudSyncAudiobookNote }}
@@ -1908,14 +1918,14 @@ watch(
               </p>
               <div class="mt-3 flex justify-end">
                 <button
-                  v-if="offersReadAloudInSync"
+                  v-if="offersReadAloudInSync || offersSyncRebuild"
                   type="button"
                   data-test="read-aloud-sync-create"
                   class="inline-flex items-center gap-1.5 rounded-md border border-primary/60 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-foreground transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   @click="handleCreateReadAloud"
                 >
                   <ReadAloudSparkles class="size-3.5 text-primary" />
-                  {{ t('book.detail.files.readAloud.action') }}
+                  {{ readAloudSyncOfferLabel }}
                 </button>
                 <button
                   v-else
@@ -2393,6 +2403,7 @@ watch(
         :book-id="book.id"
         :series-name="book.seriesName"
         :author-count="book.authors.length"
+        :supports-discovery="supportsDiscovery"
         size="lg"
         flush
         :editions="editions"

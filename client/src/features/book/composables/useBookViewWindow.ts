@@ -1,4 +1,4 @@
-import { computed, getCurrentInstance, getCurrentScope, onActivated, onScopeDispose, ref, watch, type Ref } from 'vue'
+import { computed, getCurrentInstance, getCurrentScope, onActivated, onDeactivated, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { useElementSize, useWindowSize } from '@vueuse/core'
 import { SHARED_VIEW_SCOPE, type ViewScopeId } from '@/lib/view-scope'
 import {
@@ -10,6 +10,7 @@ import {
   type JumpBucket,
   type SortSpec,
 } from '@bookorbit/types'
+import { useRefreshOnBookChanges } from './useRefreshOnBookChanges'
 import { useBookProgressRefresh } from './useBookProgressRefresh'
 import { BOOK_WINDOW_BLOCK_SIZE, useBookWindow, type BookWindowQuery } from './useBookWindow'
 import { useJumpBuckets } from './useJumpBuckets'
@@ -140,7 +141,7 @@ export function useBookViewWindow<Id extends ViewScopeId = number>(options: {
   }
 
   function handleRange(startIndex: number, endIndex: number) {
-    window.ensureRange(startIndex, endIndex)
+    window.showRange(startIndex, endIndex)
   }
 
   const bucketKind = computed(() => jumpBucketKindForSort(sort.value))
@@ -157,6 +158,29 @@ export function useBookViewWindow<Id extends ViewScopeId = number>(options: {
     firstVisibleIndex,
     maxBuckets: railCapacity,
   })
+
+  if (getCurrentInstance()) {
+    let active = true
+    let stale = false
+    async function refreshOrder() {
+      if (!active) {
+        stale = true
+        return
+      }
+      stale = false
+      if (!listEndpoint.value) return
+      window.reset()
+      await bucketsApi.refresh()
+    }
+    useRefreshOnBookChanges(refreshOrder, false)
+    onDeactivated(() => {
+      active = false
+    })
+    onActivated(() => {
+      active = true
+      if (stale) void refreshOrder()
+    })
+  }
 
   useBookProgressRefresh(() => {
     window.reset()
@@ -181,7 +205,7 @@ export function useBookViewWindow<Id extends ViewScopeId = number>(options: {
 
   function handleJump(bucket: JumpBucket) {
     scrollToIndex?.(bucket.index)
-    window.ensureRange(bucket.index, bucket.index + BOOK_WINDOW_BLOCK_SIZE - 1)
+    window.showRange(bucket.index, bucket.index + BOOK_WINDOW_BLOCK_SIZE - 1, { immediate: true })
     firstVisibleIndex.value = bucket.index
   }
 

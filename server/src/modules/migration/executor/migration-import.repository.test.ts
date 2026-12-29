@@ -88,7 +88,10 @@ describe('MigrationImportRepository', () => {
   describe('imported dates', () => {
     function importRepo() {
       const onConflictDoUpdate = vi.fn().mockResolvedValue(undefined);
-      const db = { insert: vi.fn().mockReturnValue({ values: vi.fn().mockReturnValue({ onConflictDoUpdate }) }) };
+      const db = {
+        insert: vi.fn().mockReturnValue({ values: vi.fn().mockReturnValue({ onConflictDoUpdate }) }),
+        execute: vi.fn().mockResolvedValue({ rows: [] }),
+      };
       const seriesMemberships = { syncPrimaryFromMetadata: vi.fn().mockResolvedValue([]), syncOrderDates: vi.fn().mockResolvedValue(undefined) };
       const repo = new MigrationImportRepository(db as never, undefined, seriesMemberships as never);
       const conflictSet = () => onConflictDoUpdate.mock.calls[0]![0].set as Record<string, never>;
@@ -482,6 +485,8 @@ describe('MigrationImportRepository', () => {
     const setReadingProgress = onConflictDoUpdate.mock.calls[1][0].set as Record<string, unknown>;
     expect(setReadingProgress).not.toHaveProperty('bookFileId');
     expect(setReadingProgress).not.toHaveProperty('userId');
+    // An import that replaces a position must not leave the last client's name on it.
+    expect(setReadingProgress).toHaveProperty('savedFrom', null);
 
     const setAudiobookProgress = onConflictDoUpdate.mock.calls[2][0].set as Record<string, unknown>;
     expect(setAudiobookProgress).not.toHaveProperty('userId');
