@@ -1,9 +1,11 @@
+import type { SessionDeviceSql } from '../../common/koreader-devices/session-device.sql';
 import { ordinaryLibrary } from '../../db/managed-library';
 import { Inject, Injectable } from '@nestjs/common';
 import { type SQL, type SQLWrapper, and, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type {
   ActivityMediaBucket,
+  BookReadingSessionDevice,
   ContentFilterRules,
   ReadingSessionType,
   ReadingStatsDevice,
@@ -60,6 +62,8 @@ export interface TimelineScope {
   bookIds: number[] | null;
   medium: ActivityMediaBucket | null;
   device: ReadingStatsDevice | null;
+  deviceKey?: string;
+  deviceInfo?: SessionDeviceSql;
   /** Milestones, highlights and journal: they carry no device or medium, so filtering by either hides them. */
   notes: boolean;
   achievements: boolean;
@@ -73,6 +77,7 @@ export interface TimelineCalendarGroup {
   workKey: string;
   medium: ActivityMediaBucket;
   device: ReadingStatsDevice;
+  deviceInfo?: BookReadingSessionDevice | null;
   seconds: number;
 }
 
@@ -151,6 +156,11 @@ export class ReadingTimelineRepository {
           ? eq(readingSessions.sessionType, 'read')
           : sql`${readingSessions.sessionType} <> 'read'`,
       scope.device === null ? undefined : scope.device === 'unknown' ? isNull(readingSessions.source) : eq(readingSessions.source, scope.device),
+      // Reject other current keys before looking up page evidence. Short keys still need disambiguation.
+      scope.device === 'koreader' && scope.deviceKey && scope.deviceKey !== 'unknown'
+        ? sql`(split_part(${readingSessions.sessionId}, ':', 2) = ${scope.deviceKey} or length(split_part(${readingSessions.sessionId}, ':', 2)) <= 8)`
+        : undefined,
+      scope.deviceKey ? sql`coalesce(${scope.deviceInfo ?? sql`null::jsonb`} ->> 'deviceId', 'unknown') = ${scope.deviceKey}` : undefined,
       this.bookScope(scope, readingSessions.bookId),
     )!;
   }
@@ -345,6 +355,7 @@ export class ReadingTimelineRepository {
         workKey: this.sessionWorkKey,
         format: sql<string | null>`nullif(upper(${readingSessionFormatSql()}), '')`,
         source: readingSessions.source,
+        deviceInfo: scope.deviceInfo ?? sql<null>`null::jsonb`,
         sessionType: sql<ReadingSessionType>`${readingSessions.sessionType}`,
         startedAt: readingSessions.startedAt,
         endedAt: readingSessions.endedAt,
@@ -589,6 +600,15 @@ export class ReadingTimelineRepository {
     return [...whole, ...crossing];
   }
 
+  async findDeviceOptions(scope: TimelineScope) {
+    const rows = await this.db
+      .selectDistinct({ source: readingSessions.source, deviceInfo: scope.deviceInfo ?? sql<null>`null::jsonb` })
+      .from(readingSessions)
+      .innerJoin(books, eq(books.id, readingSessions.bookId))
+      .where(this.sessionScope({ ...scope, device: null, deviceKey: undefined }));
+    return rows.map(({ source, deviceInfo }) => ({ device: source ?? ('unknown' as const), deviceInfo }));
+  }
+
   /** Reading time per day, edition, medium and device. */
   async findCalendarGroups(scope: TimelineScope, range: TimelineRange): Promise<TimelineCalendarGroup[]> {
     const [whole, crossing] = await Promise.all([
@@ -598,6 +618,7 @@ export class ReadingTimelineRepository {
           bookId: readingSessions.bookId,
           listening: sql<boolean>`${readingSessions.sessionType} <> 'read'`,
           source: readingSessions.source,
+          deviceInfo: scope.deviceInfo ?? sql<null>`null::jsonb`,
           workKey: this.sessionWorkKey,
           seconds: sql<number>`sum(${readingSessions.durationSeconds})::int`,
         })
@@ -605,7 +626,7 @@ export class ReadingTimelineRepository {
         .innerJoin(books, eq(books.id, readingSessions.bookId))
         .leftJoin(bookLinks, eq(bookLinks.bookId, readingSessions.bookId))
         .where(this.wholeSessions(scope, range))
-        .groupBy(sql`1, 2, 3, 4, 5`),
+        .groupBy(sql`1, 2, 3, 4, 5, 6`),
       this.findCrossingParts(scope, range),
     ]);
     return [
@@ -620,6 +641,7 @@ export class ReadingTimelineRepository {
         workKey: row.workKey,
         medium: mediumOf(row.sessionType),
         device: row.source,
+        deviceInfo: row.deviceInfo,
         seconds,
       })),
     ];

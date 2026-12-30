@@ -6160,3 +6160,7 @@ msgstr "Incluir fechas de consulta"
 
 msgid "Sharing limits changed. Confirm vocabulary sync again on this reader."
 msgstr "Los permisos han cambiado. Confirma de nuevo la sincronización del vocabulario en este lector."
+
+#: bookorbit_book_sheet.lua bookorbit_progress_sync.lua
+msgid "Unknown device"
+msgstr "Dispositivo desconocido"

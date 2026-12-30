@@ -7,6 +7,7 @@ import * as schema from '../../db/schema';
 import {
   bookFileHashHistory,
   bookFiles,
+  koboDevices,
   koreaderBookHashLinks,
   koreaderDeviceNames,
   koreaderDeviceProgress,
@@ -23,6 +24,10 @@ export interface KoreaderDeviceRow {
 @Injectable()
 export class KoreaderDeviceDirectoryRepository {
   constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
+
+  async findKoboDevices(userId: number) {
+    return this.db.select({ id: koboDevices.id, name: koboDevices.name }).from(koboDevices).where(eq(koboDevices.userId, userId));
+  }
 
   /** Every device that uploaded page events for these files, which is every device a derived session on them can come from. */
   async findPageStatDevices(userId: number, bookFileIds: readonly number[]): Promise<{ bookFileId: number; deviceId: string }[]> {

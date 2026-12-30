@@ -77,4 +77,22 @@ function DeviceNames.label(model, name)
     return NAMES[model] or model
 end
 
+-- Native Kobo and BookOrbit share the web marker used to recognise a reset.
+-- Only a reader field from the server distinguishes those two positions.
+function DeviceNames.progress(remote, unknown)
+    local reader = remote.reader
+    if reader == "kobo" then
+        return "Kobo · " .. (givenName(remote.device_name) or unknown)
+    end
+    if reader == "bookorbit" or remote.device == "web" then
+        return "BookOrbit · " .. unknown
+    end
+    if reader == "koreader" or remote.device then
+        local model = remote.device
+        if type(model) == "string" and model:lower() == "android" then model = nil end
+        return "KOReader · " .. (DeviceNames.label(model, remote.device_name) or unknown)
+    end
+    return unknown
+end
+
 return DeviceNames

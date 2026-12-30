@@ -452,7 +452,7 @@ const daysReadText = computed(() => t('statistics.myReading.band.dayCount', { co
             type="button"
             :aria-pressed="isolated === key"
             :class="[
-              'hover:bg-muted focus-visible:outline-ring inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2',
+              'hover:bg-muted focus-visible:outline-ring inline-flex min-h-[26px] max-w-full cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2',
               isolated === key ? 'border-primary bg-[color-mix(in_oklab,var(--primary)_12%,transparent)]' : 'bg-transparent',
               isolated && isolated !== key ? 'text-muted-foreground' : 'text-foreground',
             ]"
@@ -464,8 +464,8 @@ const daysReadText = computed(() => t('statistics.myReading.band.dayCount', { co
               :style="{ background: categoryColors.get(key) }"
               aria-hidden="true"
             />
-            {{ categoryLabel(key) }}
-            <span class="text-muted-foreground tabular-nums">{{ chipHours(key) }}</span>
+            <span class="min-w-0 text-start wrap-anywhere">{{ categoryLabel(key) }}</span>
+            <span class="text-muted-foreground shrink-0 tabular-nums">{{ chipHours(key) }}</span>
           </button>
         </div>
         <span v-if="isolated" class="flex flex-wrap items-center gap-x-3.5 gap-y-1" aria-hidden="true">

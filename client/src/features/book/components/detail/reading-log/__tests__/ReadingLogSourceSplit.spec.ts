@@ -39,7 +39,7 @@ describe('ReadingLogSourceSplit', () => {
     }))
     const wrapper = mount(ReadingLogSourceSplit, { props: { stats } })
     for (const name of ['Go 10.3', 'Picco', 'Note Air 3C']) expect(wrapper.text()).toContain(name)
-    expect(wrapper.text()).not.toContain('KOReader')
+    expect(wrapper.text()).toContain('KOReader')
   })
 
   it('renders nothing when the book was read from a single source', () => {

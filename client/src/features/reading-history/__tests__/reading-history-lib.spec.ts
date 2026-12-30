@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ReadingHistoryItem } from '@bookorbit/types'
 import { filtersFromQuery, queryFromFilters } from '../composables/useReadingHistoryFilters'
-import { canvasToBlob, exportFileName, toCsv, toMarkdown } from '../lib/history-export'
+import { canvasToBlob, exportFileName, toCsv, toJson, toMarkdown } from '../lib/history-export'
 import { readSpanDays } from '../lib/history-format'
 import { historyRouteForChartClick } from '../lib/chart-month-link'
 import { readSeriesLine } from '../lib/read-facts'
@@ -147,9 +147,11 @@ describe('reading history export', () => {
       .trim()
       .split('\n')
     expect(csv[0]).toBe(
-      'finished_on,started_on,title,authors,read_number,outcome,format,pages,minutes_read,sessions,rating,where,highlights,journal_entries,book_id,removed_from_library',
+      'finished_on,started_on,title,authors,read_number,outcome,format,pages,minutes_read,sessions,rating,where,highlights,journal_entries,book_id,removed_from_library,reading_devices',
     )
-    expect(csv[1]).toBe('2026-10-19,2026-10-14,"Commas, ""quotes""","Vaillant, John",1,completed,epub,567,4,4,4,BookOrbit; KOReader,0,0,10,')
+    expect(csv[1]).toBe(
+      '2026-10-19,2026-10-14,"Commas, ""quotes""","Vaillant, John",1,completed,epub,567,4,4,4,BookOrbit; KOReader,0,0,10,,web · Unknown device; koreader · Unknown device',
+    )
   })
 
   it('appends the CAWPILE score, kind and seven scores after the existing CSV columns, as raw values', () => {
@@ -161,9 +163,31 @@ describe('reading history export', () => {
       .trim()
       .split('\n')
 
-    expect(csv[0]).toBe(`${plain[0]},cawpile_score,cawpile_kind,cawpile_c,cawpile_a,cawpile_w,cawpile_p,cawpile_i,cawpile_l,cawpile_e`)
-    expect(csv[1]).toBe(`${plain[1]},8.4,nonfiction,9,8,9,7,8,8,10`)
-    expect(csv[2]!.endsWith(',,,,,,,,,')).toBe(true)
+    expect(csv[0]).toBe(
+      plain[0]!.replace(
+        ',reading_devices',
+        ',cawpile_score,cawpile_kind,cawpile_c,cawpile_a,cawpile_w,cawpile_p,cawpile_i,cawpile_l,cawpile_e,reading_devices',
+      ),
+    )
+    expect(csv[1]).toBe(plain[1]!.replace(',web ·', ',8.4,nonfiction,9,8,9,7,8,8,10,web ·'))
+    expect(csv[2]).toContain(',,,,,,,,,,web · Unknown device')
+  })
+
+  it('includes each reader and device by default and omits internal identifiers', () => {
+    const entries = [
+      item({
+        devices: [
+          { source: 'koreader', deviceInfo: { deviceId: 'private-id', model: 'go103', name: 'Office, upstairs' } },
+          { source: 'web', deviceInfo: null },
+        ],
+      }),
+    ]
+    expect(toCsv(entries)).toContain('"koreader · Office, upstairs; web · Unknown device"')
+    expect(toJson(entries)).not.toContain('private-id')
+    expect(JSON.parse(toJson(entries))[0].devices).toEqual([
+      { reader: 'koreader', deviceName: 'Office, upstairs' },
+      { reader: 'web', deviceName: 'Unknown device' },
+    ])
   })
 
   it('leaves the CSV and Markdown exactly as before while CAWPILE is off', () => {

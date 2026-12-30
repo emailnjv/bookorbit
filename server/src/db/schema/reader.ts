@@ -310,6 +310,8 @@ export const readingProgress = pgTable(
     // to jump there. Every write that moves the position sets it, to null when it cannot tell, so
     // it never names a client that was not the last one there.
     savedFrom: varchar('saved_from', { length: 100 }),
+    // Retain the reader type if registration is revoked. Resolve the current name only within the owner's devices.
+    savedFromKoboDeviceId: integer('saved_from_kobo_device_id'),
     // EPUB3 narration keeps its own progress beside the text position above, because the two move
     // independently: a reader can be at 32% by eye and a minute into the narration. They shared
     // `percentage` and `cfi` until a read-along resume wrote the narration marker over a page the

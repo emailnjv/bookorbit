@@ -1,6 +1,10 @@
 import { randomUUID } from 'crypto';
 import { hash } from 'bcryptjs';
 import type {
+  ReadingCalendarResponse,
+  ReadingHistoryPage,
+  ReadingHistorySummary,
+  BookReadingSessionListResponse,
   ReadingTimelineCalendar,
   ReadingTimelineDay,
   ReadingTimelineDayResponse,
@@ -9,9 +13,11 @@ import type {
 } from '@bookorbit/types';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
+import { buildSessionId, koreaderSessionDeviceKey } from '../src/common/utils/koreader-session-id.utils';
 import { PUBLIC_DEMO_BROWSE_ROUTES } from '../src/common/guards/public-demo.guard';
 import { addDateKeyDays, aggregateReadingSessionDailyStats } from '../src/common/utils/reading-daily-stats.utils';
 import * as schema from '../src/db/schema';
+import { KoboDeviceService } from '../src/modules/kobo/services/kobo-device.service';
 import { BookRepository } from '../src/modules/book/book.repository';
 import { UserStatisticsService } from '../src/modules/user-statistics/user-statistics.service';
 import { closeE2EContext, createE2EContext, seedLibrary, type E2EContext } from './e2e/app-harness';
@@ -285,6 +291,124 @@ describe('Reading timeline (docker e2e)', { timeout: TIMEOUT }, () => {
 
   afterAll(async () => {
     await closeE2EContext(ctx);
+  });
+
+  it('preserves readers, device splits and distinct finishes across owners and midnight', async () => {
+    const owner = await createUser('devices', [libraryA], { timezone: 'UTC' });
+    const book = books.owl;
+    const first = 'samepref-tablet';
+    const second = 'samepref-pocket';
+    await ctx.db.insert(schema.koreaderDeviceNames).values([
+      { userId: owner.id, deviceId: first, name: 'noteair3c' },
+      { userId: owner.id, deviceId: second, name: 'go103' },
+      { userId: stranger.id, deviceId: second, name: 'Private name' },
+    ]);
+    const attemptId = await addRead(owner, book, { startedOn: '2025-04-01', endedOn: '2025-04-03', outcome: 'completed' });
+    await addSession(owner, book, '2025-04-01T12:00:00Z', 1800, { attemptId, source: 'koreader', sessionId: buildSessionId(first, book.fileId, 1) });
+    await addSession(owner, book, '2025-04-02T23:55:00Z', 900, { attemptId, source: 'koreader', sessionId: buildSessionId(second, book.fileId, 2) });
+    const all = await calendarOf(owner, 'device=koreader');
+    expect(all.months[0]).toMatchObject({
+      seconds: 2700,
+      devices: [
+        {
+          device: 'koreader',
+          seconds: 2700,
+          breakdown: [
+            { seconds: 1800, deviceInfo: { name: 'noteair3c' } },
+            { seconds: 900, deviceInfo: { name: 'go103' } },
+          ],
+        },
+      ],
+    });
+    const filter =
+      'device=koreader&deviceKey=' + koreaderSessionDeviceKey(second) + '&libraryId=' + libraryA.libraryId + '&medium=reading&search=Owl';
+    const selected = await calendarOf(owner, filter);
+    expect(selected.deviceOptions).toHaveLength(2);
+    expect(secondsByDay(selected)).toEqual({ '2025-04-02': 300, '2025-04-03': 600 });
+    const days = await expectPagesToMatchCalendar(owner, filter, [1, 31]);
+    for (const day of days) expect(day.sittings[0].sessions[0]).toMatchObject({ device: 'koreader', deviceInfo: { name: 'go103' } });
+    expect((await request(owner, 'calendar?deviceKey=unknown')).statusCode).toBe(400);
+    expect((await request(owner, 'calendar?device=koreader&deviceKey=raw-id')).statusCode).toBe(400);
+    expect((await calendarOf(owner, 'device=koreader&deviceKey=' + koreaderSessionDeviceKey('stale'))).days).toEqual([]);
+
+    async function personal<T>(path: string) {
+      const response = await ctx.app.inject({ method: 'GET', url: '/api/v1/' + path, headers: { authorization: 'Bearer ' + owner.token } });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json() as T;
+    }
+    const history = await personal<ReadingHistoryPage>('reading-history?year=2025');
+    const summary = await personal<ReadingHistorySummary>('reading-history/summary?year=2025');
+    expect(history.items[0]).toMatchObject({ sessions: 2, seconds: 2700, sources: ['koreader'] });
+    expect(history.items[0].devices?.map((row) => row.deviceInfo?.name).sort()).toEqual(['go103', 'noteair3c']);
+    expect(summary.sources).toMatchObject([{ source: 'koreader', reads: 1, breakdown: [{ reads: 1 }, { reads: 1 }] }]);
+    expect(JSON.stringify([history, summary, all, days])).not.toMatch(/samepref|Private name/);
+
+    const legacy = { source: 'koreader' as const, sessionId: 'kor:samepref:' + book.fileId + ':3' };
+    await addSession(owner, book, '2025-04-05T10:00:00Z', 500, legacy);
+    const unidentified = () => calendarOf(owner, 'device=koreader&deviceKey=unknown');
+    expect(secondsByDay(await unidentified())).toEqual({ '2025-04-05': 500 });
+    const page = { userId: owner.id, bookFileId: book.fileId, page: 1, startTime: 100, durationSeconds: 15, totalPages: 100 };
+    await ctx.db.insert(schema.koreaderPageStats).values([
+      { ...page, deviceId: first },
+      { ...page, deviceId: first, page: 2 },
+    ]);
+    expect(secondsByDay(await unidentified())).toEqual({ '2025-04-02': 300, '2025-04-03': 600 });
+    expect((await calendarOf(owner, filter)).days).toEqual([]);
+    await ctx.db.insert(schema.koreaderPageStats).values({ ...page, deviceId: second });
+    expect(secondsByDay(await unidentified())).toEqual({ '2025-04-05': 500 });
+
+    const [kobo] = await ctx.db
+      .insert(schema.koboDevices)
+      .values({ userId: owner.id, name: 'Kobo Clara BW', token: randomUUID() })
+      .returning({ id: schema.koboDevices.id });
+    await addSession(owner, book, '2025-04-05T15:00:00Z', 300, { source: 'kobo', sourceDeviceKey: String(kobo.id) });
+    const native = await calendarOf(owner, 'device=kobo');
+    expect(native.months[0].devices[0]).toMatchObject({ device: 'kobo', seconds: 300, breakdown: [{ deviceInfo: { name: 'Kobo Clara BW' } }] });
+    const stats = await personal<ReadingCalendarResponse>('user-statistics/reading-calendar?period=2025');
+    expect(stats.parts.find((part) => part.device === 'kobo')).toMatchObject({ seconds: 300, deviceInfo: { name: 'Kobo Clara BW' } });
+    expect(stats.parts.filter((part) => part.deviceInfo?.name === 'go103').reduce((sum, part) => sum + part.seconds, 0)).toBe(900);
+    const log = await personal<BookReadingSessionListResponse>('books/' + book.bookId + '/sessions');
+    expect(log.items.find((row) => row.source === 'kobo')?.device?.name).toBe('Kobo Clara BW');
+    const registrations = ctx.app.get(KoboDeviceService);
+    await registrations.renameDevice(owner.id, kobo.id, 'Bedroom');
+    const renamed = await personal<ReadingCalendarResponse>('user-statistics/reading-calendar?period=2025');
+    expect(renamed.parts.find((part) => part.device === 'kobo')?.deviceInfo?.name).toBe('Bedroom');
+    const nativeKey = native.deviceOptions?.find((option) => option.source === 'kobo')?.deviceInfo?.deviceId;
+    expect(nativeKey).toBeTruthy();
+    expect(secondsByDay(await calendarOf(owner, 'device=kobo&deviceKey=' + nativeKey))).toEqual({ '2025-04-05': 300 });
+    await registrations.revokeDevice(owner.id, kobo.id);
+    expect(secondsByDay(await calendarOf(owner, 'device=kobo&deviceKey=unknown'))).toEqual({ '2025-04-05': 300 });
+  });
+
+  it.each(['summary', 'detailed'] as const)('omits physical devices in %s insights even for an administrator', async (level) => {
+    const owner = await createUser('sharing-' + level, [libraryA], { timezone: 'UTC' });
+    const deviceId = 'private-tablet-' + level;
+    await ctx.db
+      .update(schema.users)
+      .set({ readingInsightsSharingLevel: level, readingInsightsConsentedAt: new Date() })
+      .where(eq(schema.users.id, owner.id));
+    await ctx.db.insert(schema.koreaderDeviceNames).values({ userId: owner.id, deviceId, name: 'Private model' });
+    await addSession(owner, books.owl, new Date(Date.now() - 86400000).toISOString(), 900, {
+      source: 'koreader',
+      sessionId: buildSessionId(deviceId, books.owl.fileId, 1),
+    });
+    const personal = await calendarOf(owner);
+    expect(personal.deviceOptions?.[0]?.deviceInfo?.name).toBe('Private model');
+    const root = '/api/v1/shared-reading-insights/' + owner.id;
+    const authorization = 'Bearer ' + ctx.adminToken;
+    const session = await ctx.app.inject({ method: 'POST', url: root + '/view-sessions', headers: { authorization } });
+    expect(session.statusCode, session.body).toBe(201);
+    for (const path of level === 'summary' ? ['summary'] : ['summary', 'detailed']) {
+      const response = await ctx.app.inject({
+        method: 'GET',
+        url: root + '/' + path,
+        headers: { authorization, 'x-reading-insights-view-session': session.json().viewSessionId },
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      if (path === 'summary') expect(response.json().sourceCoverage).toEqual([{ source: 'koreader', readingSeconds: 900, sessionsCount: 1 }]);
+      expect(response.body).not.toMatch(/Private model|private-tablet|deviceInfo|deviceId|sourceDeviceKey/);
+      expect(response.body).not.toContain(koreaderSessionDeviceKey(deviceId));
+    }
   });
 
   it('lists every day with something on it in the reader zone, deleted entries and closed libraries left out', async () => {

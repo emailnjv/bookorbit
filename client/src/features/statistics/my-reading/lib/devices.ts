@@ -1,4 +1,4 @@
-import { deviceHue, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
+import { deviceHue, sessionDeviceLabel, readerDeviceLabel } from '@/features/koreader/lib/session-device'
 import type { BookReadingSessionDevice, ReadingCalendarPart, ReadingStatsDevice } from '@bookorbit/types'
 
 /**
@@ -24,7 +24,7 @@ export const DEVICE_LABEL_KEYS: Record<ReadingStatsDevice, string> = {
   android: 'statistics.myReading.devices.android',
   watchos: 'statistics.myReading.devices.watchos',
   manual: 'statistics.myReading.devices.manual',
-  unknown: 'statistics.myReading.devices.unknown',
+  unknown: 'statistics.myReading.devices.unknownReader',
 }
 
 /** Shorter names for the day drawer's session lines. */
@@ -41,7 +41,7 @@ export function isKnownDevice(value: string): value is ReadingStatsDevice {
 type DeviceEntry = Pick<ReadingCalendarPart, 'device' | 'deviceInfo'>
 
 export function deviceKey(entry: DeviceEntry): string {
-  if (entry.deviceInfo) return `koreader:${entry.deviceInfo.deviceId}`
+  if (entry.deviceInfo) return entry.device + ':' + entry.deviceInfo.deviceId
   return isKnownDevice(entry.device) ? entry.device : 'unknown'
 }
 
@@ -51,7 +51,15 @@ export function deviceDirectory(entries: DeviceEntry[] = []) {
   return {
     label(key: string, t: (key: string) => string, short = false) {
       const keys = short ? DEVICE_SHORT_LABEL_KEYS : DEVICE_LABEL_KEYS
-      return sessionDeviceLabel(devices.get(key)) ?? t(keys[isKnownDevice(key) ? key : 'unknown'])
+      const reader = key.split(':')[0]!
+      return readerDeviceLabel(t(keys[isKnownDevice(reader) ? reader : 'unknown']), devices.get(key), t)
+    },
+    name(key: string, t: (key: string) => string) {
+      return sessionDeviceLabel(devices.get(key), t('statistics.myReading.devices.unknown'))
+    },
+    reader(key: string, t: (key: string) => string) {
+      const reader = key.split(':')[0]!
+      return t(DEVICE_LABEL_KEYS[isKnownDevice(reader) ? reader : 'unknown'])
     },
     hue(key: string) {
       const device = devices.get(key)

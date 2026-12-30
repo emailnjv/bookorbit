@@ -387,6 +387,7 @@ describe('KoboReadingStateService', () => {
         // A page turn on the Kobo is a text move; clients compare it with the narration stamp.
         textUpdatedAt: new Date('2026-01-01T00:00:00.000Z'),
         savedFrom: 'Kitchen Kobo',
+        savedFromKoboDeviceId: 77,
       }),
     );
     expect(db.execute).toHaveBeenCalledTimes(1);

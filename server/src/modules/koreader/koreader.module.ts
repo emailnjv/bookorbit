@@ -1,3 +1,4 @@
+import { ReadingAttemptEventsModule } from '../user-book-status/reading-attempt-events.module';
 import { VocabularyModule } from '../vocabulary/vocabulary.module';
 import { Module } from '@nestjs/common';
 
@@ -44,6 +45,7 @@ import { KoreaderSyncEstimateCleanupService } from './koreader-sync-estimate-cle
 
 @Module({
   imports: [
+    ReadingAttemptEventsModule,
     CommonModule,
     VocabularyModule,
     WallabagModule,

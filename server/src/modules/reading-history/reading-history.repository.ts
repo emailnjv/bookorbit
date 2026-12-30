@@ -1,3 +1,5 @@
+import { KoreaderDeviceDirectoryService } from '../../common/koreader-devices/koreader-device-directory.service';
+import { sessionDeviceSql } from '../../common/koreader-devices/session-device.sql';
 import { Inject, Injectable } from '@nestjs/common';
 import { type SQL, and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -7,6 +9,7 @@ import type {
   PublishedDatePrecision,
   ReadingAttemptOutcome,
   ReadingHistoryItem,
+  ReadingHistorySummary,
   ReadingHistoryJournalEntry,
   ReadingHistoryMark,
   ReadingHistoryMonth,
@@ -102,7 +105,10 @@ function escapeLike(value: string): string {
  */
 @Injectable()
 export class ReadingHistoryRepository {
-  constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
+  constructor(
+    @Inject(DB) private readonly db: NodePgDatabase<typeof schema>,
+    private readonly directory: KoreaderDeviceDirectoryService,
+  ) {}
 
   private numbered(userId: number): SQL {
     return sql`numbered as (
@@ -258,6 +264,7 @@ export class ReadingHistoryRepository {
         st.sessions,
         st.seconds,
         st.sources,
+        st.devices,
         st.max_progress,
         ${this.rating(scope.userId)} as rating,
         ${this.exactRating(scope.userId)} as rating_exact,
@@ -286,8 +293,10 @@ export class ReadingHistoryRepository {
         select count(*)::int as sessions,
           coalesce(sum(${readingSessions.durationSeconds}), 0)::int as seconds,
           coalesce(array_agg(distinct ${readingSessions.source}) filter (where ${readingSessions.source} is not null), '{}') as sources,
+          jsonb_agg(distinct jsonb_build_object('source',coalesce(${readingSessions.source},'unknown'),'deviceInfo',
+          ${await sessionDeviceSql(this.directory, scope.userId)})) as devices,
           max(${readingSessions.endProgress}) as max_progress
-        from ${readingSessions} where ${readingSessions.attemptId} = ${readingAttempts.id}
+        from ${readingSessions} where ${readingSessions.attemptId} = ${readingAttempts.id} and ${readingSessions.userId} = ${scope.userId}
       ) st on true
       order by ${order}
     `);
@@ -311,6 +320,7 @@ export class ReadingHistoryRepository {
       sessions: num(row.sessions),
       seconds: num(row.seconds),
       sources: parsePgArray(row.sources) as ReadingSessionSource[],
+      devices: (row.devices ?? []) as ReadingHistoryItem['devices'],
       rating: numOrNull(row.rating),
       ratingExact: numOrNull(row.rating_exact),
       cawpile: cawpileFromJson(row.cawpile),
@@ -529,17 +539,28 @@ export class ReadingHistoryRepository {
   }
 
   /** How many completed reads of the period had a session from each app or device, bucketed as the charts bucket them. */
-  async sources(scope: ReadingHistoryScope, period: ReadingHistoryPeriod): Promise<{ source: ReadingSessionSourceBucket; reads: number }[]> {
+  async sources(scope: ReadingHistoryScope, period: ReadingHistoryPeriod): Promise<ReadingHistorySummary['sources']> {
     const bucket = sql`case when ${readingSessions.source} in ('ios', 'watchos', 'android', 'koreader', 'kobo') then ${readingSessions.source} else 'bookorbit' end`;
+    const deviceInfo = await sessionDeviceSql(this.directory, scope.userId);
     const result = await this.db.execute(sql`
-      with ${this.numbered(scope.userId)}
-      select ${bucket} as source, count(distinct ${readingAttempts.id})::int as reads
-      ${this.joins}
-      join ${readingSessions} on ${readingSessions.attemptId} = ${readingAttempts.id}
-      where ${and(sql`${readingAttempts.userId} = ${scope.userId}`, sql`${readingAttempts.outcome} = 'completed'`, this.periodClause(period), this.scopeClause(scope))}
-      group by 1 order by 2 desc
+      with ${this.numbered(scope.userId)}, used as (
+        select ${bucket} as source, ${readingAttempts.id} as attempt, ${deviceInfo} as info
+        ${this.joins}
+        join ${readingSessions} on ${readingSessions.attemptId} = ${readingAttempts.id} and ${readingSessions.userId} = ${scope.userId}
+        where ${and(sql`${readingAttempts.userId} = ${scope.userId}`, sql`${readingAttempts.outcome} = 'completed'`, this.periodClause(period), this.scopeClause(scope))}
+      ), counts as (
+        select source, info, grouping(info) as subtotal, count(distinct attempt)::int as reads
+        from used group by grouping sets ((source), (source,info))
+      )
+      select source, max(reads) filter (where subtotal=1) as reads,
+        jsonb_agg(jsonb_build_object('deviceInfo',info,'reads',reads) order by reads desc) filter(where subtotal=0) as breakdown
+      from counts group by source order by reads desc
     `);
-    return (result.rows as Row[]).map((row) => ({ source: String(row.source) as ReadingSessionSourceBucket, reads: num(row.reads) }));
+    return (result.rows as Row[]).map((row) => ({
+      source: String(row.source) as ReadingSessionSourceBucket,
+      reads: num(row.reads),
+      breakdown: row.breakdown as ReadingHistorySummary['sources'][number]['breakdown'],
+    }));
   }
 
   /** Completed reads per year, newest first, plus how many have no finish date. */

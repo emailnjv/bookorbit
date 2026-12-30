@@ -1,6 +1,9 @@
+import { KoreaderDeviceDirectoryService } from '../../common/koreader-devices/koreader-device-directory.service';
+import { sessionDeviceSql } from '../../common/koreader-devices/session-device.sql';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type {
   ReadingTimelineCalendar,
+  ReadingDevicePair,
   ReadingTimelineDay,
   ReadingTimelineDayResponse,
   ReadingTimelineDaysPage,
@@ -46,11 +49,13 @@ export class ReadingTimelineService {
     private readonly repo: ReadingTimelineRepository,
     private readonly libraryScope: LibraryScopeService,
     private readonly statistics: UserStatisticsService,
+    private readonly directory: KoreaderDeviceDirectoryService,
   ) {}
 
   /** The same reader's view as History: one title shown on its own ignores the libraries hidden from Statistics. */
   private async scope(user: RequestUser, filter: ReadingTimelineFilterDto): Promise<TimelineScope> {
     const { libraryId, bookId, medium = null, device = null, search = null } = filter;
+    if (filter.deviceKey && !device) throw new BadRequestException('Select a reader for this device');
     const visible =
       bookId === undefined
         ? await visibleIdsOrAllForPlace(this.libraryScope, user, 'stats', libraryId === undefined ? undefined : [libraryId])
@@ -68,6 +73,8 @@ export class ReadingTimelineService {
       bookIds: bookId === undefined ? null : await this.repo.findTitleBookIds(bookId),
       medium,
       device,
+      deviceKey: filter.deviceKey,
+      deviceInfo: await sessionDeviceSql(this.directory, user.id),
       notes: medium === null && device === null,
       achievements: achievementsEnabled && !narrowed && libraryId === undefined,
       // A restricted account must not learn that something it may not see was read that day. While the totals
@@ -107,11 +114,20 @@ export class ReadingTimelineService {
 
   async calendar(user: RequestUser, query: ReadingTimelineFilterDto): Promise<ReadingTimelineCalendar> {
     const scope = await this.scope(user, query);
-    const [groups, notes] = await Promise.all([this.repo.findCalendarGroups(scope, ALL_TIME), this.repo.findCalendarNotes(scope)]);
+    const [groups, notes, choices] = await Promise.all([
+      this.repo.findCalendarGroups(scope, ALL_TIME),
+      this.repo.findCalendarNotes(scope),
+      scope.device ? this.repo.findDeviceOptions(scope) : null,
+    ]);
+    const options = new Map<string, ReadingDevicePair>();
+    for (const { device, deviceInfo } of choices ?? groups) {
+      options.set(device + ':' + (deviceInfo?.deviceId ?? 'unknown'), { source: device, deviceInfo });
+    }
     const removed = scope.removed ? await this.repo.findRemovedSeconds(scope, ALL_TIME, secondsByDay(groups)) : new Map<string, number>();
     const zone = user.settings?.timezone;
     return {
       timezone: scope.timeZone,
+      deviceOptions: [...options.values()],
       timezoneSet: typeof zone === 'string' && zone.trim() !== '' && isValidTimeZone(zone.trim()),
       today: toDateKeyInTimeZone(new Date(), scope.timeZone),
       ...buildTimelineCalendar(groups, notes, removed),

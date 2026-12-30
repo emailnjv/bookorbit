@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { SQL } from 'drizzle-orm';
 
 import type { RequestUser } from '../../common/types/request-user';
 import type { ReadingTimelineDaysDto, ReadingTimelineFilterDto } from './dto/reading-timeline-query.dto';
@@ -52,7 +53,8 @@ function setup(options: { visible?: number[] | null; days?: string[]; rows?: Par
     findBooks: vi.fn((ids: number[]) => Promise.resolve(ids.map((id) => ({ id })))),
   };
   const statistics = { isRebuildingDailyStats: vi.fn((userId: number) => userId === options.rebuilding) };
-  const service = new ReadingTimelineService(repo as never, libraryScope as never, statistics as never);
+  const directory = { readingDevices: vi.fn().mockResolvedValue({ known: new Map(), kobo: new Map() }) };
+  const service = new ReadingTimelineService(repo as never, libraryScope as never, statistics as never, directory as never);
   const scopeOf = async (user: RequestUser, filter: ReadingTimelineFilterDto = {}) => {
     await service.days(user, filter);
     return repo.nextDays.mock.lastCall![0];
@@ -73,6 +75,7 @@ describe('ReadingTimelineService scope', () => {
       bookIds: null,
       medium: null,
       device: null,
+      deviceInfo: expect.any(SQL),
       notes: true,
       achievements: true,
       removed: true,

@@ -6268,3 +6268,7 @@ msgstr "Включать даты поиска"
 
 msgid "Sharing limits changed. Confirm vocabulary sync again on this reader."
 msgstr "Параметры доступа изменились. Ещё раз подтвердите синхронизацию словаря на этом устройстве."
+
+#: bookorbit_book_sheet.lua bookorbit_progress_sync.lua
+msgid "Unknown device"
+msgstr "Неизвестное устройство"

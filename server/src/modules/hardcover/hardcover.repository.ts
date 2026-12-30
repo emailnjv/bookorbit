@@ -541,6 +541,7 @@ export class HardcoverRepository {
           koboContentSourceProgressPercent: null,
           koreaderProgress: null,
           savedFrom: HARDCOVER_CLIENT_LABEL,
+          savedFromKoboDeviceId: null,
           updatedAt: now,
         },
       })

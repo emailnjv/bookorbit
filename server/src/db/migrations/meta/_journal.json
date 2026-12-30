@@ -1387,6 +1387,13 @@
       "when": 1798590906415,
       "tag": "0197_vocabulary_processing",
       "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1798605510921,
+      "tag": "0198_reading_device_origin",
+      "breakpoints": true
     }
   ]
 }

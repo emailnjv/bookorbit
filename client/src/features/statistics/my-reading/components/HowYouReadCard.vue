@@ -56,6 +56,18 @@ const devices = computed<DeviceRow[]>(() => {
     .sort((a, b) => b.total - a.total)
 })
 
+const readers = computed(() => {
+  const groups = new Map<string, { label: string; total: number; rows: DeviceRow[] }>()
+  for (const row of devices.value) {
+    const source = row.device.split(':')[0]!
+    const group = groups.get(source) ?? { label: directory.value.reader(row.device, t), total: 0, rows: [] as DeviceRow[] }
+    group.total += row.total
+    group.rows.push(row)
+    groups.set(source, group)
+  }
+  return [...groups.values()].sort((a, b) => b.total - a.total)
+})
+
 const total = computed(() => devices.value.reduce((sum, d) => sum + d.total, 0))
 const reading = computed(() => devices.value.reduce((sum, d) => sum + d.reading, 0))
 const listening = computed(() => devices.value.reduce((sum, d) => sum + d.listening, 0))
@@ -200,16 +212,18 @@ const option = computed(() => {
             :style="{ flex: `${row.total} 1 0`, background: row.color }"
           />
         </div>
-        <ul class="m-0 mt-2.5 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 p-0">
-          <li
-            v-for="row in devices"
-            :key="row.device"
-            :data-device="row.device"
-            :aria-label="ariaFor(row)"
-            class="text-foreground inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap"
-          >
-            <i class="size-2.5 flex-none rounded-[3px]" :style="{ background: row.color }" aria-hidden="true" />{{ row.name
-            }}<span class="text-muted-foreground tabular-nums">{{ shareOf(row) }}</span>
+        <ul class="mt-3 grid gap-3 text-xs @sm:grid-cols-2">
+          <li v-for="group in readers" :key="group.label" class="min-w-0">
+            <div class="flex justify-between gap-2 font-semibold">
+              <span>{{ group.label }}</span><span class="tabular-nums">{{ formatHours(group.total) }}</span>
+            </div>
+            <ul class="mt-1 space-y-1 border-s border-border ps-2">
+              <li v-for="row in group.rows" :key="row.device" :data-device="row.device" :aria-label="ariaFor(row)" class="flex items-center gap-1.5">
+                <i class="size-2 flex-none rounded-[2px]" :style="{ background: row.color }" aria-hidden="true" />
+                <span class="min-w-0 break-words">{{ directory.name(row.device, t) }}</span>
+                <span class="ms-auto shrink-0 text-muted-foreground tabular-nums">{{ formatHours(row.total) }} · {{ shareOf(row) }}</span>
+              </li>
+            </ul>
           </li>
         </ul>
       </div>

@@ -12,7 +12,7 @@ import HistoryReadNotes from './HistoryReadNotes.vue'
 import HistoryRemoveReadButton from './HistoryRemoveReadButton.vue'
 import HistoryStars from './HistoryStars.vue'
 import { formatDay, formatDayLong, formatReadingTime, formatWeekday, readSpanLabel } from '../lib/history-format'
-import { isReread, readSeriesLine, sourceBadges } from '../lib/read-facts'
+import { isReread, readSeriesLine, readDevices } from '../lib/read-facts'
 
 type MarksState = { status: 'loading' } | { status: 'ready'; marks: ReadingHistoryMarks } | { status: 'error' } | undefined
 
@@ -35,7 +35,7 @@ const { t } = useI18n()
 const { enabled: cawpileEnabled } = useCawpileSetting()
 
 const subline = computed(() => [formatList(props.item.authors), readSeriesLine(t, props.item)].filter(Boolean).join(' · '))
-const sources = computed(() => sourceBadges(props.item.sources))
+const sources = computed(() => readDevices(props.item, t))
 const sourceLine = computed(() => {
   const labels = sources.value.map((source) => source.label)
   return labels.length > 2
@@ -193,7 +193,7 @@ function persistReadCawpile(request: SaveCawpileRequest | null): Promise<boolean
       <span v-if="sources.length" class="flex min-w-0 items-center gap-[3px]" :title="sourceTitle">
         <span
           v-for="source in sources"
-          :key="source.bucket"
+          :key="source.key"
           class="size-1.5 shrink-0 rounded-full"
           :style="{ backgroundColor: source.color }"
           aria-hidden="true"

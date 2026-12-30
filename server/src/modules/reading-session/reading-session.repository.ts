@@ -50,6 +50,7 @@ type BookSessionRow = Pick<
   | 'attemptId'
   | 'sessionType'
   | 'sessionId'
+  | 'sourceDeviceKey'
 > & { format: string | null };
 
 /** The book whose sessions a reader changes, and the zone their days are counted in. */
@@ -63,6 +64,8 @@ export interface BookReadingSessionPage extends BookReadingSessionListResponse {
   /** Stored session id of each listed KOReader session, by row id. Internal: never sent to clients. */
   koreaderDurations: Map<string, number>;
   koreaderSessionIds: Map<number, string>;
+  koboKeys: Map<number, string>;
+  koboDurations: { key: string | null; seconds: number }[];
 }
 
 const MIN_READING_SESSION_SECONDS = 10;
@@ -87,6 +90,7 @@ function bookSessionColumns() {
     attemptId: readingSessions.attemptId,
     sessionType: readingSessions.sessionType,
     sessionId: readingSessions.sessionId,
+    sourceDeviceKey: readingSessions.sourceDeviceKey,
   };
 }
 
@@ -627,6 +631,7 @@ export class ReadingSessionRepository {
           endProgress: readingSessions.endProgress,
           source: readingSessions.source,
           sessionId: readingSessions.sessionId,
+          sourceDeviceKey: readingSessions.sourceDeviceKey,
         })
         .from(readingSessions)
         .leftJoin(bookFiles, eq(bookFiles.id, readingSessions.bookFileId))
@@ -726,7 +731,9 @@ export class ReadingSessionRepository {
     const koreaderSessionIds = new Map(rows.filter((r) => r.source === 'koreader').map((r) => [r.id, r.sessionId]));
 
     const koreaderDurations = new Map(summaryRows.filter((row) => row.source === 'koreader').map((row) => [row.sessionId, row.durationSeconds]));
-    return { items, total, page, pageSize, stats, koreaderSessionIds, koreaderDurations };
+    const koboKeys = new Map(rows.flatMap((row) => (row.source === 'kobo' && row.sourceDeviceKey ? [[row.id, row.sourceDeviceKey] as const] : [])));
+    const koboDurations = summaryRows.filter((r) => r.source === 'kobo').map((r) => ({ key: r.sourceDeviceKey, seconds: r.durationSeconds }));
+    return { items, total, page, pageSize, stats, koreaderSessionIds, koreaderDurations, koboKeys, koboDurations };
   }
 
   /**
@@ -813,14 +820,20 @@ export class ReadingSessionRepository {
     userId: number,
     bookId: number,
     id: number,
-  ): Promise<{ session: BookReadingSession; koreaderSessionId: string | null } | null> {
+  ): Promise<{ session: BookReadingSession; koboKey?: string | null; koreaderSessionId: string | null } | null> {
     const [row] = await this.db
       .select(bookSessionColumns())
       .from(readingSessions)
       .leftJoin(bookFiles, eq(bookFiles.id, readingSessions.bookFileId))
       .where(and(eq(readingSessions.id, id), eq(readingSessions.userId, userId), eq(readingSessions.bookId, bookId)))
       .limit(1);
-    return row ? { session: toBookReadingSession(row), koreaderSessionId: row.source === 'koreader' ? row.sessionId : null } : null;
+    return row
+      ? {
+          session: toBookReadingSession(row),
+          koboKey: row.source === 'kobo' ? row.sourceDeviceKey : undefined,
+          koreaderSessionId: row.source === 'koreader' ? row.sessionId : null,
+        }
+      : null;
   }
 
   /** The reader's sessions on this book, earliest first, held against every sync that could rewrite them. */

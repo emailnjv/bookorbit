@@ -1,3 +1,4 @@
+import { sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import type { CawpileRating, ReadingHistoryItem } from '@bookorbit/types'
 import { CAWPILE_SLOTS, READING_HISTORY_UNDATED_MONTH } from '@bookorbit/types'
 import { formatList, formatNumber } from '@/i18n/formatters'
@@ -85,9 +86,18 @@ export function csvCell(value: string | number | null | undefined): string {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
+function exportDevices(item: ReadingHistoryItem) {
+  const pairs = item.devices?.length ? item.devices : item.sources.map((source) => ({ source, deviceInfo: null }))
+  return pairs.map(({ source, deviceInfo }) => ({ reader: source, deviceName: sessionDeviceLabel(deviceInfo) }))
+}
+
+export function deviceCsvText(value: string) {
+  return /^[\s]*[=+@-]/.test(value) ? "'" + value : value
+}
+
 /** Machine-readable columns, so the header stays the same in every language. */
 export function toCsv(items: ReadingHistoryItem[], options: ExportOptions = {}): string {
-  const columns: readonly string[] = options.cawpile ? [...CSV_COLUMNS, ...CAWPILE_CSV_COLUMNS] : CSV_COLUMNS
+  const columns = [...CSV_COLUMNS, ...(options.cawpile ? CAWPILE_CSV_COLUMNS : []), 'reading_devices']
   const rows = items.map((item) =>
     [
       item.endedOn,
@@ -109,6 +119,9 @@ export function toCsv(items: ReadingHistoryItem[], options: ExportOptions = {}):
       item.bookId,
       item.removedAt ? 'yes' : '',
       ...(options.cawpile ? cawpileCells(item.cawpile) : []),
+      exportDevices(item)
+        .map(({ reader, deviceName }) => reader + ' · ' + deviceName)
+        .join('; '),
     ]
       .map(csvCell)
       .join(','),
@@ -117,7 +130,38 @@ export function toCsv(items: ReadingHistoryItem[], options: ExportOptions = {}):
 }
 
 export function toJson(items: ReadingHistoryItem[]): string {
-  return `${JSON.stringify(items, null, 2)}\n`
+  return `${JSON.stringify(
+    items.map((item) => ({
+      id: item.id,
+      bookId: item.bookId,
+      title: item.title,
+      authors: item.authors,
+      seriesName: item.seriesName,
+      seriesIndex: item.seriesIndex,
+      issue: item.issue,
+      format: item.format,
+      pageCount: item.pageCount,
+      coverVersion: item.coverVersion,
+      startedOn: item.startedOn,
+      endedOn: item.endedOn,
+      outcome: item.outcome,
+      readNumber: item.readNumber,
+      completedReads: item.completedReads,
+      progressPercent: item.progressPercent,
+      sessions: item.sessions,
+      seconds: item.seconds,
+      sources: item.sources,
+      rating: item.rating,
+      ratingExact: item.ratingExact,
+      cawpile: item.cawpile,
+      highlightCount: item.highlightCount,
+      journalCount: item.journalCount,
+      removedAt: item.removedAt,
+      devices: exportDevices(item),
+    })),
+    null,
+    2,
+  )}\n`
 }
 
 function escapeMarkdown(value: string): string {

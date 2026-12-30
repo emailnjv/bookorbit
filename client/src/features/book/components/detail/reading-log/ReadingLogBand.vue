@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { deviceColor, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
+import { deviceColor, readerDeviceLabel } from '@/features/koreader/lib/session-device'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { BookReadingSession, BookReadingSessionStats } from '@bookorbit/types'
@@ -65,7 +65,7 @@ const legend = computed(() =>
     ? [
         ...(props.stats?.byDevice ?? props.stats?.bySource ?? []).map(({ bucket, device }) => ({
           key: device ? `device:${device.deviceId}` : bucket,
-          label: sessionDeviceLabel(device) ?? READING_SESSION_SOURCE_BUCKET_LABELS[bucket],
+          label: readerDeviceLabel(READING_SESSION_SOURCE_BUCKET_LABELS[bucket], device, t),
           color: device ? deviceColor(device) : `var(${SOURCE_BUCKET_COLOR_TOKENS[bucket]})`,
           shape: 'block' as const,
         })),
@@ -88,7 +88,7 @@ function handleViewClick(event: MouseEvent) {
     <header class="flex flex-none flex-wrap items-center gap-x-2 gap-y-1 border-b border-border px-3 py-2">
       <h2 class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{{ title }}</h2>
       <p v-if="subtitle" class="truncate text-[11px] text-muted-foreground">{{ subtitle }}</p>
-      <ul class="ml-auto hidden items-center gap-3 sm:flex">
+      <ul class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1">
         <li v-for="entry in legend" :key="entry.key" class="flex items-center gap-1.5 text-[10px] text-muted-foreground">
           <span
             class="shrink-0"

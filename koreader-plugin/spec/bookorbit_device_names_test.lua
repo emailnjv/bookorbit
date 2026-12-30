@@ -27,4 +27,12 @@ assertEqual(DeviceNames.label("blazer", nil), "blazer", "older servers send no n
 assertEqual(DeviceNames.label(nil, "Pixel 8"), "Pixel 8", "a given name needs no model")
 assertEqual(DeviceNames.label("blazer", "Liseuse de Léa"), "Liseuse de Léa", "names outside ASCII are kept")
 
+local unknown = "Unknown device"
+assertEqual(DeviceNames.progress({ device = "Kobo_spaBW" }, unknown), "KOReader · Kobo Clara BW", "older plugin servers")
+assertEqual(DeviceNames.progress({ reader = "kobo", device = "web", device_name = "Kobo Clara BW" }, unknown), "Kobo · Kobo Clara BW", "native Kobo")
+assertEqual(DeviceNames.progress({ reader = "koreader", device = "Android", device_name = "go103" }, unknown), "KOReader · go103", "nickname")
+assertEqual(DeviceNames.progress({ reader = "koreader", device = "Android" }, unknown), "KOReader · Unknown device", "generic model")
+assertEqual(DeviceNames.progress({ device = "web", device_name = "Browser" }, unknown), "BookOrbit · Unknown device", "client label is not hardware")
+assertEqual(DeviceNames.progress({ reader = "kobo", device = "web" }, unknown), "Kobo · Unknown device", "revoked Kobo")
+
 print("bookorbit_device_names_test.lua: ok")

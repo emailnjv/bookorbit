@@ -954,10 +954,10 @@ describe('ReadingLogTab', () => {
     })
 
     it.each([
-      ['kobo', null, 'Kobo'],
-      ['ios', null, 'iOS app'],
-      ['koreader', null, 'KOReader'],
-      ['koreader', { deviceId: 'a', model: null, name: 'Bedside reader' }, 'Bedside reader'],
+      ['kobo', null, 'Kobo · Unknown device'],
+      ['ios', null, 'iOS app · Unknown device'],
+      ['koreader', null, 'KOReader · Unknown device'],
+      ['koreader', { deviceId: 'a', model: null, name: 'Bedside reader' }, 'KOReader · Bedside reader'],
     ] as const)('names the device of a session from %s (%j), which may send it again', async (source, device, name) => {
       await edit(await mountLogged({ source, device }))
       expect(noteOf('Progress at the end')).toBe(`Came from ${name}. This change stays, even when the device syncs again.`)

@@ -37,7 +37,7 @@ describe('TimelineSittingRow', () => {
   })
 
   it('says a listening sitting was listened to', () => {
-    const name = mountRow({ medium: 'listening', devices: ['ios'] }).name()
+    const name = mountRow({ medium: 'listening', devices: ['ios'], sessions: [session({ device: 'ios' })] }).name()
     expect(name).toContain('Listened')
     expect(name).toContain('iPhone')
   })
@@ -46,9 +46,16 @@ describe('TimelineSittingRow', () => {
     expect(mountRow({ progressFrom: null, progressTo: null }).name()).toContain('No progress')
   })
 
-  it('names two devices and counts more', () => {
-    expect(mountRow({ devices: ['kobo', 'web'] }).name()).toMatch(/Kobo, Web|Kobo Web/)
-    expect(mountRow({ devices: ['kobo', 'web', 'ios'] }).name()).toContain('3 devices')
+  it('counts physical devices within one reader and names each on expansion', async () => {
+    const sessions = ['go103', 'noteair3c', 'go103'].map((model, id) =>
+      session({ id, device: 'koreader', deviceInfo: { deviceId: 'id-' + model, model, name: null } }),
+    )
+    const { name, wrapper, row } = mountRow({ devices: ['koreader'], sessions })
+    expect(name()).toContain('2 devices')
+    await row().trigger('click')
+    expect(wrapper.text()).toContain('KOReader · go103')
+    expect(wrapper.text()).toContain('KOReader · noteair3c')
+    expect(wrapper.text()).not.toContain('id-go103')
   })
 
   it('counts highlights only when there are some', () => {

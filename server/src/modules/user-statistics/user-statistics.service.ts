@@ -1,3 +1,4 @@
+import { usableDevice } from '../../common/koreader-devices/session-device.sql';
 import { KoreaderDeviceDirectoryService, type KoreaderDeviceDescription } from '../../common/koreader-devices/koreader-device-directory.service';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import { hiddenLibrariesCacheKey, visibleIdsOrAllForPlace } from '../../common/library-visibility/library-visibility';
@@ -295,11 +296,22 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     resolveDevices = false,
   ): Promise<void> {
     let afterId = 0;
+    let kobos: Map<string, KoreaderDeviceDescription> | undefined;
     while (true) {
       const rows = await this.repo.getActivitySessionPage(userId, libraryIds, start, end, afterId, ACTIVITY_SESSION_BATCH_SIZE, contentFilters);
       const ids = resolveDevices ? rows.flatMap((row) => (row.source === 'koreader' && row.syncSessionId ? [row.syncSessionId] : [])) : [];
       const devices = ids.length ? await this.directory?.describeSessionDevices(userId, ids) : undefined;
-      for (const row of rows) consume(row, devices?.get(row.syncSessionId ?? ''));
+      if (resolveDevices && !kobos && rows.some((row) => row.source === 'kobo' && row.sourceDeviceKey))
+        kobos = await this.directory?.describeKoboDevices(userId);
+      for (const row of rows)
+        consume(
+          row,
+          row.source === 'kobo'
+            ? kobos?.get(row.sourceDeviceKey ?? '')
+            : row.source === 'koreader'
+              ? usableDevice(devices?.get(row.syncSessionId ?? ''))
+              : undefined,
+        );
       if (rows.length < ACTIVITY_SESSION_BATCH_SIZE) return;
       afterId = rows[rows.length - 1]!.id;
     }

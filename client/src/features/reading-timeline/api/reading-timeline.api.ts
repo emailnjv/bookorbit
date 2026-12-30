@@ -14,6 +14,7 @@ export interface TimelineFilterParams {
   bookId: number | null
   medium: ActivityMediaBucket | null
   device: ReadingStatsDevice | null
+  deviceKey?: string
 }
 
 function filterParams(filters: TimelineFilterParams): URLSearchParams {
@@ -23,6 +24,7 @@ function filterParams(filters: TimelineFilterParams): URLSearchParams {
   if (filters.bookId !== null) search.set('bookId', String(filters.bookId))
   if (filters.medium) search.set('medium', filters.medium)
   if (filters.device) search.set('device', filters.device)
+  if (filters.deviceKey) search.set('deviceKey', filters.deviceKey)
   return search
 }
 

@@ -1,11 +1,14 @@
 import type { BookReadingSessionDevice } from '@bookorbit/types'
 import { koreaderOptionalDeviceLabel } from './device-label'
 
-export function sessionDeviceLabel(device?: BookReadingSessionDevice | null) {
-  if (!device) return null
-  const label = koreaderOptionalDeviceLabel(device.model?.trim(), device.name)
-  if (label && (device.name?.trim() || label.toLowerCase() !== 'android')) return label
-  return `${label ?? 'KOReader'} · ${device.deviceId.slice(-6)}`
+export function sessionDeviceLabel(device?: BookReadingSessionDevice | null, unknown = 'Unknown device') {
+  const label = koreaderOptionalDeviceLabel(device?.model?.trim(), device?.name)
+  return label && (device?.name?.trim() || label.toLowerCase() !== 'android') ? label : unknown
+}
+
+export function readerDeviceLabel(reader: string, device: BookReadingSessionDevice | null | undefined, t: (key: string) => string) {
+  const name = sessionDeviceLabel(device, t('statistics.myReading.devices.unknown'))
+  return reader === name ? reader : reader + ' · ' + name
 }
 
 export function deviceHue(device: BookReadingSessionDevice) {

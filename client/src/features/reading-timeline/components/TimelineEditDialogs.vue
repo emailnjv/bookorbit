@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import SessionFormDialog from '@/features/book/components/session/SessionFormDialog.vue'
 import type { NewReadingSession, ReadingSessionPatch } from '@/features/book/api/reading-sessions.api'
 import { sessionBookFromTimeline, type SessionBook } from '@/features/book/lib/session-book'
+import { readerDeviceLabel } from '@/features/koreader/lib/session-device'
 import { DEVICE_LABEL_KEYS } from '@/features/statistics/my-reading/lib/devices'
 import TimelineDeleteDialog from './TimelineDeleteDialog.vue'
 import TimelineMoveDialog from './TimelineMoveDialog.vue'
@@ -26,7 +27,9 @@ const sittingBook = computed(() => {
 /** Named only where a device can send the session again. */
 const device = computed(() => {
   const source = session.value?.device
-  return source && source !== 'manual' && source !== 'web' && source !== 'unknown' ? t(DEVICE_LABEL_KEYS[source]) : null
+  return source && source !== 'manual' && source !== 'web' && source !== 'unknown'
+    ? readerDeviceLabel(t(DEVICE_LABEL_KEYS[source]), session.value?.deviceInfo, t)
+    : null
 })
 
 function handleAdd(bookId: number, draft: NewReadingSession) {

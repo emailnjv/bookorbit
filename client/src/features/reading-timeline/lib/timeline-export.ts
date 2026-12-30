@@ -1,6 +1,7 @@
+import { sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import type { ReadingTimelineBook, ReadingTimelineDay, ReadingTimelineOrder, ReadingTimelineSitting } from '@bookorbit/types'
 import { READING_TIMELINE_DAYS_MAX } from '@bookorbit/types'
-import { csvCell } from '@/features/reading-history/lib/history-export'
+import { csvCell, deviceCsvText } from '@/features/reading-history/lib/history-export'
 import { localDay } from '@/features/statistics/shared/lib/format'
 import { fetchTimelineDay, fetchTimelineDays, type TimelineFilterParams } from '../api/reading-timeline.api'
 
@@ -21,6 +22,7 @@ export interface TimelineExportRow {
   medium: string
   format: string | null
   device: string
+  deviceName: string
   endProgress: number | null
   bookId: number
   sessionId: number
@@ -40,6 +42,7 @@ const CSV_COLUMNS: { name: string; value: (row: TimelineExportRow) => string | n
   { name: 'end_progress', value: (row) => row.endProgress },
   { name: 'book_id', value: (row) => row.bookId },
   { name: 'session_id', value: (row) => row.sessionId },
+  { name: 'device_name', value: (row) => deviceCsvText(row.deviceName) },
 ]
 
 /** Machine-readable columns, so the header stays the same in every language. */
@@ -86,6 +89,7 @@ export async function collectTimelineRows(
           medium: sitting.medium,
           format: session.format,
           device: session.device,
+          deviceName: sessionDeviceLabel(session.deviceInfo),
           endProgress: session.endProgress,
           bookId: sitting.bookId,
           sessionId: session.id,

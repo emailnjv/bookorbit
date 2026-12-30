@@ -90,6 +90,7 @@ describe('KoreaderService', () => {
     getChapters: ReturnType<typeof vi.fn>;
     getLastFileWriteTime: ReturnType<typeof vi.fn>;
     removeDevice: ReturnType<typeof vi.fn>;
+    getKoboDeviceName: ReturnType<typeof vi.fn>;
     getDeviceNames: ReturnType<typeof vi.fn>;
     setDeviceName: ReturnType<typeof vi.fn>;
     clearDeviceName: ReturnType<typeof vi.fn>;
@@ -180,6 +181,7 @@ describe('KoreaderService', () => {
       deviceExists: vi.fn().mockResolvedValue(true),
       retireDevice: vi.fn().mockResolvedValue(undefined),
       restoreDevice: vi.fn().mockResolvedValue(undefined),
+      getKoboDeviceName: vi.fn(),
       getDeviceNames: vi.fn().mockResolvedValue(new Map()),
       setDeviceName: vi.fn().mockResolvedValue(undefined),
       clearDeviceName: vi.fn().mockResolvedValue(undefined),
@@ -1258,6 +1260,7 @@ describe('KoreaderService', () => {
         percentage: 0.66,
         progress: '/body/DocFragment[8]/body',
         device: 'Kobo Libra',
+        reader: 'koreader',
         device_id: 'device-1',
         timestamp: Math.floor(latestDeviceTime.getTime() / 1000),
       });
@@ -1282,11 +1285,30 @@ describe('KoreaderService', () => {
         percentage: 0.66,
         progress: '/body/DocFragment[8]/body',
         device: 'blazer',
+        reader: 'koreader',
         device_id: 'device-1',
         device_name: 'Pixel 8',
         timestamp: Math.floor(latestDeviceTime.getTime() / 1000),
       });
       expect(mockRepo.getDeviceNames).toHaveBeenCalledWith(7, ['device-1']);
+    });
+
+    it('uses the current native Kobo name without changing the reset marker or exposing the registration ID', async () => {
+      mockRepo.resolveBookFileByHash.mockResolvedValue({ id: 10, bookId: 20, libraryId: 1 });
+      mockRepo.getLatestDeviceProgress.mockResolvedValue(null);
+      mockRepo.getReadingProgress.mockResolvedValue({
+        percentage: 50,
+        cfi: null,
+        savedFrom: 'Previous name',
+        savedFromKoboDeviceId: 15,
+        updatedAt: new Date(),
+      });
+      mockRepo.getKoboDeviceName.mockResolvedValueOnce('Kobo Clara BW').mockResolvedValueOnce(null);
+      const position = await service.getProgress(7, 'doc-hash');
+      expect(position).toMatchObject({ reader: 'kobo', device: 'web', device_id: 'bookorbit-web', device_name: 'Kobo Clara BW' });
+      expect(position).not.toHaveProperty('savedFromKoboDeviceId');
+      expect(mockRepo.getKoboDeviceName).toHaveBeenCalledWith(7, 15);
+      expect(await service.getProgress(7, 'doc-hash')).not.toHaveProperty('device_name');
     });
 
     it('returns web reader progress with null XPointer when no CFI is stored', async () => {
@@ -1311,6 +1333,7 @@ describe('KoreaderService', () => {
         percentage: 0.7321,
         progress: null,
         device: 'web',
+        reader: 'bookorbit',
         device_id: 'bookorbit-web',
         timestamp: Math.floor(readerTime.getTime() / 1000),
       });
@@ -1323,6 +1346,7 @@ describe('KoreaderService', () => {
 
       await expect(service.getProgress(7, 'doc-hash')).resolves.toMatchObject({
         device: 'web',
+        reader: 'bookorbit',
         device_id: 'bookorbit-web',
         device_name: 'iPhone',
       });
@@ -1344,6 +1368,7 @@ describe('KoreaderService', () => {
         percentage: 0.5,
         progress: '/body/DocFragment[2]/body/p/text().10',
         device: 'web',
+        reader: 'bookorbit',
         device_id: 'bookorbit-web',
         timestamp: Math.floor(readerTime.getTime() / 1000),
       });
@@ -1367,6 +1392,7 @@ describe('KoreaderService', () => {
         percentage: 0.5,
         progress: '/body/DocFragment[2]/body/p[137]/text()[1].0',
         device: 'web',
+        reader: 'bookorbit',
         device_id: 'bookorbit-web',
         timestamp: Math.floor(readerTime.getTime() / 1000),
       });
@@ -1431,6 +1457,7 @@ describe('KoreaderService', () => {
         percentage: 0.42,
         progress: '37',
         device: 'web',
+        reader: 'bookorbit',
         device_id: 'bookorbit-web',
         timestamp: Math.floor(readerTime.getTime() / 1000),
       });

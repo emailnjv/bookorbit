@@ -3076,7 +3076,7 @@ export class BookRepository {
     const narrationColumns = narration
       ? { narrationPercentage: this.clampProgressPercentage(narration.percentage), narrationUpdatedAt: narration.updatedAt }
       : {};
-    const textColumns = textUpdatedAt ? { textUpdatedAt, savedFrom } : {};
+    const textColumns = textUpdatedAt ? { textUpdatedAt, savedFrom, savedFromKoboDeviceId: null } : {};
     // A write that leaves out the narration marker keeps the one stored: a client that saves only
     // its text position used to erase the marker another client had left. An explicit null clears.
     const markerColumns = {
@@ -3193,6 +3193,7 @@ export class BookRepository {
           lastReadAt: params.sourceUpdatedAt,
           textUpdatedAt: params.sourceUpdatedAt,
           savedFrom: params.savedFrom,
+          savedFromKoboDeviceId: null,
           ...narrationColumns,
         },
         setWhere: lte(readingProgress.updatedAt, params.sourceUpdatedAt),

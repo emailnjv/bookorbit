@@ -39,7 +39,7 @@ function handleToggle() {
   <li>
     <button
       type="button"
-      class="grid h-[62px] w-full grid-cols-[38px_13px_30px_minmax(0,1fr)_auto] items-center gap-x-1.5 rounded-lg px-1 text-start hover:bg-muted/45 focus-visible:outline-2 focus-visible:outline-ring @xl:h-[50px] @xl:grid-cols-[62px_13px_26px_minmax(0,1fr)_96px_74px_16px] @xl:gap-x-[11px] @xl:px-2.5 @2xl:grid-cols-[62px_13px_26px_minmax(0,1fr)_96px_118px_74px_16px]"
+      class="grid h-[62px] w-full grid-cols-[38px_13px_30px_minmax(0,1fr)_auto] items-center gap-x-1.5 rounded-lg px-1 text-start hover:bg-muted/45 focus-visible:outline-2 focus-visible:outline-ring @2xl:h-[50px] @xl:grid-cols-[62px_13px_26px_minmax(0,1fr)_96px_74px_16px] @xl:gap-x-[11px] @xl:px-2.5 @2xl:grid-cols-[62px_13px_26px_minmax(0,1fr)_84px_168px_74px_16px]"
       :aria-expanded="open"
       :aria-controls="open ? detailsId : undefined"
       @click="handleToggle"
@@ -61,7 +61,7 @@ function handleToggle() {
       </span>
       <TimelineCover :book-id="sitting.bookId" class="h-[45px] w-[30px] text-xs @xl:h-[39px] @xl:w-[26px]" />
       <span class="grid min-w-0 content-center gap-0.5">
-        <span class="line-clamp-2 text-[13.5px] leading-4 font-semibold text-foreground @xl:line-clamp-1" :title="book?.title ?? undefined">
+        <span class="truncate text-[13.5px] leading-4 font-semibold text-foreground" :title="book?.title ?? undefined">
           {{ book?.title ?? t('readingTimeline.row.untitled') }}
         </span>
         <span class="flex h-[17px] min-w-0 items-center gap-1.5 text-xs text-muted-foreground @xl:gap-2">
@@ -77,13 +77,14 @@ function handleToggle() {
             <span class="sr-only">{{ t('readingTimeline.highlights.count', { count: sitting.highlightCount }) }}</span>
           </span>
         </span>
+        <TimelineDevices :sessions="sitting.sessions" class="text-muted-foreground @2xl:hidden!" />
       </span>
       <span
         class="hidden text-[12.5px] leading-[15px] font-semibold tabular-nums @xl:block"
         :class="progress ? 'text-foreground' : 'font-medium text-muted-foreground'"
         >{{ progress || t('readingTimeline.progress.none') }}</span
       >
-      <TimelineDevices :devices="sitting.devices" class="hidden! @2xl:inline-flex!" />
+      <TimelineDevices :sessions="sitting.sessions" class="hidden! @2xl:inline-flex!" />
       <span class="flex items-center justify-end gap-1.5 whitespace-nowrap tabular-nums">
         <component :is="listening ? Headphones : BookOpen" class="size-3" :style="mediumColor" aria-hidden="true" />
         <span class="sr-only">{{ t(`readingTimeline.medium.${sitting.medium}`) }}</span>

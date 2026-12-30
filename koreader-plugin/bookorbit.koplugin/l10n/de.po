@@ -6152,3 +6152,7 @@ msgstr "Zeitpunkte der Wortsuche einschließen"
 
 msgid "Sharing limits changed. Confirm vocabulary sync again on this reader."
 msgstr "Die Freigaben haben sich geändert. Bestätige die Wortschatzsynchronisierung erneut auf diesem Gerät."
+
+#: bookorbit_book_sheet.lua bookorbit_progress_sync.lua
+msgid "Unknown device"
+msgstr "Unbekanntes Gerät"

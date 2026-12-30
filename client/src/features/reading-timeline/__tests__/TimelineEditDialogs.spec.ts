@@ -151,7 +151,7 @@ describe('TimelineEditDialogs', () => {
   ] as [ReadingStatsDevice, string][])('names %s as the device that may send the session again', async (device, name) => {
     const { begin } = mountDialogs()
     await begin({ kind: 'edit', sitting: sitting(), session: session({ device }) })
-    expect(noteOf('Progress at the end')).toBe(`Came from ${name}. This change stays, even when the device syncs again.`)
+    expect(noteOf('Progress at the end')).toBe(`Came from ${name} · Unknown device. This change stays, even when the device syncs again.`)
   })
 
   it.each(['manual', 'web', 'unknown'] as const)('names no device for a session from %s', async (device) => {

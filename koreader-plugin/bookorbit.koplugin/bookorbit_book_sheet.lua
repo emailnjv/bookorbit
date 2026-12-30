@@ -137,11 +137,10 @@ local function positions(page, w, remote, bold_remote)
     end
     local here = pct(d.local_pct) or "?"
     if d.page and d.pages then here = T(_("%1, page %2 of %3"), here, d.page, d.pages) end
-    local there, check
+    local there, check, origin
     if remote and remote.percentage then
         local parts = { pct(remote.percentage) }
-        local device = DeviceNames.label(remote.device, remote.device_name)
-        if device then table.insert(parts, device) end
+        origin = DeviceNames.progress(remote, _("Unknown device"))
         local when = MenuUI.ago(remote.timestamp)
         if when then table.insert(parts, when) end
         there = table.concat(parts, ", ")
@@ -156,6 +155,7 @@ local function positions(page, w, remote, bold_remote)
         position("tablet", _("This device"), here),
         BoardUI.rect(pw, MenuUI.hair(), INK.gb),
         position("cloud", _("BookOrbit"), there, bold_remote, check),
+        origin and text(origin, { w = pw, lines = 2, s = 13, col = INK.g4, align = "right", data = true }) or false,
     }, { vpad = 4 })
 end
 
@@ -399,7 +399,7 @@ local function onAction(page, action)
 end
 
 -- Opens the sheet as the progress prompt. prompt: remote ({ percentage,
--- device, timestamp }), newer (BookOrbit is ahead), before_upload (asked by
+-- reader, device, device_name, timestamp }), newer (BookOrbit is ahead), before_upload (asked by
 -- Sync now), on_jump, on_stay. Closing it any way but Jump is Stay.
 function BookSheet.openPrompt(plugin, prompt)
     local page = MenuPage:new{

@@ -95,6 +95,7 @@ describe('collectTimelineRows', () => {
           medium: 'reading',
           format: 'epub',
           device: 'kobo',
+          deviceName: 'Unknown device',
           endProgress: 48,
           bookId: 10,
           sessionId: 1,
@@ -110,6 +111,7 @@ describe('collectTimelineRows', () => {
           medium: 'listening',
           format: null,
           device: 'ios',
+          deviceName: 'Unknown device',
           endProgress: null,
           bookId: 11,
           sessionId: 2,
@@ -118,13 +120,33 @@ describe('collectTimelineRows', () => {
     })
   })
 
+  it('exports display names without internal device identifiers and quotes spreadsheet formulas', async () => {
+    const part = session({ device: 'koreader', deviceInfo: { deviceId: 'private-id', model: 'noteair3c', name: '=1+2' } })
+    server.pages = [[dayOf('2026-12-20', { sittings: [sitting({ sessions: [part] })] })]]
+    const { rows } = await collect().result
+    expect(toCsv(rows)).toContain(",'=1+2")
+    expect(toJson(rows)).not.toContain('private-id')
+    expect(JSON.parse(toJson(rows))[0]).toMatchObject({ device: 'koreader', deviceName: '=1+2' })
+  })
+
   it('asks for the filtered days a page at a time until there are no more', async () => {
     server.pages = [[dayOf('2026-12-20', { sittings: [sitting()] })], [dayOf('2026-12-18')], [dayOf('2026-12-11')]]
-    const filters = { libraryId: 3, search: 'dune', bookId: 10, medium: 'reading', device: 'kobo' } as unknown as Partial<typeof NONE>
+    const filters = { libraryId: 3, search: 'dune', bookId: 10, medium: 'reading', device: 'kobo', deviceKey: 'unknown' } as unknown as Partial<
+      typeof NONE
+    >
     const { result, progress } = collect('newest', { filters })
     await result
 
-    const query = { libraryId: '3', search: 'dune', bookId: '10', medium: 'reading', device: 'kobo', order: 'newest', limit: '31' }
+    const query = {
+      libraryId: '3',
+      search: 'dune',
+      bookId: '10',
+      medium: 'reading',
+      device: 'kobo',
+      deviceKey: 'unknown',
+      order: 'newest',
+      limit: '31',
+    }
     expect(READING_TIMELINE_DAYS_MAX).toBe(31)
     expect(server.requests.map(({ route, query: asked }) => [route, asked])).toEqual([
       ['days', query],
@@ -272,6 +294,7 @@ describe('the exported file', () => {
     medium: 'reading',
     format: 'epub',
     device: 'kobo',
+    deviceName: 'Unknown device',
     endProgress: 48.34,
     bookId: 11,
     sessionId: 1,
@@ -279,8 +302,8 @@ describe('the exported file', () => {
 
   it('is a CSV with a header and a line per session', () => {
     expect(toCsv([ROW]).split('\n')).toEqual([
-      'day,started_at,ended_at,duration_seconds,title,authors,library,medium,format,device,end_progress,book_id,session_id',
-      '2026-12-20,2026-12-20T07:42:00.000Z,2026-12-20T08:30:00.000Z,2880,Good Omens,Terry Pratchett; Neil Gaiman,Novels,reading,epub,kobo,48.34,11,1',
+      'day,started_at,ended_at,duration_seconds,title,authors,library,medium,format,device,end_progress,book_id,session_id,device_name',
+      '2026-12-20,2026-12-20T07:42:00.000Z,2026-12-20T08:30:00.000Z,2880,Good Omens,Terry Pratchett; Neil Gaiman,Novels,reading,epub,kobo,48.34,11,1,Unknown device',
       '',
     ])
   })
@@ -292,7 +315,7 @@ describe('the exported file', () => {
 
   it('leaves unknown values empty but writes a zero', () => {
     const line = toCsv([{ ...ROW, title: null, authors: [], library: null, format: null, endProgress: null }]).split('\n')[1]
-    expect(line).toBe('2026-12-20,2026-12-20T07:42:00.000Z,2026-12-20T08:30:00.000Z,2880,,,,reading,,kobo,,11,1')
+    expect(line).toBe('2026-12-20,2026-12-20T07:42:00.000Z,2026-12-20T08:30:00.000Z,2880,,,,reading,,kobo,,11,1,Unknown device')
     expect(toCsv([{ ...ROW, endProgress: 0 }]).split('\n')[1]).toContain(',kobo,0,11,1')
   })
 

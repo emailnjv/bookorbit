@@ -21,7 +21,6 @@ package.loaded["ffi/util"] = {
 }
 package.loaded["ui/widget/imagewidget"] = {}
 package.loaded["ui/geometry"] = { new = function(_, o) return o end }
-package.loaded["bookorbit_device_names"] = { label = function(device) return device end }
 package.loaded["bookorbit_state_manager"] = { getBook = function() return { bookId = 7 } end }
 package.loaded["bookorbit_board_metrics"] = { INK = {}, px = function(value) return value end, layoutW = function() return 600 end }
 
@@ -120,7 +119,8 @@ local function newPlugin(digest)
         fetchRemoteProgress = function(self, asked_for, on_done)
             table.insert(fetches, function(position)
                 if position and position.percentage then
-                    self.last_remote_progress = { digest = asked_for, percentage = position.percentage }
+                    position.digest = asked_for
+                    self.last_remote_progress = position
                 end
                 on_done(position ~= nil)
             end)
@@ -145,7 +145,8 @@ connect()
 assertEqual(#fetches, 1, "pressing twice asks BookOrbit once")
 assertEqual(says(page), "Checking…", "the sheet says it is asking")
 assertEqual(find(page.tree, "Check now"), nil, "with nothing left to press")
-answer({ percentage = 0.47 })
+answer({ percentage = 0.47, reader = "kobo", device = "web", device_name = "Kobo Clara BW" })
+assert(find(page.tree, "Kobo · Kobo Clara BW"), "the reader and registered device accompany the position")
 assertEqual(says(page), nil, "the position takes the place of the words")
 assert(find(page.tree, "47%"), "the position is shown")
 assert(find(page.tree, "Jump to 47%"), "and can be followed")

@@ -40,8 +40,9 @@ const totalSeconds = computed(() => (props.stats?.byDevice ?? props.stats?.bySou
 const segments = computed(() => {
   const total = totalSeconds.value
   return (props.stats?.byDevice ?? props.stats?.bySource ?? []).map((slice) => ({
+    reader: slice.bucket,
     bucket: slice.device ? `device:${slice.device.deviceId}` : slice.bucket,
-    label: sessionDeviceLabel(slice.device) ?? READING_SESSION_SOURCE_BUCKET_LABELS[slice.bucket],
+    label: sessionDeviceLabel(slice.device, t('statistics.myReading.devices.unknown')),
     color: slice.device ? deviceColor(slice.device) : `var(${BUCKET_TOKEN[slice.bucket]})`,
     seconds: slice.totalSeconds,
     widthPercent: total > 0 ? (slice.totalSeconds / total) * 100 : 0,
@@ -49,52 +50,44 @@ const segments = computed(() => {
   }))
 })
 
-// Only meaningful once a book has been read across more than one source.
+const groups = computed(() =>
+  (props.stats?.bySource ?? []).map((source) => ({
+    ...source,
+    label: READING_SESSION_SOURCE_BUCKET_LABELS[source.bucket],
+    rows: segments.value.filter((row) => row.reader === source.bucket),
+  })),
+)
 const shouldShow = computed(() => segments.value.length >= 2 && totalSeconds.value > 0)
 </script>
 
 <template>
-  <div v-if="shouldShow && variant === 'stacked'">
-    <div class="flex h-1.5 overflow-hidden rounded-full bg-muted">
-      <div
+  <component
+    :is="variant === 'panel' ? 'section' : 'div'"
+    v-if="shouldShow"
+    :class="variant === 'panel' ? 'rounded-xl border border-border bg-card p-4 shadow-[var(--elevation-xs)]' : 'min-w-0'"
+  >
+    <p v-if="variant === 'panel'" class="mb-2 flex items-center gap-1.5 text-sm font-medium text-foreground">
+      <MonitorSmartphone class="size-4 text-muted-foreground" />{{ t('book.detail.readingLog.sourceSplit.title') }}
+    </p>
+    <div class="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+      <span
         v-for="segment in segments"
         :key="segment.bucket"
         class="h-full"
-        :style="{ width: `${segment.widthPercent}%`, backgroundColor: segment.color }"
-        :title="`${segment.label}: ${segment.percent}%`"
+        :style="{ width: segment.widthPercent + '%', backgroundColor: segment.color }"
       />
     </div>
-    <ul class="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-      <li v-for="segment in segments" :key="segment.bucket" class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        <span class="size-1.5 shrink-0 rounded-full" :style="{ backgroundColor: segment.color }" />
-        <span class="font-medium text-foreground">{{ segment.label }}</span>
-        <span class="tabular-nums">{{ segment.percent }}%</span>
+    <ul class="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs">
+      <li v-for="group in groups" :key="group.bucket" class="min-w-0">
+        <b>{{ group.label }}</b> <span class="tabular-nums">{{ formatDuration(group.totalSeconds) }}</span>
+        <ul class="mt-1 space-y-1 border-s border-border ps-2">
+          <li v-for="row in group.rows" :key="row.bucket" class="flex items-center gap-1 text-[11px]">
+            <span class="size-1.5 shrink-0 rounded-full" :style="{ backgroundColor: row.color }" />
+            <span class="min-w-0 break-all">{{ row.label }}</span>
+            <span class="shrink-0 tabular-nums text-muted-foreground">{{ row.percent }}% · {{ formatDuration(row.seconds) }}</span>
+          </li>
+        </ul>
       </li>
     </ul>
-  </div>
-
-  <section v-else-if="shouldShow" class="rounded-xl border border-border bg-card p-4 shadow-[var(--elevation-xs)]">
-    <div class="flex flex-col gap-3 md:flex-row md:items-center">
-      <p class="flex shrink-0 items-center gap-1.5 text-sm font-medium text-foreground">
-        <MonitorSmartphone class="size-4 text-muted-foreground" />
-        {{ t('book.detail.readingLog.sourceSplit.title') }}
-      </p>
-      <div class="flex h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
-        <div
-          v-for="segment in segments"
-          :key="segment.bucket"
-          class="h-full"
-          :style="{ width: `${segment.widthPercent}%`, backgroundColor: segment.color }"
-          :title="`${segment.label}: ${segment.percent}%`"
-        />
-      </div>
-      <div class="flex flex-wrap gap-x-3 gap-y-1.5 md:justify-end">
-        <div v-for="segment in segments" :key="segment.bucket" class="flex items-center gap-1.5 text-xs">
-          <span class="size-2.5 rounded-full" :style="{ backgroundColor: segment.color }" />
-          <span class="font-medium text-foreground">{{ segment.label }}</span>
-          <span class="text-muted-foreground">{{ segment.percent }}% · {{ formatDuration(segment.seconds) }}</span>
-        </div>
-      </div>
-    </div>
-  </section>
+  </component>
 </template>

@@ -2,13 +2,12 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ReadingTimelineMonth } from '@bookorbit/types'
+import { sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import { formatNumber } from '@/i18n/formatters'
 import { DEVICE_HUES, DEVICE_SHORT_LABEL_KEYS } from '@/features/statistics/my-reading/lib/devices'
 import { monthName, monthOf } from '@/features/statistics/shared/lib/format'
 import { hueColor, SECOND_HUE } from '@/features/statistics/shared/composables/useStatisticsColors'
 import { dayDate, timeText } from '../lib/timeline-format'
-
-const DEVICES_NAMED = 5
 
 const props = defineProps<{ month: ReadingTimelineMonth }>()
 
@@ -36,9 +35,15 @@ const mediums = computed(() => {
   ].filter((medium) => medium.seconds >= 1)
 })
 const devices = computed(() =>
-  props.month.devices.map(({ device, seconds }) => {
+  props.month.devices.map(({ device, seconds, breakdown }) => {
     const hue = DEVICE_HUES[device]
-    return { key: device, label: t(DEVICE_SHORT_LABEL_KEYS[device]), seconds, color: hue === null ? 'var(--muted-foreground)' : hueColor(hue) }
+    return {
+      key: device,
+      breakdown: breakdown ?? [{ deviceInfo: null, seconds }],
+      label: t(DEVICE_SHORT_LABEL_KEYS[device]),
+      seconds,
+      color: hue === null ? 'var(--muted-foreground)' : hueColor(hue),
+    }
   }),
 )
 </script>
@@ -80,9 +85,15 @@ const devices = computed(() =>
         />
       </div>
       <ul class="mt-[7px] flex flex-wrap gap-x-3 gap-y-[3px] text-[11px] leading-[15px] text-muted-foreground">
-        <li v-for="device in devices.slice(0, DEVICES_NAMED)" :key="device.key" class="inline-flex items-center gap-[5px]">
-          <span class="size-[7px] rounded-full" :style="{ backgroundColor: device.color }" aria-hidden="true" />{{ device.label }}
+        <li v-for="device in devices" :key="device.key" class="min-w-0">
+          <span class="me-1 inline-block size-[7px] rounded-full" :style="{ backgroundColor: device.color }" aria-hidden="true" />{{ device.label }}
           <b class="font-semibold text-foreground tabular-nums">{{ timeText(device.seconds) }}</b>
+          <ul class="mt-1 border-s border-border ps-2">
+            <li v-for="part in device.breakdown" :key="part.deviceInfo?.deviceId ?? 'unknown'" class="flex justify-between gap-1">
+              <span class="min-w-0 break-all">{{ sessionDeviceLabel(part.deviceInfo, t('statistics.myReading.devices.unknown')) }}</span>
+              <span class="shrink-0 tabular-nums">{{ timeText(part.seconds) }}</span>
+            </li>
+          </ul>
         </li>
       </ul>
     </div>

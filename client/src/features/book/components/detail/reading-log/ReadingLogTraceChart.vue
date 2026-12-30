@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { deviceColor, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
+import { deviceColor, readerDeviceLabel } from '@/features/koreader/lib/session-device'
 import { computed, shallowRef, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { escapeHtml } from '@/features/statistics/shared/lib/chart-style'
@@ -135,7 +135,7 @@ watchEffect(() => {
       from,
       end,
       backwards,
-      sourceLabel: sessionDeviceLabel(session.device) ?? READING_SESSION_SOURCE_BUCKET_LABELS[toReadingSessionSourceBucket(session.source)],
+      sourceLabel: readerDeviceLabel(READING_SESSION_SOURCE_BUCKET_LABELS[toReadingSessionSourceBucket(session.source)], session.device, t),
     }
   })
 

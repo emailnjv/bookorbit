@@ -1,7 +1,7 @@
 import type { ActivityMediaBucket } from "./activity";
 import type { ReadingAttemptOutcome } from "./book";
 import type { ReadingStatsDevice } from "./my-reading-statistics";
-import type { ReadingSessionType } from "./reading-session";
+import type { ReadingSessionType, ReadingDevicePair, BookReadingSessionDevice } from "./reading-session";
 
 export const READING_TIMELINE_ORDERS = ["newest", "oldest"] as const;
 export type ReadingTimelineOrder = (typeof READING_TIMELINE_ORDERS)[number];
@@ -42,6 +42,7 @@ export interface ReadingTimelineSession {
   /** Position the whole session ended at. */
   endProgress: number | null;
   device: ReadingStatsDevice;
+  deviceInfo?: BookReadingSessionDevice | null;
   sessionType: ReadingSessionType;
   format: string | null;
 }
@@ -199,12 +200,13 @@ export interface ReadingTimelineMonth {
   finished: number;
   highlights: number;
   /** Most time first. */
-  devices: { device: ReadingStatsDevice; seconds: number }[];
+  devices: { device: ReadingStatsDevice; seconds: number; breakdown?: { deviceInfo: BookReadingSessionDevice | null; seconds: number }[] }[];
   longestDay: { day: string; seconds: number } | null;
 }
 
 /** `GET /reading-timeline/calendar`: every day and month the filters let through, oldest first. */
 export interface ReadingTimelineCalendar {
+  deviceOptions?: ReadingDevicePair[];
   timezone: string;
   /** False while the account has no time zone, so days are counted in UTC. */
   timezoneSet: boolean;

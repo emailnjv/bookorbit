@@ -13,7 +13,7 @@ import {
   type SaveCawpileRequest,
   type UserBookStatus,
 } from '@bookorbit/types'
-import { koreaderOptionalDeviceLabel } from '@/features/koreader/lib/device-label'
+import { readerDeviceLabel } from '@/features/koreader/lib/session-device'
 import { errorMessage } from '@/lib/api-json'
 import type { NewReadingSession, ReadingSessionPatch } from '@/features/book/api/reading-sessions.api'
 import { isListeningSession, type SessionBook } from '@/features/book/lib/session-book'
@@ -330,8 +330,7 @@ const editedDevice = computed(() => {
   if (!session) return null
   const bucket = toReadingSessionSourceBucket(session.source)
   if (bucket === 'bookorbit') return null
-  const device = session.device ? koreaderOptionalDeviceLabel(session.device.model, session.device.name) : null
-  return device ?? READING_SESSION_SOURCE_BUCKET_LABELS[bucket]
+  return readerDeviceLabel(READING_SESSION_SOURCE_BUCKET_LABELS[bucket], session.device, t)
 })
 
 function openSessionForm(session: BookReadingSession | null) {

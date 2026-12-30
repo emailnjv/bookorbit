@@ -14,6 +14,7 @@ export interface TimelineFilters {
   bookId: number | null
   medium: ActivityMediaBucket | null
   device: ReadingStatsDevice | null
+  deviceKey?: string
   order: ReadingTimelineOrder
 }
 
@@ -38,12 +39,15 @@ function oneOf<T extends string>(values: readonly T[], value: string | undefined
 
 /** Reads the filters from a URL query, ignoring anything unknown or malformed. */
 export function filtersFromQuery(query: LocationQuery): TimelineFilters {
+  const device = oneOf<ReadingStatsDevice>([...READING_SESSION_SOURCES, 'unknown'], first(query.device))
+  const deviceKey = first(query.deviceKey)
   return {
     libraryId: positiveInt(first(query.library)),
     search: (first(query.search) ?? '').slice(0, TIMELINE_SEARCH_MAX),
     bookId: positiveInt(first(query.book)),
     medium: oneOf(['reading', 'listening'], first(query.medium)),
-    device: oneOf<ReadingStatsDevice>([...READING_SESSION_SOURCES, 'unknown'], first(query.device)),
+    device,
+    deviceKey: device && deviceKey && /^(unknown|v2-[a-f0-9]{32})$/.test(deviceKey) ? deviceKey : undefined,
     order: oneOf(READING_TIMELINE_ORDERS, first(query.order)) ?? 'newest',
   }
 }
@@ -56,6 +60,7 @@ export function queryFromFilters(filters: TimelineFilters): LocationQueryRaw {
   if (filters.bookId !== null) query.book = String(filters.bookId)
   if (filters.medium) query.medium = filters.medium
   if (filters.device) query.device = filters.device
+  if (filters.device && filters.deviceKey) query.deviceKey = filters.deviceKey
   if (filters.order !== 'newest') query.order = filters.order
   return query
 }
@@ -91,7 +96,7 @@ export function useTimelineFilters() {
     if (route.name === 'reading-timeline' && route.query.day !== undefined) void router.replace({ query: queryFromFilters(filters) })
   }
 
-  watch(() => [filters.libraryId, filters.bookId, filters.medium, filters.device, filters.order], write)
+  watch(() => [filters.libraryId, filters.bookId, filters.medium, filters.device, filters.deviceKey, filters.order], write)
   watch(
     () => filters.search,
     () => {
@@ -116,7 +121,7 @@ export function useTimelineFilters() {
   })
 
   function clear() {
-    Object.assign(filters, { libraryId: null, search: '', bookId: null, medium: null, device: null })
+    Object.assign(filters, { libraryId: null, search: '', bookId: null, medium: null, device: null, deviceKey: undefined })
   }
 
   return { filters, clear, dropDay }

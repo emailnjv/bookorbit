@@ -2,13 +2,20 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BookOpen, Headphones, Search, SlidersHorizontal, X } from '@lucide/vue'
-import { READING_SESSION_SOURCES, type ActivityMediaBucket, type ReadingStatsDevice, type ReadingTimelineOrder } from '@bookorbit/types'
+import {
+  type ReadingDevicePair,
+  READING_SESSION_SOURCES,
+  type ActivityMediaBucket,
+  type ReadingStatsDevice,
+  type ReadingTimelineOrder,
+} from '@bookorbit/types'
 import { formatNumber } from '@/i18n/formatters'
 import { useLibraries } from '@/features/library/composables/useLibraries'
+import { sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import { DEVICE_LABEL_KEYS } from '@/features/statistics/my-reading/lib/devices'
 import { TIMELINE_SEARCH_MAX, type TimelineFilters } from '../composables/useTimelineFilters'
 
-const props = defineProps<{ filters: TimelineFilters; bookTitle: string | null }>()
+const props = defineProps<{ filters: TimelineFilters; deviceOptions?: ReadingDevicePair[]; bookTitle: string | null }>()
 const search = defineModel<string>('search', { required: true })
 
 const emit = defineEmits<{ change: [patch: Partial<TimelineFilters>] }>()
@@ -26,6 +33,29 @@ const MEDIUMS: { value: ActivityMediaBucket | null; key: string; icon: typeof Bo
 ]
 const DEVICES: ReadingStatsDevice[] = [...READING_SESSION_SOURCES, 'unknown']
 
+const selected = computed(() => (props.filters.deviceKey ? props.filters.device + ':' + props.filters.deviceKey : (props.filters.device ?? '')))
+const groups = computed(() =>
+  DEVICES.map((source) => {
+    const reader = t(DEVICE_LABEL_KEYS[source])
+    const rows = (props.deviceOptions ?? [])
+      .filter((row) => row.source === source)
+      .map((row) => ({
+        value: source + ':' + (row.deviceInfo?.deviceId ?? 'unknown'),
+        name: sessionDeviceLabel(row.deviceInfo, t('statistics.myReading.devices.unknown')),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.value.localeCompare(b.value))
+    const counts = new Map<string, number>()
+    for (const row of rows) counts.set(row.name, (counts.get(row.name) ?? 0) + 1)
+    const seen = new Map<string, number>()
+    for (const row of rows) {
+      const n = (seen.get(row.name) ?? 0) + 1
+      seen.set(row.name, n)
+      row.name = reader + ' · ' + row.name + ((counts.get(row.name) ?? 0) > 1 ? ' (' + n + ')' : '')
+    }
+    return { source, reader, rows }
+  }),
+)
+const unavailable = computed(() => props.filters.deviceKey && !groups.value.some((g) => g.rows.some((row) => row.value === selected.value)))
 const open = ref(false)
 const active = computed(() => [props.filters.libraryId, props.filters.medium, props.filters.device].filter((value) => value !== null).length)
 
@@ -46,7 +76,8 @@ function handleLibrary(event: Event) {
 
 function handleDevice(event: Event) {
   const value = (event.target as HTMLSelectElement).value
-  emit('change', { device: value ? (value as ReadingStatsDevice) : null })
+  const [source, deviceKey] = value.split(':')
+  emit('change', { device: source ? (source as ReadingStatsDevice) : null, deviceKey })
 }
 
 function handleOrder(event: Event) {
@@ -142,16 +173,23 @@ function handleToggleFilters() {
           <option value="">{{ t('readingTimeline.toolbar.allLibraries') }}</option>
           <option v-for="library in libraries" :key="library.id" :value="library.id">{{ library.name }}</option>
         </select>
-        <select :value="filters.device ?? ''" :class="SELECT" :aria-label="t('readingTimeline.toolbar.device')" @change="handleDevice">
-          <option value="">{{ t('readingTimeline.toolbar.allDevices') }}</option>
-          <option v-for="device in DEVICES" :key="device" :value="device">{{ t(DEVICE_LABEL_KEYS[device]) }}</option>
-        </select>
         <select
-          :value="filters.order"
-          :class="[SELECT, '@max-3xl:col-span-2']"
-          :aria-label="t('readingTimeline.toolbar.order')"
-          @change="handleOrder"
+          :value="selected"
+          :class="[SELECT, '@max-3xl:col-span-2 @max-3xl:row-start-3 @3xl:max-w-[200px]!']"
+          :aria-label="t('readingTimeline.toolbar.device')"
+          @change="handleDevice"
         >
+          <option value="">{{ t('readingTimeline.toolbar.allDevices') }}</option>
+          <option v-if="unavailable" :value="selected" disabled>{{ t('readingTimeline.toolbar.unavailable') }}</option>
+          <template v-for="group in groups" :key="group.source">
+            <optgroup v-if="group.rows.length" :label="group.reader">
+              <option :value="group.source">{{ t('readingTimeline.toolbar.allForReader', { reader: group.reader }) }}</option>
+              <option v-for="row in group.rows" :key="row.value" :value="row.value">{{ row.name }}</option>
+            </optgroup>
+            <option v-else :value="group.source">{{ group.reader }}</option>
+          </template>
+        </select>
+        <select :value="filters.order" :class="SELECT" :aria-label="t('readingTimeline.toolbar.order')" @change="handleOrder">
           <option value="newest">{{ t('readingTimeline.toolbar.newest') }}</option>
           <option value="oldest">{{ t('readingTimeline.toolbar.oldest') }}</option>
         </select>

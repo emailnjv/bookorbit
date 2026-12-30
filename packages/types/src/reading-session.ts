@@ -25,8 +25,7 @@ export interface BookReadingSession {
   // How the session was spent: reading the text, listening to text to speech, or listening to
   // audio. Optional because servers before this field omit it; clients fall back to the format.
   sessionType?: ReadingSessionType;
-  // The KOReader device that recorded the session, when it can be told. Null for other sources,
-  // and optional because servers before this field omit it.
+  // The physical device, if its identity is known.
   device?: BookReadingSessionDevice | null;
 }
 
@@ -36,6 +35,11 @@ export interface BookReadingSessionDevice {
   model: string | null;
   // The name the user gave the device.
   name: string | null;
+}
+
+export interface ReadingDevicePair {
+  source: ReadingSessionSource | "unknown";
+  deviceInfo?: BookReadingSessionDevice | null;
 }
 
 export interface BookReadingSourceSlice {

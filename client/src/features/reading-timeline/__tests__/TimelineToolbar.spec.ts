@@ -84,7 +84,7 @@ describe('TimelineToolbar', () => {
   it('offers every device, sessions without one included', async () => {
     const { list, options, changes } = await mountToolbar()
     expect(options('Device')).toEqual([
-      'All devices',
+      'All readers and devices',
       'Web',
       'iPhone and iPad',
       'Apple Watch',
@@ -92,12 +92,32 @@ describe('TimelineToolbar', () => {
       'KOReader',
       'Added by hand',
       'Kobo',
-      'Unknown device',
+      'Unknown reader',
     ])
     await list('Device').setValue('watchos')
     await list('Device').setValue('unknown')
     await list('Device').setValue('')
     expect(changes()).toEqual([[{ device: 'watchos' }], [{ device: 'unknown' }], [{ device: null }]])
+  })
+
+  it('selects a reader, a specific device or just the unidentified sessions in that reader', async () => {
+    const { wrapper, list, options, changes } = await mountToolbar()
+    await wrapper.setProps({
+      deviceOptions: [
+        { source: 'koreader', deviceInfo: { deviceId: 'one', name: null, model: 'go103' } },
+        { source: 'koreader', deviceInfo: { deviceId: 'two', name: null, model: 'go103' } },
+        { source: 'koreader', deviceInfo: null },
+      ],
+    })
+    expect(options('Device')).toEqual(
+      expect.arrayContaining(['KOReader (all devices)', 'KOReader · go103 (1)', 'KOReader · go103 (2)', 'KOReader · Unknown device']),
+    )
+    for (const value of ['koreader:two', 'koreader:unknown', 'koreader']) await list('Device').setValue(value)
+    expect(changes()).toEqual([
+      [{ device: 'koreader', deviceKey: 'two' }],
+      [{ device: 'koreader', deviceKey: 'unknown' }],
+      [{ device: 'koreader', deviceKey: undefined }],
+    ])
   })
 
   it('switches the order', async () => {

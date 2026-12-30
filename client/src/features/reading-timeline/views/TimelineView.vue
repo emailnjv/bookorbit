@@ -255,7 +255,13 @@ watch(
         :aria-label="t('readingTimeline.listLabel')"
         :aria-busy="loading"
       >
-        <TimelineToolbar v-model:search="filters.search" :filters="filters" :book-title="bookTitle" @change="handleFilters" />
+        <TimelineToolbar
+          v-model:search="filters.search"
+          :device-options="calendar?.deviceOptions"
+          :filters="filters"
+          :book-title="bookTitle"
+          @change="handleFilters"
+        />
         <p v-if="hiddenNote" class="border-b border-border px-4 py-[7px] text-[11.5px] leading-4 text-muted-foreground">{{ hiddenNote }}</p>
         <div class="px-2.5 pb-3 md:px-4 md:pb-3.5" :class="loading && calendar && 'opacity-60'">
           <TimelineMessage

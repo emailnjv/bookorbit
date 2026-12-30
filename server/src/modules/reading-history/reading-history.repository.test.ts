@@ -9,7 +9,13 @@ const ALL_TIME = { from: null, until: null };
 
 function makeRepo(rows: unknown[] = [{}]) {
   const execute = vi.fn().mockResolvedValue({ rows });
-  return { repo: new ReadingHistoryRepository({ execute } as never), execute };
+  return {
+    repo: new ReadingHistoryRepository(
+      { execute } as never,
+      { readingDevices: vi.fn().mockResolvedValue({ known: new Map(), kobo: new Map() }) } as never,
+    ),
+    execute,
+  };
 }
 
 function rendered(execute: ReturnType<typeof vi.fn>): string {
@@ -135,7 +141,7 @@ describe('ReadingHistoryRepository CAWPILE', () => {
     const where = vi.fn().mockResolvedValue(undefined);
     const set = vi.fn().mockReturnValue({ where });
     const update = vi.fn().mockReturnValue({ set });
-    return { repo: new ReadingHistoryRepository({ update } as never), set, where };
+    return { repo: new ReadingHistoryRepository({ update } as never, { readingDevices: vi.fn() } as never), set, where };
   }
 
   it('writes scores beside the stars only when a CAWPILE rating is saved, keeping updatedAt', async () => {

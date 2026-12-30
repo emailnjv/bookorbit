@@ -1,3 +1,4 @@
+import { KoreaderDeviceDirectoryModule } from '../../common/koreader-devices/koreader-device-directory.module';
 import { Module } from '@nestjs/common';
 
 import { UserStatisticsModule } from '../user-statistics/user-statistics.module';
@@ -6,7 +7,7 @@ import { ReadingTimelineRepository } from './reading-timeline.repository';
 import { ReadingTimelineService } from './reading-timeline.service';
 
 @Module({
-  imports: [UserStatisticsModule],
+  imports: [KoreaderDeviceDirectoryModule, UserStatisticsModule],
   controllers: [ReadingTimelineController],
   providers: [ReadingTimelineService, ReadingTimelineRepository],
 })

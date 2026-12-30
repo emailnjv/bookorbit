@@ -1,3 +1,4 @@
+import { readerDeviceLabel } from '@/features/koreader/lib/session-device'
 import {
   READING_SESSION_SOURCE_BUCKET_LABELS,
   toReadingSessionSourceBucket,
@@ -23,6 +24,19 @@ export function sourceBadges(sources: ReadingHistoryItem['sources']): SourceBadg
     label: READING_SESSION_SOURCE_BUCKET_LABELS[bucket],
     color: `var(${SOURCE_BUCKET_COLOR_TOKENS[bucket]})`,
   }))
+}
+
+export function readDevices(item: Pick<ReadingHistoryItem, 'sources' | 'devices'>, t: (key: string) => string) {
+  const pairs = item.devices?.length ? item.devices : item.sources.map((source) => ({ source, deviceInfo: null }))
+  return pairs.map(({ source, deviceInfo }) => {
+    const bucket = toReadingSessionSourceBucket(source === 'unknown' ? null : source)
+    return {
+      bucket,
+      key: source + ':' + (deviceInfo?.deviceId ?? 'unknown'),
+      label: readerDeviceLabel(READING_SESSION_SOURCE_BUCKET_LABELS[bucket], deviceInfo, t),
+      color: sourceBucketColor(bucket),
+    }
+  })
 }
 
 export function sourceBucketColor(bucket: ReadingSessionSourceBucket): string {

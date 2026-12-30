@@ -84,7 +84,12 @@ describe('BookReadingActivityCard', () => {
     expect(wrapper.get('[data-test="reading-big-caption"]').text()).toBe('about 3h left')
     expect(wrapper.get<HTMLElement>('[data-test="reading-bar"] > div').element.style.width).toBe('64%')
     const figures = wrapper.get('[data-test="reading-figures"]')
-    expect(figures.findAll('[data-test="reading-figure-value"]').map((value) => value.text())).toEqual(['6h 12m', '14', '2 days', 'iOS app'])
+    expect(figures.findAll('[data-test="reading-figure-value"]').map((value) => value.text())).toEqual([
+      '6h 12m',
+      '14',
+      '2 days',
+      'iOS app · Unknown device',
+    ])
     expect(figures.findAll('dt').map((term) => term.text())).toEqual(['Time read', 'Sessions', 'Nov 8 – Nov 10', 'Mostly on · 75%'])
   })
 

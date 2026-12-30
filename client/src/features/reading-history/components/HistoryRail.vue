@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sessionDeviceLabel } from '@/features/koreader/lib/session-device'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Check, TriangleAlert } from '@lucide/vue'
@@ -349,11 +350,21 @@ function handleShowUndated() {
         />
       </div>
       <ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        <li v-for="source in summary.sources" :key="source.source" class="inline-flex items-center gap-1.5">
-          <span class="size-1.5 rounded-full" :style="{ backgroundColor: sourceBucketColor(source.source) }" aria-hidden="true" />{{
+        <li v-for="source in summary.sources" :key="source.source" class="min-w-0">
+          <span class="inline-block size-1.5 rounded-full" :style="{ backgroundColor: sourceBucketColor(source.source) }" aria-hidden="true" />{{
             READING_SESSION_SOURCE_BUCKET_LABELS[source.source]
           }}
           <b class="font-semibold text-foreground tabular-nums">{{ source.reads }}</b>
+          <ul class="mt-1 border-s border-border ps-2">
+            <li
+              v-for="part in source.breakdown ?? [{ deviceInfo: null, reads: source.reads }]"
+              :key="part.deviceInfo?.deviceId ?? 'unknown'"
+              class="flex justify-between gap-2"
+            >
+              <span class="min-w-0 break-all">{{ sessionDeviceLabel(part.deviceInfo, t('statistics.myReading.devices.unknown')) }}</span>
+              <span class="tabular-nums">{{ part.reads }}</span>
+            </li>
+          </ul>
         </li>
       </ul>
     </section>

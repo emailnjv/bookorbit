@@ -4,7 +4,7 @@ import { BookOpen, ChevronRight, Pencil } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { deviceColor, sessionDeviceLabel } from '@/features/koreader/lib/session-device'
+import { deviceColor, readerDeviceLabel } from '@/features/koreader/lib/session-device'
 import { SOURCE_BUCKET_COLOR_TOKENS } from '@/features/statistics/lib/source-bucket-colors'
 import { formatDate, formatNumber, formatPercent, formatRelativeFromNow } from '@/i18n/formatters'
 import type { BookReadingSessionStats, ReadStatus } from '@bookorbit/types'
@@ -195,7 +195,7 @@ const figures = computed<Figure[]>(() => {
   if (top && total > 0) {
     result.push({
       key: 'source',
-      value: sessionDeviceLabel(top.device) ?? t(SOURCE_KEYS[top.bucket]),
+      value: readerDeviceLabel(t(SOURCE_KEYS[top.bucket]), top.device, t),
       label: t('book.detail.details.reading.mostlyOn', { percent: formatPercent(top.totalSeconds / total) }),
       dot: top.device ? deviceColor(top.device) : `var(${SOURCE_BUCKET_COLOR_TOKENS[top.bucket]})`,
     })
@@ -203,11 +203,11 @@ const figures = computed<Figure[]>(() => {
   return result
 })
 
-/** Two by two on a narrow card, one row of equal columns from 26rem: a divider starts every column but a row's first. */
+/** Dividers start every column except the first one in each row. */
 function figureDividerClass(index: number): string {
   if (index === 0) return ''
   if (index % 2 === 1) return 'border-s border-border ps-3.5'
-  return '@min-[26rem]/reading:border-s @min-[26rem]/reading:border-border @min-[26rem]/reading:ps-3.5'
+  return '@min-[32rem]/reading:border-s @min-[32rem]/reading:border-border @min-[32rem]/reading:ps-3.5'
 }
 
 const datesOpen = ref(false)
@@ -359,14 +359,16 @@ async function submitDates() {
 
         <dl
           v-if="figures.length"
-          class="mt-2.5 grid grid-cols-2 gap-y-2.5 @min-[26rem]/reading:grid-flow-col @min-[26rem]/reading:grid-cols-none @min-[26rem]/reading:auto-cols-[minmax(max-content,1fr)]"
+          class="mt-2.5 grid grid-cols-2 gap-y-2.5 @min-[32rem]/reading:grid-flow-col @min-[32rem]/reading:grid-cols-none @min-[32rem]/reading:auto-cols-fr"
           data-test="reading-figures"
         >
           <div v-for="(figure, index) in figures" :key="figure.key" class="flex min-w-0 flex-col-reverse pe-2" :class="figureDividerClass(index)">
             <dt class="mt-0.5 text-[10.5px] whitespace-nowrap text-muted-foreground">{{ figure.label }}</dt>
             <dd class="flex items-center gap-1.5 text-[15px] leading-tight font-semibold whitespace-nowrap tabular-nums text-foreground">
               <span v-if="figure.dot" class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: figure.dot }" aria-hidden="true" />
-              <span data-test="reading-figure-value">{{ figure.value }}</span>
+              <span data-test="reading-figure-value" :class="figure.key === 'source' && 'min-w-0 whitespace-normal wrap-anywhere'">{{
+                figure.value
+              }}</span>
             </dd>
           </div>
         </dl>

@@ -75,7 +75,7 @@ function handleDelete() {
         >
         <span class="truncate text-muted-foreground">{{ book?.libraryName }}</span>
       </span>
-      <TimelineDevices :devices="sitting.devices" :class="parts.length ? '@xl:hidden!' : '@2xl:hidden!'" />
+      <TimelineDevices v-if="!parts.length" :sessions="sitting.sessions" expanded />
       <span class="flex flex-wrap gap-x-2.5 @max-xl:basis-full @xl:ms-auto @xl:gap-x-3.5">
         <button v-if="!parts.length" type="button" :class="TIMELINE_LINK" @click="handleEdit(sitting.sessions[0]!)">
           <Pencil class="size-3" aria-hidden="true" />{{ t('common.edit') }}
@@ -94,12 +94,12 @@ function handleDelete() {
       <li
         v-for="part in parts"
         :key="part.id"
-        class="grid h-9 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 text-[11.5px] whitespace-nowrap tabular-nums @xl:h-[27px] @xl:grid-cols-[124px_54px_96px_minmax(0,1fr)_auto]"
+        class="grid min-h-9 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2 text-[11.5px] whitespace-nowrap tabular-nums @xl:min-h-[27px] @xl:grid-cols-[124px_54px_96px_minmax(0,1fr)_auto]"
       >
         <span>{{ partSpan(part) }}</span>
         <b class="font-bold">{{ timeText(part.secondsOnDay) }}</b>
         <span>{{ progressText(part.progressFrom, part.progressTo, t) }}</span>
-        <TimelineDevices :devices="[part.device]" class="@max-xl:hidden!" />
+        <TimelineDevices :sessions="[part]" expanded class="@max-xl:col-span-full @max-xl:row-start-2" />
         <button
           type="button"
           :class="TIMELINE_LINK"

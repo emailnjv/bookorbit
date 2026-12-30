@@ -22,12 +22,14 @@ describe('calendarLevel', () => {
 describe('buildBreakdown', () => {
   it('separates readers sharing a model and keeps unidentified history', () => {
     const parts = ['a', 'b', 'a'].map((deviceId) =>
-      part('2026-01-01', 60, { device: 'koreader', deviceInfo: { deviceId, model: 'Android', name: null } }),
+      part('2026-01-01', 60, { device: 'koreader', deviceInfo: { deviceId, model: 'Android', name: deviceId === 'a' ? 'go103' : 'noteair3c' } }),
     )
     const result = buildBreakdown([...parts, part('2026-01-01', 30, { device: 'koreader' })], 'device')
     const directory = deviceDirectory(parts)
-    expect(directory.label('koreader:a', String)).toBe('Android · a')
-    expect(directory.label('koreader:b', String)).toBe('Android · b')
+    const translate = (key: string) => (key.endsWith('.koreader') ? 'KOReader' : 'Unknown device')
+    expect(directory.label('koreader:a', translate)).toBe('KOReader · go103')
+    expect(directory.label('koreader:b', translate)).toBe('KOReader · noteair3c')
+    expect(directory.label('koreader', translate)).toBe('KOReader · Unknown device')
     expect(result.totals).toEqual(
       new Map([
         ['koreader:a', 120],

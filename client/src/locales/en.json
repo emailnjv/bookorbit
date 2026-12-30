@@ -18324,7 +18324,9 @@
       "library": "Library",
       "allLibraries": "All libraries",
       "device": "Device",
-      "allDevices": "All devices",
+      "allDevices": "All readers and devices",
+      "allForReader": "{reader} (all devices)",
+      "unavailable": "Device unavailable",
       "order": "Order",
       "newest": "Newest first",
       "oldest": "Oldest first",
@@ -19416,6 +19418,7 @@
         "watchos": "Apple Watch",
         "manual": "Added by hand",
         "manualShort": "By hand",
+        "unknownReader": "Unknown reader",
         "unknown": "Unknown device"
       },
       "period": {

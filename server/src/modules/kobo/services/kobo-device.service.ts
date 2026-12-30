@@ -1,4 +1,5 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ReadingAttemptEventsService } from '../../user-book-status/reading-attempt-events.service';
+import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -10,7 +11,10 @@ type Db = NodePgDatabase<typeof schema>;
 
 @Injectable()
 export class KoboDeviceService {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Optional() private readonly events?: ReadingAttemptEventsService,
+  ) {}
 
   async listDevices(userId: number) {
     const rows = await this.db
@@ -58,6 +62,7 @@ export class KoboDeviceService {
         lastSeenAt: schema.koboDevices.lastSeenAt,
         createdAt: schema.koboDevices.createdAt,
       });
+    this.events?.notifyChanged(userId);
     return updated;
   }
 
@@ -84,5 +89,6 @@ export class KoboDeviceService {
         );
       await tx.delete(schema.koboDevices).where(and(eq(schema.koboDevices.id, deviceId), eq(schema.koboDevices.userId, userId)));
     });
+    this.events?.notifyChanged(userId);
   }
 }

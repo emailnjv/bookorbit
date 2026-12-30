@@ -1,3 +1,4 @@
+import { usableDevice } from '../../common/koreader-devices/session-device.sql';
 import { randomUUID } from 'node:crypto';
 
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
@@ -249,6 +250,8 @@ export class ReadingSessionService {
       const {
         koreaderSessionIds,
         koreaderDurations = new Map<string, number>(),
+        koboKeys = new Map<number, string>(),
+        koboDurations = [],
         ...page
       } = await this.repo.listByBook(
         user.id,
@@ -263,22 +266,35 @@ export class ReadingSessionService {
         this.resolveUserTimeZone(user),
       );
       const ids = new Set([...koreaderSessionIds.values(), ...koreaderDurations.keys()]);
-      const devices = await this.describeSessionDevices(user.id, bookId, [...ids]);
+      const [devices, kobos] = await Promise.all([
+        this.describeSessionDevices(user.id, bookId, [...ids]),
+        koboDurations.length || koboKeys.size ? this.koreaderDevices.describeKoboDevices(user.id) : undefined,
+      ]);
       const slices = new Map<string, BookReadingSourceSlice>();
-      for (const [id, seconds] of koreaderDurations) {
-        const device = devices.get(id);
-        const key = device?.deviceId ?? '';
-        const slice = slices.get(key) ?? { bucket: 'koreader' as const, device, totalSeconds: 0, totalSessions: 0 };
+      function add(bucket: 'kobo' | 'koreader', device: BookReadingSessionDevice | undefined, seconds: number) {
+        const key = bucket + ':' + (device?.deviceId ?? '');
+        const slice = slices.get(key) ?? { bucket, device, totalSeconds: 0, totalSessions: 0 };
         slice.totalSeconds += seconds;
         slice.totalSessions++;
         slices.set(key, slice);
       }
+      for (const [id, seconds] of koreaderDurations) add('koreader', usableDevice(devices.get(id)), seconds);
+      for (const { key, seconds } of koboDurations) add('kobo', kobos?.get(key ?? ''), seconds);
       const result: BookReadingSessionListResponse = {
         ...page,
         stats: slices.size
-          ? { ...page.stats, byDevice: page.stats.bySource.flatMap((slice) => (slice.bucket === 'koreader' ? [...slices.values()] : [slice])) }
+          ? {
+              ...page.stats,
+              byDevice: page.stats.bySource.flatMap((slice) => {
+                const children = [...slices.values()].filter((s) => s.bucket === slice.bucket);
+                return children.length ? children : [slice];
+              }),
+            }
           : page.stats,
-        items: page.items.map((item) => ({ ...item, device: devices.get(koreaderSessionIds.get(item.id) ?? '') ?? null })),
+        items: page.items.map((item) => ({
+          ...item,
+          device: kobos?.get(koboKeys.get(item.id) ?? '') ?? devices.get(koreaderSessionIds.get(item.id) ?? '') ?? null,
+        })),
       };
       this.logger.log(
         `[${event}] [end] bookId=${bookId} userId=${user.id} durationMs=${Date.now() - startedAtMs} total=${result.total} - list reading sessions completed`,
@@ -325,6 +341,7 @@ export class ReadingSessionService {
       const stored = await this.repo.findBookSession(user.id, bookId, sessionId);
       if (!stored) throw new NotFoundException('Reading session not found');
       const { session, koreaderSessionId } = stored;
+      if (stored.koboKey) return { ...session, device: (await this.koreaderDevices.describeKoboDevices(user.id)).get(stored.koboKey) ?? null };
       if (koreaderSessionId === null) return session;
       const devices = await this.describeSessionDevices(user.id, bookId, [koreaderSessionId]);
       return { ...session, device: devices.get(koreaderSessionId) ?? null };

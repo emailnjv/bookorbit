@@ -1,5 +1,6 @@
+import { ReadingAttemptEventsService } from '../user-book-status/reading-attempt-events.service';
 import { LibraryScopeService, type LibraryScopeSubject } from '../../common/library-scope/library-scope.service';
-import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { hash as bcryptHash } from 'bcryptjs';
 import { createHash } from 'crypto';
 
@@ -99,6 +100,7 @@ export class KoreaderService {
     private readonly bookService: BookService,
     private readonly packageService: KoreaderPackageService,
     private readonly libraryScope: LibraryScopeService,
+    @Optional() private readonly readingEvents?: ReadingAttemptEventsService,
   ) {}
 
   async createCredentials(userId: number, username: string, password: string, readAloudDelivery?: ReadAloudDeliveryPreference) {
@@ -624,6 +626,7 @@ export class KoreaderService {
         document: documentHash,
         percentage: latestDevice.percentage,
         progress: bookFile.progressCompatible === false ? null : (latestDevice.progress ?? ''),
+        reader: 'koreader',
         device: latestDevice.device,
         device_id: latestDevice.deviceId,
         // An addition to the kosync reply, read by the BookOrbit plugin only. `device` stays the
@@ -659,14 +662,17 @@ export class KoreaderService {
         }
       }
 
+      const koboId = readingProg.savedFromKoboDeviceId;
+      const deviceName = koboId == null ? readingProg.savedFrom : await this.repo.getKoboDeviceName(userId, koboId);
       return {
         document: documentHash,
+        reader: koboId == null ? 'bookorbit' : 'kobo',
         percentage: toKoreaderPercentage(readingProg.percentage),
         progress: xpointer,
         // Both stay as they are whichever client it was: the plugin knows a reset by them.
         device: BOOKORBIT_DEVICE,
         device_id: BOOKORBIT_DEVICE_ID,
-        ...(readingProg.savedFrom ? { device_name: readingProg.savedFrom } : {}),
+        ...(deviceName ? { device_name: deviceName } : {}),
         timestamp: Math.floor(readerTime / 1000),
       };
     }
@@ -838,6 +844,7 @@ export class KoreaderService {
     this.logger.log(`[${DEVICE_REMOVE_EVENT}] [start] userId=${userId} deviceId="${safeDeviceId}" - remove device started`);
 
     const deletedRows = await this.repo.removeDevice(userId, deviceId);
+    this.readingEvents?.notifyChanged(userId);
 
     if (deletedRows === 0) {
       this.logger.warn(
@@ -871,6 +878,7 @@ export class KoreaderService {
 
     if (retired) await this.repo.retireDevice(userId, deviceId);
     else await this.repo.restoreDevice(userId, deviceId);
+    this.readingEvents?.notifyChanged(userId);
 
     this.logger.log(
       `[${DEVICE_RETIRE_EVENT}] [end] userId=${userId} deviceId="${safeDeviceId}" retired=${retired} durationMs=${Date.now() - startedAt} - set device retired completed`,
@@ -891,6 +899,7 @@ export class KoreaderService {
 
     if (name === null) await this.repo.clearDeviceName(userId, deviceId);
     else await this.repo.setDeviceName(userId, deviceId, name);
+    this.readingEvents?.notifyChanged(userId);
 
     this.logger.log(
       `[${DEVICE_RENAME_EVENT}] [end] userId=${userId} deviceId="${safeDeviceId}" named=${name !== null} durationMs=${Date.now() - startedAt} - set device name completed`,

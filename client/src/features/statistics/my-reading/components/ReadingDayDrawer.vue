@@ -190,10 +190,9 @@ function handleOpenChange(value: boolean) {
                   <span class="text-primary">{{
                     sitting.progress >= 0.5 ? t('statistics.myReading.drawer.gain', { value: Math.round(sitting.progress) }) : ''
                   }}</span>
-                  <span class="text-muted-foreground inline-flex items-center gap-[5px] overflow-hidden whitespace-nowrap">
-                    <component :is="sitting.listened ? Headphones : BookOpen" class="size-3 flex-none" aria-hidden="true" />{{
-                      sittingSource(sitting)
-                    }}
+                  <span class="text-muted-foreground inline-flex min-w-0 items-center gap-[5px] max-md:col-span-full">
+                    <component :is="sitting.listened ? Headphones : BookOpen" class="size-3 flex-none" aria-hidden="true" />
+                    <span class="min-w-0 wrap-anywhere">{{ sittingSource(sitting) }}</span>
                   </span>
                 </div>
               </div>

@@ -37,6 +37,10 @@ export class ReadingTimelineFilterDto {
   @IsOptional()
   @IsIn(DEVICES)
   device?: ReadingStatsDevice;
+
+  @IsOptional()
+  @Matches(/^(unknown|v2-[a-f0-9]{32})$/)
+  deviceKey?: string;
 }
 
 export class ReadingTimelineDayDto extends ReadingTimelineFilterDto {

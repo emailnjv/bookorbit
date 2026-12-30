@@ -15,6 +15,13 @@ import {
 const NONE: TimelineFilters = { libraryId: null, search: '', bookId: null, medium: null, device: null, order: 'newest' }
 
 describe('filtersFromQuery', () => {
+  it.each(['unknown', 'v2-' + 'c'.repeat(32)])('round trips %s only with a valid reader', (deviceKey) => {
+    const query = { device: 'koreader', deviceKey }
+    expect(queryFromFilters(filtersFromQuery(query))).toEqual(query)
+    expect(filtersFromQuery({ deviceKey })).toEqual(NONE)
+    expect(filtersFromQuery({ ...query, deviceKey: 'raw-device-id' }).deviceKey).toBeUndefined()
+  })
+
   it('reads every filter from the address', () => {
     expect(filtersFromQuery({ library: '3', search: 'night owl', book: '40', medium: 'listening', device: 'koreader', order: 'oldest' })).toEqual({
       libraryId: 3,

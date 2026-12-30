@@ -1,0 +1,1 @@
+ALTER TABLE "reading_progress" ADD COLUMN "saved_from_kobo_device_id" integer;

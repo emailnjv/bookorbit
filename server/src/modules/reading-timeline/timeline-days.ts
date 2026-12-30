@@ -1,5 +1,6 @@
 import type {
   ActivityMediaBucket,
+  BookReadingSessionDevice,
   ReadingSessionType,
   ReadingStatsDevice,
   ReadingTimelineAchievement,
@@ -29,6 +30,7 @@ export interface TimelineSessionRow {
   workKey: string;
   format: string | null;
   source: ReadingStatsDevice;
+  deviceInfo?: BookReadingSessionDevice | null;
   sessionType: ReadingSessionType;
   startedAt: Date;
   endedAt: Date;
@@ -107,6 +109,7 @@ export function sessionParts(row: TimelineSessionRow, timeZone: string): { day: 
         progressTo: last ? row.endProgress : reached(spent),
         endProgress: row.endProgress,
         device: row.source,
+        deviceInfo: row.deviceInfo,
         sessionType: row.sessionType,
         format: row.format,
       },

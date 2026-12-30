@@ -75,6 +75,7 @@ type SessionTimelineConflictRow = {
 export type ActivitySessionRow = {
   contentType?: 'article' | 'book';
   syncSessionId?: string;
+  sourceDeviceKey?: string | null;
   id: number;
   bookId: number;
   bookFileId: number | null;
@@ -243,6 +244,7 @@ export class UserStatisticsRepository {
         metadataUpdatedAt: bookMetadata.updatedAt,
         format: readingSessionFormatSql(),
         syncSessionId: readingSessions.sessionId,
+        sourceDeviceKey: readingSessions.sourceDeviceKey,
         source: readingSessions.source,
         sessionType: readingSessions.sessionType,
         startedAt: readingSessions.startedAt,

@@ -1,7 +1,7 @@
 import type { ReadingAttemptOutcome } from "./book";
 import type { CawpileRating } from "./cawpile";
 import type { BookIssue } from "./periodical";
-import type { ReadingSessionSource } from "./reading-session";
+import type { ReadingSessionSource, ReadingDevicePair, BookReadingSessionDevice } from "./reading-session";
 import type { ReadingSessionSourceBucket } from "./reading-session-source-bucket";
 
 export const READING_HISTORY_SORTS = ["newest", "oldest"] as const;
@@ -38,6 +38,7 @@ export type ReadingHistoryItem = {
   sessions: number;
   seconds: number;
   sources: ReadingSessionSource[];
+  devices?: ReadingDevicePair[];
   /** This read's stars. The latest completed read falls back to the book's rating. */
   rating: number | null;
   /** Fractional rating when present. Fall back to rating. */
@@ -106,7 +107,7 @@ export type ReadingHistorySummary = {
   };
   formats: { format: string; reads: number }[];
   /** Completed reads with a session from each app or device, grouped as the charts group them. */
-  sources: { source: ReadingSessionSourceBucket; reads: number }[];
+  sources: { source: ReadingSessionSourceBucket; reads: number; breakdown?: { deviceInfo: BookReadingSessionDevice | null; reads: number }[] }[];
   /** The reading goal of the period's year, when one is set. */
   goal: { target: number; reached: number; metOn: string | null } | null;
 };

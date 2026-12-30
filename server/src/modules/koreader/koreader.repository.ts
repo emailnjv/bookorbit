@@ -784,6 +784,14 @@ export class KoreaderRepository {
     return row ?? null;
   }
 
+  async getKoboDeviceName(userId: number, deviceId: number) {
+    const [row] = await this.db
+      .select({ name: schema.koboDevices.name })
+      .from(schema.koboDevices)
+      .where(and(eq(schema.koboDevices.userId, userId), eq(schema.koboDevices.id, deviceId)));
+    return row?.name ?? null;
+  }
+
   async getReadingProgress(bookFileId: number, userId: number) {
     const [row] = await this.db
       .select()
@@ -844,6 +852,7 @@ export class KoreaderRepository {
           koboLocationValue: null,
           koboContentSourceProgressPercent: null,
           savedFrom: KOREADER_CLIENT_LABEL,
+          savedFromKoboDeviceId: null,
           textUpdatedAt: readAt,
           updatedAt: sql`"reading_progress"."updated_at"`,
           // The device's reading time, not the write's: a sweep pushes a whole shelf at once and

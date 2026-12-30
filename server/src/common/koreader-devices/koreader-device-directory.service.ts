@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BookReadingSessionDevice } from '@bookorbit/types';
 
 import { EXCHANGE_DEVICE_ID_PREFIX, exchangeDeviceId } from '../utils/koreader-exchange-device.utils';
-import { matchKoreaderSessionDevice, parseKoreaderSessionId } from '../utils/koreader-session-id.utils';
+import { koreaderSessionDeviceKey, matchKoreaderSessionDevice, parseKoreaderSessionId } from '../utils/koreader-session-id.utils';
 import { KoreaderDeviceDirectoryRepository } from './koreader-device-directory.repository';
 
 export type KoreaderDeviceDescription = BookReadingSessionDevice;
@@ -11,6 +11,30 @@ export type KoreaderDeviceDescription = BookReadingSessionDevice;
 @Injectable()
 export class KoreaderDeviceDirectoryService {
   constructor(private readonly repo: KoreaderDeviceDirectoryRepository) {}
+
+  async describeKoboDevices(userId: number): Promise<Map<string, BookReadingSessionDevice>> {
+    const rows = await this.repo.findKoboDevices(userId);
+    return new Map(
+      rows
+        .filter((row) => row.name.trim())
+        .map(({ id, name }) => [
+          String(id),
+          {
+            deviceId: koreaderSessionDeviceKey('kobo:' + id),
+            name,
+            model: null,
+          },
+        ]),
+    );
+  }
+
+  async readingDevices(userId: number) {
+    const [known, kobo] = await Promise.all([
+      this.repo.findKnownDeviceIds(userId).then((ids) => this.describeDevices(userId, ids)),
+      this.describeKoboDevices(userId),
+    ]);
+    return { known, kobo };
+  }
 
   async describeDevices(userId: number, deviceIds: readonly string[]): Promise<Map<string, KoreaderDeviceDescription>> {
     const unique = [...new Set(deviceIds)];

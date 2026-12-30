@@ -1,3 +1,4 @@
+import { KoreaderDeviceDirectoryModule } from '../../common/koreader-devices/koreader-device-directory.module';
 import { Module } from '@nestjs/common';
 
 import { BookModule } from '../book/book.module';
@@ -7,7 +8,7 @@ import { ReadingHistoryRepository } from './reading-history.repository';
 import { ReadingHistoryService } from './reading-history.service';
 
 @Module({
-  imports: [BookModule, ReadingAttemptEventsModule],
+  imports: [KoreaderDeviceDirectoryModule, BookModule, ReadingAttemptEventsModule],
   controllers: [ReadingHistoryController],
   providers: [ReadingHistoryService, ReadingHistoryRepository],
   exports: [ReadingHistoryService],

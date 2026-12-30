@@ -17,6 +17,8 @@ interface DayTotals {
   removed: boolean;
 }
 
+type DeviceDuration = NonNullable<ReadingTimelineMonth['devices'][number]['breakdown']>[number];
+
 interface MonthTotals {
   readingSeconds: number;
   listeningSeconds: number;
@@ -25,7 +27,7 @@ interface MonthTotals {
   titles: Set<string>;
   finished: number;
   highlights: number;
-  devices: Map<ReadingStatsDevice, number>;
+  devices: Map<ReadingStatsDevice, Map<string, DeviceDuration>>;
   longestDay: ReadingTimelineMonth['longestDay'];
 }
 
@@ -79,7 +81,12 @@ export function buildTimelineCalendar(
     day.seconds += group.seconds;
     day.stretches.set(stretch, (day.stretches.get(stretch) ?? 0) + group.seconds);
     month.titles.add(group.workKey);
-    month.devices.set(group.device, (month.devices.get(group.device) ?? 0) + group.seconds);
+    const devices = month.devices.get(group.device) ?? new Map<string, DeviceDuration>();
+    const key = group.deviceInfo?.deviceId ?? 'unknown';
+    const slice = devices.get(key) ?? { deviceInfo: group.deviceInfo ?? null, seconds: 0 };
+    slice.seconds += group.seconds;
+    devices.set(key, slice);
+    month.devices.set(group.device, devices);
     if (group.medium === 'listening') {
       day.listeningSeconds += group.seconds;
       month.listeningSeconds += group.seconds;
@@ -113,7 +120,16 @@ export function buildTimelineCalendar(
         month,
         ...totals,
         books: titles.size,
-        devices: [...devices].map(([device, seconds]) => ({ device, seconds })).sort((a, b) => b.seconds - a.seconds),
+        devices: [...devices]
+          .map(([device, details]) => {
+            const breakdown = [...details.values()].sort((a, b) => b.seconds - a.seconds);
+            return {
+              device,
+              seconds: breakdown.reduce((total, s) => total + s.seconds, 0),
+              ...(details.size > 1 || !details.has('unknown') ? { breakdown } : {}),
+            };
+          })
+          .sort((a, b) => b.seconds - a.seconds),
       })),
   };
 }

@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookorbit.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookorbit/bookorbit/issues\n"
-"POT-Creation-Date: 2026-12-30 00:36+0000\n"
+"POT-Creation-Date: 2026-12-30 04:39+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1995,6 +1995,10 @@ msgstr ""
 
 #: bookorbit_book_sheet.lua
 msgid "%1, page %2 of %3"
+msgstr ""
+
+#: bookorbit_book_sheet.lua bookorbit_progress_sync.lua
+msgid "Unknown device"
 msgstr ""
 
 #: bookorbit_book_sheet.lua

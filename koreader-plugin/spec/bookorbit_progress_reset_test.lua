@@ -132,6 +132,22 @@ confirm_boxes[1].ok_callback()
 assertEqual(events[1].name, "GotoXPointer", "reflowable reset navigates by xpointer")
 assertEqual(events[1].value, "/body/DocFragment[1]/body", "reflowable reset targets the first fragment")
 
+local native = makePlugin({
+    percentage = 0.75,
+    progress = "/body/DocFragment[8]/body",
+    reader = "kobo",
+    device = "web",
+    device_id = "bookorbit-web",
+    device_name = "Kobo Clara BW",
+    timestamp = 5200,
+})
+native:getProgress(false, false)
+assertEqual(confirm_boxes[1].prompt.remote.reader, "kobo", "the prompt keeps the winning reader")
+assertEqual(confirm_boxes[1].prompt.remote.device_name, "Kobo Clara BW", "the prompt keeps the physical device")
+confirm_boxes[1].ok_callback()
+assertEqual(events[1].value, "/body/DocFragment[8]/body", "the display name leaves navigation intact")
+assert(table.concat(shown_texts, " "):find("Kobo · Kobo Clara BW", 1, true), "the confirmation names the reader and device")
+
 -- 3. Paged books take a page number, and an empty position would arrive as nil.
 local paged = makePlugin({
     percentage = 0,

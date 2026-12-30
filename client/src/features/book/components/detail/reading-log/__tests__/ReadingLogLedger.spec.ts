@@ -210,7 +210,7 @@ describe('ReadingLogLedger', () => {
       return wrapper.findAll('[role="img"]').map((dot) => ({ title: dot.attributes('title'), label: dot.attributes('aria-label') }))
     }
 
-    it('uses the device as the session source', () => {
+    it('preserves the reader alongside a mapped model or nickname', () => {
       const wrapper = mountLedger({
         sessions: [
           makeSession({ id: 1, source: 'koreader', device: { deviceId: 'kobo-1', model: 'Kobo_io', name: null } }),
@@ -225,12 +225,12 @@ describe('ReadingLogLedger', () => {
       })
 
       expect(sourceLabels(wrapper)).toEqual([
-        { title: 'Kobo Libra 2', label: 'Kobo Libra 2' },
-        { title: 'Pixel', label: 'Pixel' },
+        { title: 'KOReader · Kobo Libra 2', label: 'KOReader · Kobo Libra 2' },
+        { title: 'KOReader · Pixel', label: 'KOReader · Pixel' },
       ])
     })
 
-    it('names only the source when the session has no known device', () => {
+    it('explicitly marks unknown devices without exposing identifiers', () => {
       const wrapper = mountLedger({
         sessions: [
           makeSession({ id: 1, source: 'web', startedAt: '2026-04-15T10:00:00.000Z' }),
@@ -241,24 +241,23 @@ describe('ReadingLogLedger', () => {
         total: 4,
       })
 
-      expect(sourceLabels(wrapper).map((dot) => dot.label)).toEqual(['BookOrbit', 'KOReader · bare-1', 'KOReader', 'KOReader'])
+      expect(sourceLabels(wrapper).map((dot) => dot.label)).toEqual(['BookOrbit · Unknown device', ...Array(3).fill('KOReader · Unknown device')])
     })
 
-    it('writes the device beside the source once the ledger has room, and widens that column only then', () => {
+    it('keeps reader and device visible in narrow and wide ledgers', () => {
       const withDevice = mountLedger({
         sessions: [makeSession({ id: 1, source: 'koreader', device: { deviceId: 'kobo-1', model: 'Kobo_io', name: null } })],
       })
       const label = withDevice.get('[data-session-device]')
-      expect(label.text()).toBe('Kobo Libra 2')
+      expect(label.text()).toBe('KOReader · Kobo Libra 2')
       expect(label.attributes('aria-hidden')).toBe('true')
-      expect(label.classes()).toEqual(expect.arrayContaining(['hidden', '@[43.25rem]/ledger:block']))
-      expect(withDevice.html()).toContain('3.25rem_10rem_2.75rem')
+      expect(label.classes()).not.toContain('hidden')
+      expect(withDevice.html()).toContain('3.25rem_14rem_2.75rem')
 
       const withoutDevice = mountLedger({
         sessions: [makeSession({ id: 1, source: 'koreader', device: null })],
       })
-      expect(withoutDevice.find('[data-session-device]').exists()).toBe(false)
-      expect(withoutDevice.html()).not.toContain('10rem')
+      expect(withoutDevice.get('[data-session-device]').text()).toBe('KOReader · Unknown device')
     })
 
     it('steps its columns by its own width rather than the window width', () => {

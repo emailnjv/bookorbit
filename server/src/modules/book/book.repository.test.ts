@@ -1440,11 +1440,12 @@ describe('BookRepository', () => {
     const written = () => onConflictDoUpdate.mock.lastCall![0].set as Record<string, unknown>;
 
     await save(new Date(), 'iPhone');
-    expect(written()).toMatchObject({ savedFrom: 'iPhone' });
+    expect(written()).toMatchObject({ savedFrom: 'iPhone', savedFromKoboDeviceId: null });
     await save(new Date());
     expect(written()).toMatchObject({ savedFrom: null });
     await save(null, 'iPhone');
     expect(written()).not.toHaveProperty('savedFrom');
+    expect(written()).not.toHaveProperty('savedFromKoboDeviceId');
   });
 
   it('upserts reading progress with an idempotent conflict update', async () => {

@@ -1,3 +1,4 @@
+import { ReadingAttemptEventsModule } from '../user-book-status/reading-attempt-events.module';
 import { Module } from '@nestjs/common';
 
 import { CommonModule } from '../../common/common.module';
@@ -52,6 +53,7 @@ import { KoboAnalyticsService } from './services/kobo-analytics.service';
 
 @Module({
   imports: [
+    ReadingAttemptEventsModule,
     AppSettingsModule,
     CommonModule,
     AchievementModule,

@@ -1,21 +1,29 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { ReadingStatsDevice } from '@bookorbit/types'
+import type { ReadingTimelineSession } from '@bookorbit/types'
 import { DEVICE_SHORT_LABEL_KEYS } from '@/features/statistics/my-reading/lib/devices'
+import { readerDeviceLabel } from '@/features/koreader/lib/session-device'
 import { formatList } from '@/i18n/formatters'
 import TimelineDeviceDot from './TimelineDeviceDot.vue'
 
-const props = defineProps<{ devices: ReadingStatsDevice[] }>()
-
+const props = defineProps<{ sessions: ReadingTimelineSession[]; expanded?: boolean }>()
 const { t } = useI18n()
-const names = computed(() => formatList(props.devices.map((device) => t(DEVICE_SHORT_LABEL_KEYS[device]))))
-const label = computed(() => (props.devices.length > 2 ? t('readingTimeline.row.devices', { count: props.devices.length }) : names.value))
+const pairs = computed(() => [
+  ...new Map(props.sessions.map((part) => [part.device + ':' + (part.deviceInfo?.deviceId ?? 'unknown'), part])).values(),
+])
+const names = computed(() => formatList(pairs.value.map((part) => readerDeviceLabel(t(DEVICE_SHORT_LABEL_KEYS[part.device]), part.deviceInfo, t))))
+const label = computed(() => {
+  if (props.expanded || pairs.value.length < 2) return names.value
+  const count = t('readingTimeline.row.devices', { count: pairs.value.length })
+  const reader = pairs.value[0]!.device
+  return pairs.value.every((part) => part.device === reader) ? t(DEVICE_SHORT_LABEL_KEYS[reader]) + ' · ' + count : count
+})
 </script>
 
 <template>
-  <span class="inline-flex min-w-0 items-center gap-1 text-xs whitespace-nowrap" :title="devices.length > 1 ? names : undefined">
-    <TimelineDeviceDot v-for="device in devices" :key="device" :device="device" />
-    <span class="ms-0.5 truncate">{{ label }}</span>
+  <span class="inline-flex min-w-0 items-center gap-1 text-xs" :title="names" :aria-label="names">
+    <TimelineDeviceDot v-if="pairs[0]" :device="pairs[0].device" />
+    <span class="ms-0.5" :class="expanded ? 'whitespace-normal break-all' : 'truncate'">{{ label }}</span>
   </span>
 </template>

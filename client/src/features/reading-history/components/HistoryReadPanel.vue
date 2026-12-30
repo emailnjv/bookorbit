@@ -9,7 +9,7 @@ import HistoryCover from './HistoryCover.vue'
 import HistoryReadNotes from './HistoryReadNotes.vue'
 import HistoryRemoveReadButton from './HistoryRemoveReadButton.vue'
 import { formatDayLong, formatDayWithWeekday, formatReadingTime, readSpanDays } from '../lib/history-format'
-import { readSeriesLine, sourceBadges } from '../lib/read-facts'
+import { readSeriesLine, readDevices } from '../lib/read-facts'
 
 type MarksState = { status: 'loading' } | { status: 'ready'; marks: ReadingHistoryMarks } | { status: 'error' } | undefined
 
@@ -66,7 +66,7 @@ const facts = computed(() =>
     {
       key: 'where',
       label: t('readingHistory.panel.where'),
-      value: formatList(sourceBadges(props.item.sources).map((source) => source.label)) || null,
+      value: formatList(readDevices(props.item, t).map((source) => source.label)) || null,
     },
   ].filter((fact) => fact.value),
 )
@@ -146,7 +146,7 @@ function persistReadCawpile(request: SaveCawpileRequest | null): Promise<boolean
         class="grid min-h-[30px] grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-t border-border/50 text-xs first:border-t-0"
       >
         <dt class="text-muted-foreground">{{ fact.label }}</dt>
-        <dd class="truncate text-end font-semibold text-foreground">{{ fact.value }}</dd>
+        <dd class="min-w-0 py-1 text-end font-semibold wrap-anywhere text-foreground">{{ fact.value }}</dd>
       </div>
     </dl>
     <div class="p-3">

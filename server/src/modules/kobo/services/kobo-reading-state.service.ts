@@ -856,6 +856,7 @@ export class KoboReadingStateService {
         lastReadAt: sourceUpdatedAt,
         textUpdatedAt: sourceUpdatedAt,
         savedFrom,
+        savedFromKoboDeviceId: sourceDeviceId,
       },
       uncertainDelivery,
     );
