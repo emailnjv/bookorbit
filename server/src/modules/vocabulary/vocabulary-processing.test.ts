@@ -1,3 +1,5 @@
+import { ZipWriter, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js';
+import * as network from '../../common/utils/safe-fetch';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -165,6 +167,48 @@ it.skipIf(!url)(
       expect(await service.countActive(user)).toBe(5);
       await expect(settings.installShared(user, { language: 'en' }, files(true))).rejects.toThrow();
       const dictionary = mod.get(VocabularyDictionaryService);
+      const location = { url: 'https://example.org/words.zip', language: 'en' };
+      await expect(settings.remoteShared(user, location)).rejects.toThrow('Shared dictionaries');
+      const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
+      for await (const part of files(true).files()) {
+        const chunks: Buffer[] = [];
+        for await (const chunk of part.file) chunks.push(chunk);
+        await zip.add(part.filename, new Uint8ArrayReader(Buffer.concat(chunks)));
+      }
+      const bytes = await zip.close();
+      const host = vi
+        .spyOn(network, 'safeFetch')
+        .mockImplementation(() => Promise.resolve(new Response(Buffer.from(bytes), { headers: { etag: 'original' } })));
+      const incoming = await settings.remote(user, location);
+      await dictionary.indexNext();
+      const ownerDict = async () => (await dictionary.list(user.id)).find((d) => d.id === incoming.id);
+      const ready = await ownerDict();
+      expect(ready).toMatchObject({ ready: true, words: 1 });
+      expect(JSON.stringify(ready)).not.toContain('example.org');
+      expect((await dictionary.localResults(other.id, ['bank'], [ready!])).size).toBe(0);
+      const update = { updateId: incoming.id, language: 'en' };
+      await expect(settings.remote(other, update)).rejects.toThrow();
+      await expect(settings.remoteShared(admin, update)).rejects.toThrow();
+      const table = schema.vocabularyDictionaries;
+      const [firstEdition] = await db.select().from(table).where(eq(table.id, incoming.id));
+      await db
+        .update(table)
+        .set({ metadata: { ...firstEdition.metadata!, checkedAt: '2025-01-01T00:00:00.000Z' } })
+        .where(eq(table.id, incoming.id));
+      host.mockResolvedValueOnce(new Response(null, { headers: { etag: 'replacement' } }));
+      await dictionary.checkUpdates();
+      expect((await ownerDict())?.updateAvailable).toBe(true);
+      await settings.remote(user, update);
+      host.mockResolvedValueOnce(new Response('bad zip'));
+      await dictionary.indexNext();
+      expect(await ownerDict()).toMatchObject({ ready: true, revision: ready?.revision, updateError: expect.stringMatching(/ZIP/) });
+      expect((await settings.lookup(user, { language: 'en', term: 'bank' })).meanings).toHaveLength(2);
+      await settings.remote(user, update);
+      await dictionary.indexNext();
+      expect((await ownerDict())?.revision).not.toBe(ready?.revision);
+      expect((await ownerDict())?.updateError).toBeUndefined();
+      await settings.remove(user, incoming.id);
+      host.mockRestore();
       const malformed = await settings.install(user, { language: 'en' }, files(true, true));
       await dictionary.indexNext();
       expect((await dictionary.list(user.id)).find((d) => d.id === malformed.id)?.error).toContain('Invalid');

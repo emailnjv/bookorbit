@@ -29,12 +29,13 @@ const active = (user: RequestUser | null) =>
   !user.permissions.includes(Permission.DemoRestricted) &&
   (user.isSuperuser || user.permissions.includes(Permission.Vocabulary));
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
+const dictionaryKey = (items: VocabularyDictionary[]) => hash(items.map((d) => [d.id, d.ready, d.error, d.revision]));
 interface Batch {
   a: Access;
   p: VocabularySettings;
   all: VocabularyDictionary[];
   lease: string;
-  localResults?: Map<string, string[]>;
+  localResults?: Map<string, string[] | null>;
 }
 export function selectMeanings(p: VocabularySettings, meanings: VocabularyMeaning[], index: number) {
   let mode = p.strategy;
@@ -213,7 +214,11 @@ export class VocabularyProcessingService {
       .select({ id: e.id })
       .from(e)
       .where(this.owned({ ...batch, a: access }, row));
-    return !!entry && hash(batch.p) === hash(await preferences(this.repo.db, uid)) && hash(batch.all) === hash(await this.dictionaries.list(uid));
+    return (
+      !!entry &&
+      hash(batch.p) === hash(await preferences(this.repo.db, uid)) &&
+      dictionaryKey(batch.all) === dictionaryKey(await this.dictionaries.list(uid))
+    );
   }
   private async process(batch: Batch, row: Entry, item: VocabularyEntry) {
     const { a, p, all } = batch;
@@ -236,7 +241,7 @@ export class VocabularyProcessingService {
             )
             .map((src) => [src.before?.slice(-1000), src.selectedText || src.word, src.after?.slice(0, 1000)].join(' '))[0] ?? '')
         : '';
-    const inputs = this.dictionaries.enabled(p, all, language).map((d) => d.id);
+    const inputs = this.dictionaries.enabled(p, all, language).map((d) => (d.revision ? d.id + ':' + d.revision : d.id));
     const key = hash([row.term, language, passage, p.strategy, p.fallback, p.combination, inputs]);
     const languageConflict = langs.length > 1 || !!(book && manualLanguage && row.language && row.language !== book);
     const proposal: VocabularyProposal = {};

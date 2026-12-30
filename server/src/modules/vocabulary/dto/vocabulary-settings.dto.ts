@@ -1,4 +1,19 @@
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsNumber, Matches, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsOptional,
+  IsUUID,
+  IsUrl,
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumber,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import type { VocabularySettings } from '@bookorbit/types';
 const dictionaryId = /^(free|wiktionary|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/;
 export class VocabularySettingsDto implements VocabularySettings {
@@ -28,4 +43,9 @@ export class VocabularyDictionaryDto {
 }
 export class VocabularyLookupDto extends VocabularyDictionaryDto {
   @Matches(/\S/u) @MaxLength(500) term: string;
+}
+
+export class RemoteDictionaryDto extends VocabularyDictionaryDto {
+  @IsOptional() @IsUrl({ protocols: ['https'], require_protocol: true, disallow_auth: true }) @MaxLength(2048) url?: string;
+  @IsOptional() @IsUUID() updateId?: string;
 }

@@ -7,7 +7,13 @@ import { ForbidPermission } from '../../common/decorators/forbid-permission.deco
 import { InteractiveOnly } from '../../common/decorators/api-key-policy.decorator';
 import { VocabularyOperationInterceptor } from '../../common/interceptors/vocabulary-operation.interceptor';
 import type { RequestUser } from '../../common/types/request-user';
-import { VocabularyActionDto, VocabularySettingsDto, VocabularyDictionaryDto, VocabularyLookupDto } from './dto/vocabulary-settings.dto';
+import {
+  RemoteDictionaryDto,
+  VocabularyActionDto,
+  VocabularySettingsDto,
+  VocabularyDictionaryDto,
+  VocabularyLookupDto,
+} from './dto/vocabulary-settings.dto';
 import { VocabularyDictionaryService } from './vocabulary-dictionary.service';
 import { VocabularyProcessingService } from './vocabulary-processing.service';
 import { VocabularyRepository } from './vocabulary.repository';
@@ -53,6 +59,15 @@ export class VocabularySettingsController {
   @RequirePermission(Permission.Vocabulary, Permission.ManageAppSettings)
   installShared(@CurrentUser() user: RequestUser, @Query() dto: VocabularyDictionaryDto, @Req() req: FastifyRequest) {
     return this.dictionaries.install(user, true, dto.language, req);
+  }
+  @Post('dictionaries/remote')
+  remote(@CurrentUser() user: RequestUser, @Body() dto: RemoteDictionaryDto) {
+    return this.dictionaries.remote(user, false, dto);
+  }
+  @Post('shared/remote')
+  @RequirePermission(Permission.Vocabulary, Permission.ManageAppSettings)
+  remoteShared(@CurrentUser() user: RequestUser, @Body() dto: RemoteDictionaryDto) {
+    return this.dictionaries.remote(user, true, dto);
   }
   @Delete('dictionaries/:id')
   remove(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {

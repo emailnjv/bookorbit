@@ -1,7 +1,7 @@
 import { boolean, foreignKey, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { users } from './auth';
 import { books } from './books';
-import type { VocabularyMeaning, VocabularyProposal, VocabularyFormat, VocabularyJob, VocabularyFilter } from '@bookorbit/types';
+import type { DictionaryProgress, VocabularyMeaning, VocabularyProposal, VocabularyFormat, VocabularyJob, VocabularyFilter } from '@bookorbit/types';
 const owner = () =>
   integer('user_id')
     .notNull()
@@ -169,7 +169,22 @@ export const vocabularyDictionaries = pgTable(
     name: text('name').notNull(),
     language: text('language').notNull(),
     version: text('version').notNull(),
-    metadata: jsonb('metadata').$type<{ format: string; synonyms: number; width: number }>(),
+    metadata: jsonb('metadata').$type<{
+      format: string;
+      synonyms: number;
+      width: number;
+      edition?: string;
+      revision?: string;
+      staging?: string;
+      archive?: boolean;
+      source?: string;
+      validator?: string;
+      checkedAt?: string;
+      checkError?: string;
+      updateAvailable?: boolean;
+      updateError?: string;
+      progress?: DictionaryProgress;
+    }>(),
     indexingError: text('indexing_error'),
     leaseUntil: time('lease_until'),
     words: integer('words').notNull().default(0),

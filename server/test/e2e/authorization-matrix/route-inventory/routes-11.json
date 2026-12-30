@@ -795,6 +795,32 @@
   {
     "file": "server/src/modules/vocabulary/vocabulary-settings.controller.ts",
     "className": "VocabularySettingsController",
+    "methodName": "remote",
+    "httpMethod": "POST",
+    "path": "/vocabulary/settings/dictionaries/remote",
+    "permissions": ["Permission.Vocabulary", "Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "interactive"
+  },
+  {
+    "file": "server/src/modules/vocabulary/vocabulary-settings.controller.ts",
+    "className": "VocabularySettingsController",
+    "methodName": "remoteShared",
+    "httpMethod": "POST",
+    "path": "/vocabulary/settings/shared/remote",
+    "permissions": ["Permission.Vocabulary", "Permission.ManageAppSettings", "Permission.DemoRestricted"],
+    "libraryAccess": [],
+    "isPublic": false,
+    "allowDefault": false,
+    "useGuards": [],
+    "apiKey": "interactive"
+  },
+  {
+    "file": "server/src/modules/vocabulary/vocabulary-settings.controller.ts",
+    "className": "VocabularySettingsController",
     "methodName": "remove",
     "httpMethod": "DELETE",
     "path": "/vocabulary/settings/dictionaries/:id",

@@ -8,6 +8,12 @@ const {
   admin,
   settings,
   files,
+  url,
+  catalog,
+  installFromUrl,
+  installCatalog,
+  updateDictionary,
+  status,
   ordered,
   noSource,
   progress,
@@ -122,22 +128,49 @@ const {
           </template>
           <p v-else>Installed dictionaries are available to all readers with vocabulary access. Each reader can choose which ones to use.</p>
           <ul class="divide-y divide-border">
-            <li v-for="(d, i) in ordered" :key="d.id" class="flex items-center gap-2 py-3">
-              <label class="flex min-w-0 flex-1 items-center gap-3"
-                ><input
-                  v-if="!manageShared"
-                  type="checkbox"
-                  :checked="!settings.disabled.includes(d.id)"
-                  :disabled="!d.ready"
-                  @change="toggle(d.id)"
-                /><span class="break-words"
-                  >{{ d.name
-                  }}<small class="block text-muted-foreground"
-                    >{{ d.scope }} · {{ d.language === '*' ? 'Multiple languages' : d.language }}
-                    {{ d.error || (!d.ready ? '· Indexing' : d.words ? '· ' + d.words.toLocaleString() + ' entries' : '') }}</small
-                  ></span
-                ></label
-              >
+            <li v-for="(d, i) in ordered" :key="d.id" class="flex items-center gap-1 py-3 sm:gap-2">
+              <div class="min-w-0 flex-1 space-y-1">
+                <label class="flex items-center gap-2 font-medium">
+                  <input
+                    v-if="!manageShared"
+                    type="checkbox"
+                    :checked="!settings.disabled.includes(d.id)"
+                    :disabled="!d.ready"
+                    @change="toggle(d.id)"
+                  />
+                  <span class="break-words">{{ d.name }}</span>
+                </label>
+                <small class="block text-muted-foreground">{{ d.scope }} · {{ d.language === '*' ? 'Multiple languages' : d.language }}</small>
+                <div
+                  v-if="d.scope !== 'online'"
+                  role="status"
+                  class="break-words text-xs"
+                  :class="d.error ? 'text-destructive' : 'text-muted-foreground'"
+                >
+                  {{ status(d) }}
+                  <progress
+                    v-if="d.progress"
+                    class="mt-2 block h-2 w-full accent-primary"
+                    :aria-label="d.progress.phase + ' ' + d.name"
+                    :max="d.progress.total"
+                    :value="d.progress.total ? d.progress.completed : undefined"
+                  />
+                  <span v-if="d.ready && d.progress">Current edition remains available.</span>
+                </div>
+                <div v-if="d.checkedAt && !d.progress && (manageShared || d.scope === 'personal')" class="text-xs text-muted-foreground">
+                  Checked {{ new Date(d.checkedAt).toLocaleDateString() }}
+                  <span v-if="d.checkError || d.updateError" class="block text-destructive">{{ d.updateError || d.checkError }}</span>
+                  <button
+                    v-if="d.updateAvailable || d.updateError"
+                    type="button"
+                    class="block py-1 font-medium text-primary"
+                    :disabled="busy"
+                    @click="updateDictionary(d)"
+                  >
+                    Install update
+                  </button>
+                </div>
+              </div>
               <button v-if="!manageShared" type="button" class="p-2" :aria-label="'Move ' + d.name + ' up'" :disabled="!i" @click="move(i, -1)">
                 <ArrowUp class="size-4" />
               </button>
@@ -163,18 +196,66 @@ const {
               </button>
             </li>
           </ul>
+          <div class="space-y-2">
+            <h3 class="font-semibold">Dictionary catalog</h3>
+            <p class="text-xs">
+              Install a local copy from
+              <a href="https://www.reader-dict.com" class="text-primary underline" target="_blank" rel="noopener noreferrer">reader.dict</a>, based on
+              Wiktionary. Full editions include etymologies. BookOrbit checks downloads daily and waits for you to install updates.
+            </p>
+            <ul class="divide-y divide-border rounded-lg border border-border px-3">
+              <li v-for="item in catalog" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div>
+                  <span class="font-medium">{{ item.name }}</span><span class="block text-xs text-muted-foreground"
+                    >{{ item.edition === 'full' ? 'Full' : 'Without etymologies' }} · About {{ item.size }} MiB</span
+                  >
+                </div>
+                <span v-if="item.installed" class="text-xs text-muted-foreground">{{
+                  item.installed.error ? 'Check error above' : item.installed.ready ? 'Installed' : 'Installing…'
+                }}</span>
+                <button
+                  v-else
+                  type="button"
+                  class="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground"
+                  :disabled="busy"
+                  :aria-label="'Install ' + item.name + (item.edition === 'full' ? ' full' : ' without etymologies')"
+                  @click="installCatalog(item)"
+                >
+                  Install
+                </button>
+              </li>
+            </ul>
+          </div>
           <details class="rounded-lg bg-muted/50 p-3">
-            <summary class="cursor-pointer font-medium">Install a StarDict dictionary</summary>
+            <summary class="cursor-pointer font-medium">Install from a URL, ZIP or StarDict files</summary>
             <div class="mt-3 space-y-3">
-              <p>
-                Choose the matching .ifo, .idx or .idx.gz and .dict or .dict.dz files together. Include .syn if supplied. Each file can be up to 128
-                MB.
-              </p>
               <label class="block">Dictionary language code<input v-model.trim="language" maxlength="40" placeholder="en" /></label>
-              <input ref="files" type="file" multiple aria-label="StarDict files" accept=".ifo,.idx,.gz,.dict,.dz,.syn" />
-
+              <label class="block"
+                >Public ZIP download URL<input
+                  v-model.trim="url"
+                  type="url"
+                  maxlength="2048"
+                  placeholder="https://example.org/dictionary.zip"
+                  @keydown.enter.prevent="installFromUrl"
+              /></label>
+              <p class="text-xs">
+                Use a permanent public HTTPS link. The server stores it to check for updates. Keep passwords and access tokens out of the URL.
+              </p>
+              <button
+                type="button"
+                :disabled="busy || !url || !language"
+                class="rounded-md border border-border bg-background px-3 py-2"
+                @click="installFromUrl"
+              >
+                Download and install
+              </button>
+              <p class="border-t border-border pt-3">
+                Or choose a single ZIP, or matching .ifo, .idx or .idx.gz and .dict or .dict.dz files. Include .syn when supplied. Maximum 256 MiB per
+                file. Manual uploads do not check for updates.
+              </p>
+              <input ref="files" type="file" multiple aria-label="StarDict files" accept=".zip,.ifo,.idx,.gz,.dict,.dz,.syn" />
               <button type="button" :disabled="busy" class="rounded-md border border-border bg-background px-3 py-2" @click="install">
-                {{ busy ? 'Working…' : 'Install dictionary' }}
+                {{ busy ? 'Working…' : 'Upload and install' }}
               </button>
             </div>
           </details>

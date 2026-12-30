@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, ref, computed } from 'vue'
-import { Permission, type VocabularySettings, type VocabularyProgress, type VocabularyDictionary } from '@bookorbit/types'
+import { vocabularyCatalog, Permission, type VocabularySettings, type VocabularyProgress, type VocabularyDictionary } from '@bookorbit/types'
 import { usePermissions } from '@/features/auth/composables/usePermissions'
 import { api } from '@/lib/api'
 import { request, root, params, useVocabularyAccess } from '../vocabulary'
@@ -14,6 +14,13 @@ export function useVocabularySettings(manageShared = false) {
   const settings = ref<VocabularySettings>()
   const dictionaries = ref<VocabularyDictionary[]>([])
   const progress = ref<VocabularyProgress>()
+  const url = ref('')
+  const catalog = computed(() =>
+    vocabularyCatalog.map((entry) => ({
+      ...entry,
+      installed: dictionaries.value.find((d) => d.catalogId === entry.id && d.scope === (manageShared ? 'shared' : 'personal')),
+    })),
+  )
   const files = ref<HTMLInputElement>()
   const language = ref(''),
     shared = ref(manageShared),
@@ -62,7 +69,7 @@ export function useVocabularySettings(manageShared = false) {
     void load()
     timer = setInterval(() => {
       if (!busy.value && allowed.value && !document.hidden) {
-        if (dictionaries.value.some((d) => !d.ready && !d.error)) void updateSources().catch(() => undefined)
+        if (dictionaries.value.some((d) => d.progress || (!d.ready && !d.error))) void updateSources().catch(() => undefined)
         else if (progress.value?.queued) void poll().catch(() => undefined)
       }
     }, 4000)
@@ -88,10 +95,41 @@ export function useVocabularySettings(manageShared = false) {
     dictionaries.value = (await request<ResponseData>('/settings')).dictionaries
     await poll()
   }
+  function download(language: string, source: { url: string } | { updateId: string }) {
+    return execute(async () => {
+      if (!language) throw new Error('Choose a dictionary language first.')
+      await request('/settings/' + (manageShared ? 'shared' : 'dictionaries') + '/remote', 'POST', { language, ...source })
+      if ('url' in source && source.url === url.value) url.value = ''
+      await updateSources()
+      notice.value = 'Installation queued. You can leave this page while it runs.'
+    })
+  }
+  function installFromUrl() {
+    return download(language.value, { url: url.value })
+  }
+  function installCatalog(item: (typeof vocabularyCatalog)[number]) {
+    return download(item.language, { url: item.url })
+  }
+  function updateDictionary(item: VocabularyDictionary) {
+    return download(item.language, { updateId: item.id })
+  }
+  function status(d: VocabularyDictionary) {
+    if (d.error) return d.error
+    if (d.progress) {
+      const { phase, total, completed } = d.progress
+      if (completed === undefined) return phase
+      if (phase === 'Downloading')
+        return phase + ' · ' + (completed / 1048576).toFixed(1) + ' MiB' + (total ? ' of ' + (total / 1048576).toFixed(1) + ' MiB' : '')
+      return phase + ' · ' + completed.toLocaleString() + ' of ' + total?.toLocaleString()
+    }
+    if (!d.ready) return 'Indexing'
+    if (!d.words) return ''
+    return [d.words.toLocaleString() + ' headwords', d.aliases ? d.aliases.toLocaleString() + ' aliases' : '', d.edition].filter(Boolean).join(' · ')
+  }
   function install() {
     return execute(async () => {
       const selected = files.value?.files
-      if (!selected?.length || !language.value) throw new Error('Select a dictionary language and the matching StarDict files.')
+      if (!selected?.length || !language.value) throw new Error('Select a language and a StarDict ZIP or matching files.')
       const form = new FormData()
       for (const file of selected) form.append('files', file)
       const res = await api(root + '/settings/' + (shared.value ? 'shared' : 'dictionaries') + params({ language: language.value }), {
@@ -137,6 +175,12 @@ export function useVocabularySettings(manageShared = false) {
     admin,
     settings,
     files,
+    url,
+    catalog,
+    installFromUrl,
+    installCatalog,
+    updateDictionary,
+    status,
     ordered,
     noSource,
     progress,

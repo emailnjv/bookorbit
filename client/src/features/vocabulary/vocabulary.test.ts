@@ -184,3 +184,42 @@ it('shows a dictionary notice beside usable results without a failure alert', as
   await article.get('input').setValue('jump')
   expect(article.text()).not.toContain('Free Dictionary API')
 })
+
+it('queues the full English catalog entry in the shared scope and displays indexing progress', async () => {
+  let queued = false
+  vi.mocked(api).mockImplementation((_path, init) => {
+    if (init?.method === 'POST') {
+      queued = true
+      return Promise.resolve(Response.json({ id: 'reader' }))
+    }
+    return Promise.resolve(
+      Response.json({
+        settings: VOCABULARY_DEFAULTS,
+        dictionaries: queued
+          ? [
+              {
+                id: 'reader',
+                catalogId: 'en-full',
+                name: 'reader.dict EN',
+                scope: 'shared',
+                language: 'en',
+                ready: false,
+                progress: { phase: 'Indexing', completed: 50, total: 200 },
+              },
+            ]
+          : [],
+      }),
+    )
+  })
+  const wrapper = mount(VocabularySettingsView, { props: { manageShared: true }, global: { stubs: { RouterLink: true } } })
+  await flushPromises()
+  await wrapper.get('[aria-label="Install English full"]').trigger('click')
+  await flushPromises()
+  const post = vi.mocked(api).mock.calls.find(([, init]) => init?.method === 'POST')
+  expect(post?.[0]).toBe(root + '/settings/shared/remote')
+  expect(JSON.parse(String(post?.[1]?.body))).toEqual({ language: 'en', url: 'https://www.reader-dict.com/file/en/dict-en-en.zip' })
+  expect(wrapper.get('progress').attributes('value')).toBe('50')
+  expect(wrapper.text()).toContain('Indexing · 50 of 200')
+  expect(wrapper.find('[aria-label="Install English full"]').exists()).toBe(false)
+  expect(wrapper.get('input[type=file]').attributes('accept')).toContain('.zip')
+})

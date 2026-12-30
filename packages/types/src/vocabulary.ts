@@ -356,7 +356,42 @@ export const VOCABULARY_DEFAULTS: VocabularySettings = {
   maxRequests: 300,
   maxDollars: 1,
 };
+export const vocabularyCatalog = [
+  { language: "en", name: "English", size: 62, edition: "full" },
+  { language: "en", name: "English", size: 50, edition: "noetym" },
+  { language: "fr", name: "French", size: 40, edition: "full" },
+  { language: "de", name: "German", size: 19, edition: "full" },
+  { language: "es", name: "Spanish", size: 13, edition: "full" },
+].map((entry) => ({
+  ...entry,
+  id: entry.language + "-" + entry.edition,
+  url:
+    "https://www.reader-dict.com/file/" +
+    entry.language +
+    "/dict-" +
+    entry.language +
+    "-" +
+    entry.language +
+    (entry.edition === "full" ? "" : "-noetym") +
+    ".zip",
+}));
+
+export interface DictionaryProgress {
+  phase: "Queued" | "Downloading" | "Extracting" | "Indexing";
+  completed?: number;
+  total?: number;
+}
 export interface VocabularyDictionary {
+  aliases?: number;
+  edition?: string;
+  progress?: DictionaryProgress;
+  catalogId?: string;
+  revision?: string;
+  checkedAt?: string;
+  checkError?: string;
+  updateAvailable?: boolean;
+  updateError?: string;
+
   id: string;
   name: string;
   language: string;
