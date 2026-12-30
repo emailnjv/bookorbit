@@ -96,6 +96,7 @@ import { AppInfoModule } from './modules/app-info/app-info.module';
 import { ReleaseNotesModule } from './modules/release-notes/release-notes.module';
 import { AchievementModule } from './modules/achievement/achievement.module';
 import { HardcoverModule } from './modules/hardcover/hardcover.module';
+import { ArticlesModule } from './modules/articles/articles.module';
 import { WallabagModule } from './modules/wallabag/wallabag.module';
 import { ReadwiseModule } from './modules/readwise/readwise.module';
 import { StorygraphModule } from './modules/storygraph/storygraph.module';
@@ -238,6 +239,7 @@ import { BulkRunsModule } from './modules/bulk-runs/bulk-runs.module';
     AchievementModule,
     HardcoverModule,
     ReadwiseModule,
+    ArticlesModule,
     WallabagModule,
     StorygraphModule,
     AccountActivityModule,

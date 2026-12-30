@@ -12,7 +12,7 @@ import ArticlesView from './ArticlesView.vue'
 vi.mock('@/features/auth/composables/useAuth', () => ({ useAuth: () => ({ user: { value: { id: 17 } } }) }))
 vi.mock('vue-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue-router')>()),
-  useRoute: () => ({ params: { bookId: '6' } }),
+  useRoute: () => ({ query: { view: 'wallabag' }, params: { bookId: '6' } }),
   onBeforeRouteLeave: vi.fn<typeof import('vue-router').onBeforeRouteLeave>(),
 }))
 const permitted = vi.hoisted(() => vi.fn<(permission: Permission) => boolean>())

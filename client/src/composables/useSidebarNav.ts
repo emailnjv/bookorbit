@@ -288,9 +288,9 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     icon: Newspaper,
     zone: 'browse',
     to: { name: 'articles' },
-    isActive: (route) => route.name === 'articles' || route.name === 'article-details',
+    isActive: (route) => route.name === 'articles' || route.name === 'article-details' || route.name === 'report-issue',
     badge: browseBadge('articles'),
-    permission: Permission.WallabagSync,
+    permission: [Permission.ArticleImport, Permission.WallabagSync],
   },
   {
     id: 'genres',

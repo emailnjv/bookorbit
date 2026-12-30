@@ -51,7 +51,7 @@ describe('LibraryScopeService', () => {
     expect(await service.levelFor(superuser, 2)).toBeNull();
     expect(await service.visibleLevels(superuser)).toHaveLength(2);
     expect(await service.canSee({ ...regular, credential: key() }, 2)).toBe(false);
-    expect(repo.deniedArticleLibraries).toHaveBeenLastCalledWith(5, false, 2);
+    expect(repo.deniedArticleLibraries).toHaveBeenLastCalledWith(5, false, 2, false);
   });
 
   it('limits a regular user to their grants', async () => {

@@ -5902,6 +5902,8 @@
         "koreader_sync": "KOReader sync",
         "hardcover_sync": "Hardcover sync",
         "vocabulary": "Vocabulary",
+        "article_import": "Native articles",
+        "article_series_create": "Create article series",
         "wallabag_sync": "Wallabag sync",
         "readwise_sync": "Readwise sync",
         "storygraph_sync": "StoryGraph sync",

@@ -22,6 +22,11 @@ type Db = NodePgDatabase<typeof schema>;
 export class LibraryRepository {
   constructor(@Inject(DB) private readonly db: Db) {}
 
+  async ownedReportLibrary(userId: number) {
+    const c = schema.reportLibraries;
+    const [row] = await this.db.select({ id: c.libraryId }).from(c).where(eq(c.userId, userId));
+    return row?.id;
+  }
   async ownedArticleLibrary(userId: number) {
     const c = schema.wallabagConnections;
     const [row] = await this.db.select({ id: c.libraryId }).from(c).where(eq(c.userId, userId));
@@ -29,6 +34,7 @@ export class LibraryRepository {
   }
 
   async readingThresholds(libraryId: number, userId: number) {
+    const native = schema.reportLibraries;
     const connection = schema.wallabagConnections;
     const [row] = await this.db
       .select({
@@ -36,8 +42,15 @@ export class LibraryRepository {
         markAsFinishedPercentComplete: libraries.markAsFinishedPercentComplete,
       })
       .from(libraries)
+      .leftJoin(native, eq(native.libraryId, libraries.id))
       .leftJoin(connection, eq(connection.libraryId, libraries.id))
-      .where(and(eq(libraries.id, libraryId), or(sql`${connection.userId} is null`, eq(connection.userId, userId))));
+      .where(
+        and(
+          eq(libraries.id, libraryId),
+          or(sql`${native.userId} is null`, eq(native.userId, userId)),
+          or(sql`${connection.userId} is null`, eq(connection.userId, userId)),
+        ),
+      );
     return row;
   }
 

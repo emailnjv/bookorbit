@@ -35,7 +35,8 @@ function compileWhere(filter: GroupRule, userId: number | undefined): { predicat
   const { sql, params } = db.select({ id: books.id }).from(books).where(where).toSQL();
   // The outer library guard itself contains AND. Pin its exclusion of managed libraries
   // before examining the exact predicate that follows it.
-  const marker = 'not exists (select 1 from "wallabag_connections" where "wallabag_connections"."library_id" = "books"."library_id")) and ';
+  const marker =
+    'not exists (select 1 from "wallabag_connections" where "wallabag_connections"."library_id" = "books"."library_id") and not exists (select 1 from "report_libraries" where "report_libraries"."library_id" = "books"."library_id"))) and ';
   expect(sql).toContain(marker);
   return { predicate: sql.slice(sql.indexOf(marker) + marker.length, sql.length - 1), params: params.slice(1) };
 }

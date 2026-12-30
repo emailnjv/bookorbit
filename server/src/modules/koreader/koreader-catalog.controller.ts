@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 
-import { RequirePermission } from '../../common/decorators/require-permission.decorator';
+import { RequireAnyPermission } from '../../common/decorators/require-any-permission.decorator';
 import { KoreaderArticlesQueryDto, KoreaderArticleEditDto } from './dto/koreader-articles.dto';
 import { Permission, KOREADER_DASHBOARD_SECTION_TYPE } from '@bookorbit/types';
 import type { KoreaderDashboardSectionType } from '@bookorbit/types';
@@ -82,20 +82,20 @@ export class KoreaderCatalogController {
 
   @Get('articles')
   @Header('Cache-Control', 'no-store')
-  @RequirePermission(Permission.WallabagSync)
+  @RequireAnyPermission(Permission.WallabagSync, Permission.ArticleImport)
   articles(@CurrentUser() user: RequestUser, @Query() query: KoreaderArticlesQueryDto) {
     return this.catalogService.articles(user, query);
   }
 
   @Get('articles/:bookId')
   @Header('Cache-Control', 'no-store')
-  @RequirePermission(Permission.WallabagSync)
+  @RequireAnyPermission(Permission.WallabagSync, Permission.ArticleImport)
   article(@CurrentUser() user: RequestUser, @Param('bookId', ParseIntPipe) bookId: number, @Query() query: KoreaderCatalogBookDetailQueryDto) {
     return this.catalogService.article(user, bookId, query);
   }
 
   @Put('articles/:bookId/state')
-  @RequirePermission(Permission.WallabagSync)
+  @RequireAnyPermission(Permission.WallabagSync, Permission.ArticleImport)
   editArticle(@CurrentUser() user: RequestUser, @Param('bookId', ParseIntPipe) bookId: number, @Body() body: KoreaderArticleEditDto) {
     return this.catalogService.editArticle(user, bookId, body);
   }

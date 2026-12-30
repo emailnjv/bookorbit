@@ -586,6 +586,11 @@ export class ReadingAttemptRepository {
         set: { ...projection, updatedAt: now },
       });
     if (projection.status === 'read') {
+      const reports = schema.reportEditions;
+      await tx
+        .update(reports)
+        .set({ archived: true, archivedVersion: sql`${reports.archivedVersion}+1`, archivedUpdatedAt: now })
+        .where(and(eq(reports.userId, userId), eq(reports.bookId, bookId), eq(reports.archived, false)));
       const entries = schema.wallabagEntries;
       await tx
         .update(entries)

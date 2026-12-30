@@ -62,3 +62,4 @@ export * from './story-guide-fixes';
 export * from './wallabag';
 export * from './article-detection';
 export * from './vocabulary';
+export * from './native-articles';

@@ -282,7 +282,10 @@ export class KoreaderCatalogService {
 
     return {
       generatedAt: new Date().toISOString(),
-      articlesAllowed: user.isSuperuser || user.permissions?.includes(Permission.WallabagSync) === true,
+      articlesAllowed:
+        user.isSuperuser ||
+        user.permissions?.includes(Permission.ArticleImport) === true ||
+        user.permissions?.includes(Permission.WallabagSync) === true,
       username: user.username,
       displayName: user.name || user.username,
       totalBooks,
@@ -780,6 +783,9 @@ export class KoreaderCatalogService {
     const { article, canDownload } = await this.articleCatalog.detail(user, bookId);
     const book = await this.getBookDetail(user, bookId, query.deviceId, query.variant);
     const { coverUpdatedAt, ...summary } = article;
+    if ('native' in article && article.native) {
+      for (const file of book.files) file.devicePath = 'Articles/' + bookId + '-' + file.id + '.' + file.format;
+    }
     return {
       article: {
         ...summary,

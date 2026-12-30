@@ -36,7 +36,8 @@ export class LibraryScopeService {
 
   private async deniedArticles(user: LibraryScopeSubject, libraryId?: number): Promise<Set<number>> {
     const permitted = user.isSuperuser || (user.permissions?.includes(Permission.WallabagSync) ?? (apiKeyCredentialOf(user) ? false : undefined));
-    return new Set(await this.repo.deniedArticleLibraries(user.id, permitted, libraryId));
+    const native = user.isSuperuser || (user.permissions?.includes(Permission.ArticleImport) ?? (apiKeyCredentialOf(user) ? false : undefined));
+    return new Set(await this.repo.deniedArticleLibraries(user.id, permitted, libraryId, native));
   }
 
   /** Visible library ids in display order. */

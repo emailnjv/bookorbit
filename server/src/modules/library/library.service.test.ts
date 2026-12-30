@@ -53,6 +53,7 @@ describe('LibraryService', () => {
   };
   const libraryRepo = {
     ownedArticleLibrary: vi.fn(),
+    ownedReportLibrary: vi.fn(),
     findAll: vi.fn(),
     findAllForUser: vi.fn(),
     findAllFolders: vi.fn(),

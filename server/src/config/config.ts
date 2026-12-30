@@ -48,6 +48,7 @@ export const storageConfig = registerAs('storage', () => {
 
   return {
     appDataPath,
+    ...(process.env.PAUSE_REPORT_IMPORTS === 'true' ? { pauseReportImports: true } : {}),
     bookDockPath: resolve(bookDockPath || join(appDataPath, 'book-dock')),
     libraryBrowseRoot: resolve(libraryBrowseRoot || '/'),
   };

@@ -1,14 +1,31 @@
 <script setup lang="ts">
+import { useRoute } from 'vue-router'
+import { Permission } from '@bookorbit/types'
+import { usePermissions } from '@/features/auth/composables/usePermissions'
+import ReportLibrary from '../articles/ReportLibrary.vue'
 import { SECRET_INPUT_ATTRS } from '@/lib/secret-input'
 import ArticleLibrary from './ArticleLibrary.vue'
 import { useArticles } from './composables/useArticles'
 defineProps<{ settings?: boolean }>()
+const { hasPermission, isDemoRestrictedAccount } = usePermissions()
+const route = useRoute()
 const { allowed, busy, error, status, login, connect, sync, toggleJobs, retryJobs, refresh } = useArticles()
 const field = 'rounded-lg border bg-background p-2 text-sm'
 const primary = 'rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50'
 </script>
 <template>
-  <div class="flex h-full min-h-0 w-full flex-col">
+  <ReportLibrary
+    v-if="!settings && hasPermission(Permission.ArticleImport) && !isDemoRestrictedAccount && (!allowed || route.query.view !== 'wallabag')"
+    :key="route.fullPath"
+    :wallabag="allowed"
+  />
+  <div v-else class="flex h-full min-h-0 w-full flex-col">
+    <RouterLink
+      v-if="!settings && hasPermission(Permission.ArticleImport) && !isDemoRestrictedAccount"
+      :to="{ name: 'articles' }"
+      class="px-4 py-2 text-sm text-primary"
+      >All articles</RouterLink
+    >
     <p v-if="!allowed" class="p-6" role="alert">You need Wallabag sync permission to use Articles.</p>
     <template v-else>
       <p v-if="error" role="alert" class="mb-2 text-destructive">{{ error }} <button class="underline" @click="refresh">Retry</button></p>

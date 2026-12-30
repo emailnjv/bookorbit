@@ -13,6 +13,7 @@ const ALLOWED: Record<string, string> = {
   'modules/library/library.repository.ts':
     'grant management, member lists, and the per-user library list that LibraryService filters through the scope',
   'modules/user/user.repository.ts': 'administrator user management',
+  'modules/articles/article-import.repository.ts': 'write the owner viewer grant when creating a native Articles library',
   'modules/wallabag/wallabag.repository.ts': 'write the owner viewer grant when creating an Articles library',
   'modules/auth/auth.service.ts': 'default library grants written at registration',
   'modules/notification/notification.repository.ts': 'fan-out: which users a notification reaches',

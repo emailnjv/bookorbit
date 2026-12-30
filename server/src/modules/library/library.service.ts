@@ -127,6 +127,10 @@ export class LibraryService {
 
   async findAccessibleLibraryIds(user: RequestUser, contentType: 'book' | 'article' | 'all' = 'book'): Promise<number[]> {
     const ids = contentType === 'article' ? [] : await this.libraryScope.visibleIds(user, true);
+    if (contentType !== 'book' && (user.isSuperuser || user.permissions?.includes(Permission.ArticleImport))) {
+      const native = await this.libraryRepo.ownedReportLibrary(user.id);
+      if (native !== undefined && (await this.libraryScope.canSee(user, native))) ids.push(native);
+    }
     if (contentType === 'book' || !(user.isSuperuser || user.permissions?.includes(Permission.WallabagSync))) return ids;
     // Even administrators and unrestricted API keys may discover only their own private articles.
     const own = await this.libraryRepo.ownedArticleLibrary(user.id);

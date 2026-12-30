@@ -16,7 +16,7 @@ import { libraries, userLibraryAccess } from '../../db/schema';
 export class LibraryScopeRepository {
   constructor(@Inject(DB) private readonly db: NodePgDatabase<typeof schema>) {}
 
-  async deniedArticleLibraries(userId: number, permitted: boolean | undefined, libraryId?: number): Promise<number[]> {
+  async deniedArticleLibraries(userId: number, permitted: boolean | undefined, libraryId?: number, native?: boolean): Promise<number[]> {
     const c = schema.wallabagConnections;
     const p = schema.userPermissions;
     // Device sessions supply only the account id. A narrowed API key must never inherit a grant.
@@ -31,7 +31,17 @@ export class LibraryScopeRepository {
       .select({ id: c.libraryId })
       .from(c)
       .where(and(libraryId !== undefined ? eq(c.libraryId, libraryId) : undefined, permitted ? ne(c.userId, userId) : undefined));
-    return rows.map((row) => row.id);
+    const r = schema.reportLibraries;
+    if (native === undefined)
+      native = !!(await this.db.query.userPermissions.findFirst({
+        where: and(eq(p.userId, userId), eq(p.permissionName, Permission.ArticleImport)),
+        columns: { userId: true },
+      }));
+    const reports = await this.db
+      .select({ id: r.libraryId })
+      .from(r)
+      .where(and(libraryId !== undefined ? eq(r.libraryId, libraryId) : undefined, native ? ne(r.userId, userId) : undefined));
+    return [...rows, ...reports].map((row) => row.id);
   }
 
   async findAllIds(booksOnly = false): Promise<number[]> {

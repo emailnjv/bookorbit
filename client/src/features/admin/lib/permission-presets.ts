@@ -37,7 +37,15 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
   },
   {
     id: 'readingIntegrations',
-    use: [Permission.HardcoverSync, Permission.ReadwiseSync, Permission.Vocabulary, Permission.WallabagSync, Permission.StorygraphSync],
+    use: [
+      Permission.HardcoverSync,
+      Permission.ReadwiseSync,
+      Permission.Vocabulary,
+      Permission.ArticleImport,
+      Permission.ArticleSeriesCreate,
+      Permission.WallabagSync,
+      Permission.StorygraphSync,
+    ],
     manage: [],
   },
   {
