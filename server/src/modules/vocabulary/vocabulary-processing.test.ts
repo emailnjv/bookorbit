@@ -22,6 +22,7 @@ import { AuthService } from '../auth/auth.service';
 import { AiClient } from '../ai/ai-client.service';
 import { AiLedgerRepository } from '../ai/ai-ledger.repository';
 import { AiSettingsService } from '../ai/ai-settings.service';
+import { VocabularyVaultService } from './vocabulary-vault.service';
 import { VocabularyRepository } from './vocabulary.repository';
 import { VocabularyJobs } from './vocabulary-jobs.service';
 import { VocabularyService } from './vocabulary.service';
@@ -133,6 +134,7 @@ it.skipIf(!url)(
         VocabularyDictionaryService,
         VocabularyImportService,
         VocabularyRepository,
+        VocabularyVaultService,
         { provide: AuthService, useValue: { findActingUser: (id: number) => Promise.resolve(id === user.id ? user : null) } },
         { provide: VocabularyAiService, useValue: { choose, status: () => Promise.resolve({ summary: {} }) } },
         { provide: DB, useValue: db },
@@ -344,6 +346,35 @@ it.skipIf(!url)(
       expect(stored.inputKey).toBeTruthy();
       expect(await settings.progress(user)).toMatchObject({ failed: 0, notices: [{ source: 'Free Dictionary API', reason: 'blocked' }] });
       expect((await settings.progress(other)).notices).toEqual([]);
+      const vault = mod.get(VocabularyVaultService);
+      const captured = await vault.apply(user, {
+        accountId: String(user.id),
+        vaultId: randomUUID(),
+        policyRevision: 1,
+        captureId: randomUUID(),
+        operationId: randomUUID(),
+        fields: {
+          term: 'bandwidth',
+          language: 'en',
+          notes: 'Think about the network',
+          classification: 'domain',
+          encounters: [{ encounterId: randomUUID(), kind: 'video', date: '2026-04-04' }],
+        },
+      });
+      const lookup = vi
+        .spyOn(dictionary, 'lookup')
+        .mockResolvedValueOnce({ ...result, meanings: [{ text: 'A single suggestion', primary: true, provider: 'Example' }] });
+      await work.processNext(user.id);
+      const proposed = await service.detail(user, captured.entryId);
+      expect(proposed.definition).toBe('');
+      expect(proposed.proposal?.meanings?.[0].text).toBe('A single suggestion');
+      expect(JSON.stringify(lookup.mock.calls)).not.toContain('Think about the network');
+      const edited = await service.edit(user, captured.entryId, { revision: proposed.revision, favorite: true });
+      expect(edited.definition).toBe('');
+      const approvedCapture = await service.edit(user, captured.entryId, { revision: edited.revision, decision: 'accept' });
+      expect(approvedCapture.definition).toBe('A single suggestion');
+      expect(approvedCapture.notes).toBe('Think about the network');
+      lookup.mockRestore();
     } finally {
       if (shared) await settings.removeShared(admin, shared);
       await db.delete(schema.users).where(

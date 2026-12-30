@@ -1,10 +1,23 @@
 <script setup lang="ts">
+import { createUuid } from '@/lib/uuid'
 import DictionaryNotice from './DictionaryNotice.vue'
 import type { VocabularyEntry, VocabularyOverview } from '@bookorbit/types'
 import { useVocabularyEntry } from './composables/useVocabularyEntry'
 import { dateLabel } from './vocabulary'
+function addEncounter() {
+  const date = new Date()
+  const day = new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
+  ;(draft.encounters ??= []).push({ encounterId: createUuid(), kind: 'other', date: day })
+}
 const props = defineProps<{ id: string; devices: VocabularyOverview['devices'] }>()
 const emit = defineEmits<{ saved: [value: VocabularyEntry]; close: [] }>()
+function newSense() {
+  if (!entry.value || !window.confirm('Start a new meaning for this term? Save any edits to the current meaning first.')) return
+  entry.value = undefined
+  Object.assign(draft, { notes: '', label: '', definition: '', provider: '', favorite: false, archived: false, encounters: [], domains: [] })
+  meanings.value = [{ text: '', provider: '', primary: true }]
+  tags.value = ''
+}
 function close() {
   emit('close')
 }
@@ -90,8 +103,8 @@ const {
         ><button type="button" :disabled="saving" @click="dismiss">Dismiss</button>
       </div>
       <div class="flex items-center justify-between">
-        <h3 class="font-semibold">Meanings</h3>
-        <button type="button" class="text-primary" @click="addMeaning">Add meaning</button>
+        <h3 class="font-semibold">Alternative definitions</h3>
+        <button type="button" class="text-primary" @click="addMeaning">Add definition</button>
       </div>
       <div v-for="(m, i) in meanings" :key="i" class="space-y-1">
         <div class="flex flex-wrap items-center gap-3 text-xs">
@@ -134,8 +147,64 @@ const {
           {{ sense.partOfSpeech }} {{ sense.text }}<small class="block text-muted-foreground">{{ sense.provider }}</small>
         </button>
       </div>
+      <fieldset class="grid gap-3 rounded-md border border-border p-3">
+        <legend>Learning context</legend>
+        <label
+          >Classification
+          <select class="w-full bg-background" v-model="draft.classification">
+            <option value="general">General vocabulary</option>
+            <option value="technical">Technical terminology</option>
+            <option value="domain">Domain concept</option>
+          </select>
+        </label>
+        <label
+          >Meaning label<input class="w-full rounded border bg-background p-2" v-model="draft.label" maxlength="180" placeholder="e.g. Tron"
+        /></label>
+        <label
+          >Domains, separated by commas<input
+            class="w-full rounded border bg-background p-2"
+            :value="draft.domains?.join(', ')"
+            @change="
+              draft.domains = [
+                ...new Set(
+                  ($event.target as HTMLInputElement).value
+                    .split(',')
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                ),
+              ]
+            "
+        /></label>
+        <p class="text-xs text-muted-foreground">Alternative definitions share this schedule. A new meaning has its own review card.</p>
+        <button v-if="entry" type="button" class="text-left text-primary" @click="newSense">Add a separately practised meaning</button>
+        <div v-for="event in draft.encounters" :key="event.encounterId" class="grid gap-2 border-t pt-2">
+          <select aria-label="Source type" v-model="event.kind" class="bg-background">
+            <option v-for="kind in ['book', 'article', 'conversation', 'video', 'other']" :key="kind">{{ kind }}</option>
+          </select>
+          <input type="date" required aria-label="Encounter date" v-model="event.date" class="bg-background" />
+          <input v-model="event.title" placeholder="Source title" aria-label="Source title" class="bg-background" />
+          <input v-model="event.url" type="url" placeholder="URL" aria-label="Source URL" class="bg-background" @change="event.url ||= undefined" />
+          <input v-model="event.page" placeholder="Page" aria-label="Page" class="bg-background" />
+          <input
+            type="number"
+            min="0"
+            :value="event.offsetSeconds"
+            @input="event.offsetSeconds = ($event.target as HTMLInputElement).value ? Number(($event.target as HTMLInputElement).value) : undefined"
+            placeholder="Time in seconds"
+            aria-label="Time in seconds"
+            class="bg-background"
+          />
+          <textarea v-model="event.excerpt" placeholder="Selected excerpt" aria-label="Selected excerpt" class="bg-background" />
+        </div>
+        <button type="button" class="text-primary" @click="addEncounter">Add encounter</button>
+      </fieldset>
       <label class="block"
-        >Notes<textarea v-model="draft.notes" rows="2" maxlength="10000" class="mt-1 w-full rounded-md border border-input bg-background p-2" />
+        >Notes · Reflection<textarea
+          v-model="draft.notes"
+          rows="2"
+          maxlength="10000"
+          class="mt-1 w-full rounded-md border border-input bg-background p-2"
+        />
       </label>
       <label class="block"
         >Tags, separated by commas<input v-model="tags" class="mt-1 w-full rounded-md border border-input bg-background p-2"

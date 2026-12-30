@@ -34,7 +34,27 @@ export interface VocabularySource {
   book?: VocabularyBook;
   candidates?: VocabularyBook[];
 }
-export interface VocabularyEntry {
+export type VocabularyClassification = "general" | "technical" | "domain";
+export interface VocabularyEncounter {
+  encounterId: string;
+  date: string;
+  kind: "book" | "article" | "video" | "conversation" | "other";
+  title?: string;
+  url?: string;
+  page?: string;
+  offsetSeconds?: number;
+  excerpt?: string;
+}
+export interface VocabularyConcept {
+  classification?: VocabularyClassification;
+  domains?: string[];
+  label?: string;
+  encounters?: VocabularyEncounter[];
+}
+export interface VocabularyEntry extends VocabularyConcept {
+  groupId?: string;
+  discoveryDay?: string;
+
   meanings?: VocabularyMeaning[];
   proposal?: VocabularyProposal | null;
   languageOrigin?: string;
@@ -55,7 +75,7 @@ export interface VocabularyEntry {
   revision: number;
   sources: VocabularySource[];
 }
-export interface VocabularyWrite {
+export interface VocabularyWrite extends VocabularyConcept {
   meanings?: VocabularyMeaning[];
   term: string;
   language: string;
@@ -169,6 +189,8 @@ export interface VocabularyInfo {
   books: VocabularyGroup[];
 }
 export interface VocabularyOverview {
+  acquired?: number;
+  encounters?: number;
   total: number;
   archived: number;
   hasMore: boolean;
@@ -299,8 +321,10 @@ export interface VocabularySyncStatus {
 }
 
 export interface VocabularyDaySummary {
+  meanings?: number;
+  encounters?: number;
   /** Only included when a detail page was requested. */
-  items?: { word: string; language: string }[];
+  items?: { word: string; language: string; groupId?: string; label?: string }[];
   nextPage?: number;
   day: string;
   timezone: string;
@@ -308,6 +332,7 @@ export interface VocabularyDaySummary {
 }
 
 export interface VocabularyMeaning {
+  id?: string;
   text: string;
   provider: string;
   primary: boolean;

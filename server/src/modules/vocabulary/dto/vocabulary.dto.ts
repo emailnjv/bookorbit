@@ -61,13 +61,34 @@ export class VocabularyQueryDto extends VocabularyFilterDto {
   @optional() @IsString() @MaxLength(80) timezone?: string;
   @optional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) groupPage?: number;
 }
+export class EncounterDto {
+  @IsUUID('4') encounterId: string;
+  @IsISO8601({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/) date: string;
+  @IsIn(['book', 'article', 'conversation', 'video', 'other']) kind: 'book' | 'article' | 'conversation' | 'video' | 'other';
+  @optional() @IsString() @MaxLength(500) title?: string;
+  @optional() @Matches(/^https?:\/\/[^\s]+$/i) @MaxLength(2048) url?: string;
+  @optional() @IsString() @MaxLength(60) page?: string;
+  @optional() @IsInt() @Min(0) @Max(10000000) offsetSeconds?: number;
+  @optional() @IsString() @MaxLength(5000) excerpt?: string;
+}
 class MeaningDto implements VocabularyMeaning {
+  @optional() @IsUUID('4') id?: string;
   @Matches(/\S/u) @MaxLength(5000) text: string;
   @IsString() @MaxLength(3000) provider: string;
   @IsBoolean() primary: boolean;
   @optional() @IsString() @MaxLength(120) partOfSpeech?: string;
 }
 export class VocabularyWriteDto implements VocabularyWrite {
+  @optional() @IsIn(['general', 'technical', 'domain']) classification?: 'general' | 'technical' | 'domain';
+  @optional() @IsString() @MaxLength(180) label?: string;
+  @optional() @IsArray() @ArrayMaxSize(32) @ArrayUnique() @Matches(/\S/, { each: true }) @MaxLength(80, { each: true }) domains?: string[];
+  @optional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ArrayUnique((event: EncounterDto) => event?.encounterId)
+  @ValidateNested({ each: true })
+  @Type(() => EncounterDto)
+  encounters?: EncounterDto[];
   @optional() @IsArray() @ArrayMaxSize(256) @ValidateNested({ each: true }) @Type(() => MeaningDto) meanings?: MeaningDto[];
   @Matches(/\S/u) @MaxLength(500) term: string;
   @Matches(/^([a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*)?$/) @MaxLength(40) language: string;
@@ -134,6 +155,7 @@ export class VocabularySyncDto extends PartialType(VocabularyStatusDto) {
 }
 
 export class VocabularyDayDto {
+  @optional() @Type(() => Number) @IsIn([1, 2]) schemaVersion?: number;
   @IsISO8601({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/)
   day!: string;
@@ -144,4 +166,45 @@ export class VocabularyDayDto {
   fallbackLanguage?: string;
 
   @optional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) page?: number;
+}
+
+export const vaultFields = [
+  'term',
+  'language',
+  'classification',
+  'domains',
+  'label',
+  'definition',
+  'meanings',
+  'provider',
+  'notes',
+  'favorite',
+  'archived',
+  'tags',
+  'encounters',
+  'context',
+] as const;
+export class VaultQuery {
+  @IsUUID('4') vaultId: string;
+}
+export class SnapshotQuery extends VaultQuery {
+  @optional() @IsUUID('4') cursor?: string;
+  @optional() @IsUUID('4') entryId?: string;
+  @optional() @Matches(/\S/) @MaxLength(500) term?: string;
+}
+export class VaultRevision extends VaultQuery {
+  @IsInt() @Min(1) policyRevision: number;
+  @IsString() @Matches(/^\d+$/) accountId: string;
+}
+export class VaultPolicy extends VaultRevision {
+  @IsArray() @ArrayUnique() @IsIn(vaultFields, { each: true }) disabled: string[];
+}
+export class VaultPatch extends PartialType(VocabularyWriteDto, { skipNullProperties: false }) {}
+export class VaultOperation extends VaultRevision {
+  @IsUUID('4') operationId: string;
+  @optional() @IsUUID('4') captureId?: string;
+  @optional() @IsUUID('4') entryId?: string;
+  @optional() @IsInt() @Min(1) revision?: number;
+  @optional() @IsISO8601({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/) discoveryDay?: string;
+  @IsDefined() @IsObject() @ValidateNested() @Type(() => VaultPatch) fields: VaultPatch;
 }

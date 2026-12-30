@@ -1,10 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import type { VocabularyMeaning, VocabularyEdit } from '@bookorbit/types';
 import type { Entry } from './vocabulary.repository';
 export function meaningList(row: Pick<Entry, 'definition' | 'provider' | 'meanings'>): VocabularyMeaning[] {
   return row.meanings.length ? row.meanings : row.definition ? [{ text: row.definition, provider: row.provider, primary: true }] : [];
 }
-export function mirror(meanings: VocabularyMeaning[]) {
+export function mirror(input: VocabularyMeaning[]) {
+  const meanings = input.map((m) => ({ ...m, id: m.id ?? randomUUID() }));
+  if (new Set(meanings.map((m) => m.id)).size !== meanings.length) throw new BadRequestException('Duplicate definition ID');
   const primary = meanings.find((m) => m.primary);
   if (
     meanings.length > 256 ||
@@ -49,7 +52,7 @@ export function manualChanges(row: Entry, input: Partial<VocabularyEdit>) {
           old.findIndex((m) => m.primary),
         ),
         0,
-        { text, provider, primary: true },
+        { ...old.find((m) => m.primary), text, provider, primary: true },
       );
     else if (list.length) list[0] = { ...list[0], primary: true };
     Object.assign(patch, mirror(list), { definitionOrigin: 'manual', proposal: null });

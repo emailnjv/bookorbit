@@ -17,7 +17,7 @@ import { VocabularyRepository, type Entry, type Access } from './vocabulary.repo
 import { VocabularyDictionaryService } from './vocabulary-dictionary.service';
 import { VocabularyAiService, nextReset } from './vocabulary-ai.service';
 import { meaningList, mirror, languageFromBook } from './vocabulary-meanings';
-import { preferences } from './vocabulary-settings';
+import { preferences, savePreferences } from './vocabulary-settings';
 import { vocabularyKey } from './vocabulary.utils';
 import type { VocabularyActionDto } from './dto/vocabulary-settings.dto';
 
@@ -60,6 +60,12 @@ export class VocabularyProcessingService {
     private readonly dictionaries: VocabularyDictionaryService,
     private readonly ai: VocabularyAiService,
   ) {}
+  preferences(user: RequestUser) {
+    return preferences(this.repo.db, user.id);
+  }
+  async savePreferences(user: RequestUser, settings: VocabularySettings) {
+    return savePreferences(this.repo.db, await this.repo.access(user), settings);
+  }
   async progress(user: RequestUser) {
     const a = await this.repo.access(user);
     const [counts] = await this.repo.db
@@ -272,14 +278,15 @@ export class VocabularyProcessingService {
         : await this.dictionaries.lookup(a.uid, row.term, language, p, all, authorized, batch.localResults);
       failed = result.failed;
       const meanings = result.meanings;
-      const choice = ['context', 'all-context'].includes(p.strategy)
-        ? await this.ai.choose(a.uid, p, row.term, language, passage, meanings, authorized)
-        : { index: -1, waiting: false };
+      const choice =
+        !row.approvalRequired && ['context', 'all-context'].includes(p.strategy)
+          ? await this.ai.choose(a.uid, p, row.term, language, passage, meanings, authorized)
+          : { index: -1, waiting: false };
       waiting = choice.waiting;
-      const selected = selectMeanings(p, meanings, choice.index);
+      const selected = selectMeanings(row.approvalRequired ? { ...p, strategy: 'review' } : p, meanings, choice.index);
       if (selected.suggested) proposal.meanings = selected.suggested;
       if (selected.values && (hash(selected.values) !== hash(meaningList(row)) || (choice.index >= 0 && row.primaryOrigin !== 'ai'))) {
-        if (proposal.language || (p.refresh === 'review' && row.definition)) proposal.meanings = selected.values;
+        if (row.approvalRequired || proposal.language || (p.refresh === 'review' && row.definition)) proposal.meanings = selected.values;
         else Object.assign(patch, mirror(selected.values), { definitionOrigin: 'dictionary', primaryOrigin: choice.index >= 0 ? 'ai' : 'order' });
       }
     }

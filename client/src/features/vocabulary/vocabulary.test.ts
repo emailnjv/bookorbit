@@ -6,6 +6,7 @@ import { VOCABULARY_DEFAULTS } from '@bookorbit/types'
 import VocabularySettingsView from './VocabularySettingsView.vue'
 import SaveVocabulary from './SaveVocabulary.vue'
 import VocabularyView from './VocabularyView.vue'
+import VocabularyEntry from './VocabularyEntry.vue'
 import { blankWord, toFilter, range, root } from './vocabulary'
 
 const state = vi.hoisted(() => ({ allowed: true }))
@@ -222,4 +223,42 @@ it('queues the full English catalog entry in the shared scope and displays index
   expect(wrapper.text()).toContain('Indexing · 50 of 200')
   expect(wrapper.find('[aria-label="Install English full"]').exists()).toBe(false)
   expect(wrapper.get('input[type=file]').attributes('accept')).toContain('.zip')
+})
+
+it('edits a Networking reflection without changing the Tron meaning or losing video context', async () => {
+  const concepts = ['Tron', 'Networking'].map((label) => ({
+    ...word,
+    id: label.toLowerCase(),
+    classification: 'domain',
+    label,
+    term: 'Bandwidth',
+    domains: [label],
+    notes: 'Reflection for ' + label,
+    definition: 'Definition for ' + label,
+    encounters:
+      label === 'Networking' ? [{ kind: 'video', date: '2026-04-04', offsetSeconds: 82, encounterId: 'dec9bbf6-f66a-4004-83e0-c36c0ed5a5ab' }] : [],
+  }))
+  vi.mocked(api).mockImplementation(async (path) => Response.json(concepts.find((e) => String(path) === root + '/' + e.id)))
+  const editors = concepts.map((e) => mount(VocabularyEntry, { props: { id: e.id, devices: [] } }))
+  await flushPromises()
+  const reflection = 'textarea[maxlength="10000"]'
+  expect((editors[0]!.get(reflection).element as HTMLTextAreaElement).value).toBe('Reflection for Tron')
+  const network = editors[1]!
+  await network.get(reflection).setValue('Changed on the web')
+  await network.get('form').trigger('submit')
+  await flushPromises()
+  const updates = vi.mocked(api).mock.calls.filter(([, opts]) => opts?.method === 'PATCH')
+  expect(updates).toHaveLength(1)
+  expect(updates[0]![0]).toBe(root + '/networking')
+  expect(JSON.parse(String(updates[0]![1]?.body))).toMatchObject({
+    term: 'Bandwidth',
+    revision: 2,
+    classification: 'domain',
+    label: 'Networking',
+    domains: ['Networking'],
+    notes: 'Changed on the web',
+    definition: 'Definition for Networking',
+    encounters: concepts[1]!.encounters,
+  })
+  expect((editors[0]!.get(reflection).element as HTMLTextAreaElement).value).toBe('Reflection for Tron')
 })

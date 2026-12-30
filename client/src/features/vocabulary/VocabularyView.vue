@@ -156,14 +156,20 @@ const {
               <button class="min-w-0 flex-1 py-3 text-left" @click="open(word)">
                 <span class="flex items-center gap-2"
                   ><Star v-if="word.favorite" class="size-4 shrink-0 text-primary" /><strong class="truncate font-serif text-lg">{{
-                    word.term
+                    word.label ? word.term + ' · ' + word.label : word.term
                   }}</strong
                   ><span class="text-xs uppercase text-muted-foreground">{{ word.language }}</span></span
                 >
                 <span class="block truncate text-sm">{{ word.definition || 'Add a definition' }}</span>
                 <span class="mt-1 block truncate text-xs text-muted-foreground"
-                  >{{ word.sources[0]?.sourceTitle || 'Unknown title' }} ·
-                  {{ word.tags.join(' · ') || new Date(word.firstSeenAt).toLocaleDateString() }}</span
+                  >{{
+                    word.encounters?.at(-1)?.title ||
+                    word.encounters?.at(-1)?.kind ||
+                    word.sources[0]?.sourceTitle ||
+                    word.domains?.join(' · ') ||
+                    'Unknown title'
+                  }}
+                  · {{ word.tags.join(' · ') || new Date(word.firstSeenAt).toLocaleDateString() }}</span
                 >
               </button>
             </li>

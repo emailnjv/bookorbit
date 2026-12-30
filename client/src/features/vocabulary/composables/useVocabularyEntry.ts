@@ -28,7 +28,19 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
   function fill(value: VocabularyEntry) {
     entry.value = value
     const { term, language, definition, provider, notes, favorite, archived } = value
-    Object.assign(draft, { term, language, definition, provider, notes, favorite, archived })
+    Object.assign(draft, {
+      term,
+      language,
+      definition,
+      provider,
+      notes,
+      favorite,
+      archived,
+      classification: value.classification ?? 'general',
+      domains: value.domains ?? [],
+      label: value.label ?? '',
+      encounters: (value.encounters ?? []).map((x) => ({ ...x })),
+    })
     meanings.value = value.meanings?.length ? value.meanings.map((m) => ({ ...m })) : [{ text: definition, provider, primary: true }]
     tags.value = value.tags.join(', ')
   }

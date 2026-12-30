@@ -1,3 +1,4 @@
+import { VocabularyVaultService } from './vocabulary-vault.service';
 import { AiModule } from '../ai/ai.module';
 import { VocabularyAiService } from './vocabulary-ai.service';
 import { VocabularySettingsController } from './vocabulary-settings.controller';
@@ -17,6 +18,7 @@ import { VocabularyImportService } from './vocabulary-import.service';
   imports: [CommonModule, AiModule],
   controllers: [VocabularySettingsController, VocabularyController, VocabularySyncController],
   providers: [
+    VocabularyVaultService,
     VocabularyAiService,
     VocabularyDictionaryService,
     VocabularyProcessingService,

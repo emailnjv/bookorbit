@@ -28,21 +28,39 @@ export class VocabularySyncService {
     const end = toTimeZoneStartOfDay(next.toISOString().slice(0, 10), timezone);
     const { visible } = await this.repo.access(user);
     const language = sql<string>`lower(coalesce(nullif(trim(${e.language}),''), ${q.fallbackLanguage?.trim() ?? ''}))`;
+    const v2 = q.schemaVersion === 2;
+    const groupKey = v2 ? sql<string>`${e.groupId}` : sql<string>`null::uuid`;
+    const calendarDay = sql`coalesce(${e.discoveryDay},to_char(${e.firstSeenAt} at time zone ${timezone}, 'YYYY-MM-DD'))`;
     const groups = this.repo.db
-      .select({ word: e.searchForm, language: language.as('observed_language') })
+      .select({
+        word: e.searchForm,
+        language: language.as('observed_language'),
+        groupId: groupKey.as('observed_group'),
+        label: sql<string>`min(${e.label})`.as('meaning_label'),
+      })
       .from(e)
-      .where(and(visible, sql`${e.firstSeenAt} < ${end.toISOString()}`))
-      .groupBy(e.searchForm, sql`observed_language`)
-      .having(sql`min(${e.firstSeenAt}) >= ${start.toISOString()}`)
+      .where(and(visible, v2 ? sql`${calendarDay}<=${q.day}` : sql`${e.firstSeenAt} < ${end.toISOString()}`))
+      .groupBy(e.searchForm, sql`observed_language`, sql`observed_group`)
+      .having(v2 ? sql`min(${calendarDay})=${q.day}` : sql`min(${e.firstSeenAt}) >= ${start.toISOString()}`)
       .as('observations');
     const [row] = await this.repo.db.select({ count: sql<number>`count(*)::int` }).from(groups);
-    const result: VocabularyDaySummary = { day: q.day, timezone, count: row.count };
+    const [activity] =
+      q.schemaVersion === 2
+        ? await this.repo.db
+            .select({
+              meanings: sql<number>`count(*) filter(where ${calendarDay}=${q.day})::int`,
+              encounters: sql<number>`coalesce(sum((select count(*) from jsonb_array_elements(${e.encounters}) as ev where ev->>'date'=${q.day})),0)::int`,
+            })
+            .from(e)
+            .where(visible)
+        : [{}];
+    const result: VocabularyDaySummary = { day: q.day, timezone, count: row.count, ...activity };
     if (q.page !== undefined) {
       const size = 50;
       result.items = await this.repo.db
-        .select({ word: groups.word, language: groups.language })
+        .select({ word: groups.word, language: groups.language, ...(v2 ? { groupId: groups.groupId, label: groups.label } : {}) })
         .from(groups)
-        .orderBy(groups.word, groups.language)
+        .orderBy(groups.word, groups.language, groups.groupId)
         .limit(size)
         .offset((q.page - 1) * size);
       if (q.page * size < row.count) result.nextPage = q.page + 1;
@@ -79,50 +97,73 @@ export class VocabularySyncService {
           .orderBy(asc(e.id))
           .limit(limit + 1);
         const items = await this.repo.hydrate(access, rows.slice(0, limit), tx, scope);
-        const entries = items.map(({ id, notes, definition, provider, sources, ...rest }): VocabularySyncEntry => ({
-          ...rest,
-          entryId: id,
-          hasDefinition: !!definition,
-          ...(q.summary ? {} : { definition, provider }),
-          ...(fields.notes ? { notes } : {}),
-          sources: sources.map(
-            ({
-              id: sourceId,
-              word,
-              deviceId,
-              sourceTitle,
-              selectedText,
-              before,
-              after,
-              contextCleared,
-              firstObservedAt,
-              observedAt,
-              reportedAt,
-              present,
-              bookId,
-              book,
-              rejected,
-              matchedTitle,
-            }) => ({
-              sourceId,
-              word,
-              deviceId,
-              sourceTitle,
-              origin: deviceId ? 'koreader' : 'web',
-              firstObservedAt,
-              observedAt,
-              reportedAt,
-              present,
-              bookId,
-              book,
-              rejected,
-              matchedTitle,
-              contextCleared,
-              hasContext: !!(selectedText || before || after),
-              ...(fields.context ? { selectedText, before, after } : {}),
-            }),
-          ),
-        }));
+        const entries = items.map(
+          ({
+            id,
+            notes,
+            definition,
+            provider,
+            sources,
+            term,
+            language,
+            tags,
+            archived,
+            favorite,
+            firstSeenAt,
+            updatedAt,
+            revision,
+          }): VocabularySyncEntry => ({
+            term,
+            language,
+            tags,
+            archived,
+            favorite,
+            firstSeenAt,
+            updatedAt,
+            revision,
+            entryId: id,
+            hasDefinition: !!definition,
+            ...(q.summary ? {} : { definition, provider }),
+            ...(fields.notes ? { notes } : {}),
+            sources: sources.map(
+              ({
+                id: sourceId,
+                word,
+                deviceId,
+                sourceTitle,
+                selectedText,
+                before,
+                after,
+                contextCleared,
+                firstObservedAt,
+                observedAt,
+                reportedAt,
+                present,
+                bookId,
+                book,
+                rejected,
+                matchedTitle,
+              }) => ({
+                sourceId,
+                word,
+                deviceId,
+                sourceTitle,
+                origin: deviceId ? 'koreader' : 'web',
+                firstObservedAt,
+                observedAt,
+                reportedAt,
+                present,
+                bookId,
+                book,
+                rejected,
+                matchedTitle,
+                contextCleared,
+                hasContext: !!(selectedText || before || after),
+                ...(fields.context ? { selectedText, before, after } : {}),
+              }),
+            ),
+          }),
+        );
         return { schemaVersion: 1, accountId: String(user.id), fields, entries, nextCursor: rows.length > limit ? rows[limit - 1].id : null };
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },

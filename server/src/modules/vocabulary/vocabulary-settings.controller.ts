@@ -16,8 +16,6 @@ import {
 } from './dto/vocabulary-settings.dto';
 import { VocabularyDictionaryService } from './vocabulary-dictionary.service';
 import { VocabularyProcessingService } from './vocabulary-processing.service';
-import { VocabularyRepository } from './vocabulary.repository';
-import { preferences, savePreferences } from './vocabulary-settings';
 @Controller('vocabulary/settings')
 @InteractiveOnly()
 @UseInterceptors(VocabularyOperationInterceptor)
@@ -25,18 +23,17 @@ import { preferences, savePreferences } from './vocabulary-settings';
 @ForbidPermission(Permission.DemoRestricted, 'Vocabulary is unavailable for demo accounts')
 export class VocabularySettingsController {
   constructor(
-    private readonly repo: VocabularyRepository,
     private readonly dictionaries: VocabularyDictionaryService,
     private readonly work: VocabularyProcessingService,
   ) {}
   @Get()
   async settings(@CurrentUser() user: RequestUser) {
-    const { policyVersion, ...settings } = await preferences(this.repo.db, user.id);
+    const { policyVersion, ...settings } = await this.work.preferences(user);
     return { settings, policyVersion, dictionaries: await this.dictionaries.list(user.id) };
   }
   @Put()
   async save(@CurrentUser() user: RequestUser, @Body() dto: VocabularySettingsDto) {
-    await savePreferences(this.repo.db, await this.repo.access(user), dto);
+    await this.work.savePreferences(user, dto);
     return this.settings(user);
   }
   @Get('progress')
@@ -49,7 +46,7 @@ export class VocabularySettingsController {
   }
   @Post('lookup')
   async lookup(@CurrentUser() user: RequestUser, @Body() dto: VocabularyLookupDto) {
-    return this.dictionaries.lookup(user.id, dto.term, dto.language, await preferences(this.repo.db, user.id), await this.dictionaries.list(user.id));
+    return this.dictionaries.lookup(user.id, dto.term, dto.language, await this.work.preferences(user), await this.dictionaries.list(user.id));
   }
   @Post('dictionaries')
   install(@CurrentUser() user: RequestUser, @Query() dto: VocabularyDictionaryDto, @Req() req: FastifyRequest) {

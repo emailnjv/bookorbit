@@ -14,7 +14,9 @@ const emit = defineEmits<{
 const metrics = computed(() => {
   const s = props.stats
   return [
-    { label: props.archived ? 'Archived words' : 'Active words', count: s.total, filter: {} },
+    { label: props.archived ? 'Archived words' : 'Active words', count: s.acquired ?? s.total, filter: {} },
+    { label: 'Meanings', count: s.total, filter: {} },
+    { label: 'Encounters', count: s.encounters ?? 0, filter: {} },
     { label: 'Archived', count: s.archived, filter: { archived: 'true' } },
     { label: 'With a definition', count: s.defined, filter: { issue: 'defined' }, coverage: true },
     { label: 'With context', count: s.context, filter: { issue: 'context' }, coverage: true },

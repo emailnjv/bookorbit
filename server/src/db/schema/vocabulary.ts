@@ -1,7 +1,17 @@
+import { sql } from 'drizzle-orm';
 import { boolean, foreignKey, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { users } from './auth';
 import { books } from './books';
-import type { DictionaryProgress, VocabularyMeaning, VocabularyProposal, VocabularyFormat, VocabularyJob, VocabularyFilter } from '@bookorbit/types';
+import type {
+  VocabularyClassification,
+  VocabularyEncounter,
+  DictionaryProgress,
+  VocabularyMeaning,
+  VocabularyProposal,
+  VocabularyFormat,
+  VocabularyJob,
+  VocabularyFilter,
+} from '@bookorbit/types';
 const owner = () =>
   integer('user_id')
     .notNull()
@@ -15,6 +25,20 @@ export const vocabularyEntries = pgTable(
     userId: owner(),
     term: text('term').notNull(),
     searchForm: text('search_form').notNull(),
+    classification: text('classification').$type<VocabularyClassification>().notNull().default('general'),
+    // Derive the ordinary grouping key for every writer, including older KOReader imports.
+    // This is an opaque lookup key. Access and review history always use the owned entry ID.
+    groupId: uuid('group_id')
+      .notNull()
+      .generatedAlwaysAs(
+        sql`case when classification='domain' then id else md5(user_id::text || ':' || lower(language) || ':' || search_form)::uuid end`,
+      ),
+    domains: text('domains').array().notNull().default([]),
+    label: text('label').notNull().default(''),
+    discoveryDay: text('discovery_day'),
+    importedAt: time('imported_at'),
+    approvalRequired: boolean('approval_required').notNull().default(false),
+    encounters: jsonb('encounters').$type<VocabularyEncounter[]>().notNull().default([]),
     language: text('language').notNull().default(''),
     definition: text('definition').notNull().default(''),
     provider: text('provider').notNull().default(''),
@@ -42,6 +66,7 @@ export const vocabularyEntries = pgTable(
     index('vocab_legacy_idx').on(t.definitionOrigin, t.id),
     index('vocab_queue_idx').on(t.work, t.readyAt, t.userId),
     index('vocab_progress_idx').on(t.userId, t.work),
+    index('vocab_group_idx').on(t.userId, t.groupId, t.firstSeenAt),
     index('vocab_term_idx').on(t.userId, t.searchForm, t.language),
     index('vocab_added_idx').on(t.userId, t.archived, t.firstSeenAt, t.id),
     index('vocab_updated_idx').on(t.userId, t.updatedAt, t.id),
@@ -204,4 +229,31 @@ export const vocabularyHeadwords = pgTable(
     senses: jsonb('senses').$type<string[]>().notNull(),
   },
   (t) => [primaryKey({ columns: [t.dictionaryId, t.ordinal] }), index('vocab_lookup_idx').on(t.dictionaryId, t.word)],
+);
+
+export const vocabularyVaults = pgTable(
+  'vocabulary_vaults',
+  {
+    userId: owner(),
+    vaultId: uuid('vault_id').notNull(),
+    revision: integer('revision').notNull().default(1),
+    disabled: text('disabled').array().notNull().default([]),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.vaultId] })],
+);
+
+export const vocabularyOperations = pgTable(
+  'vocabulary_operations',
+  {
+    userId: owner(),
+    vaultId: uuid('vault_id').notNull(),
+    operationId: uuid('operation_id').notNull(),
+    captureId: uuid('capture_id'),
+    digest: text('digest').notNull(),
+    entryId: uuid('entry_id').notNull(),
+    groupId: uuid('group_id').notNull(),
+    revision: integer('revision').notNull(),
+    createdAt: time('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.vaultId, t.operationId] }), unique().on(t.userId, t.vaultId, t.captureId)],
 );

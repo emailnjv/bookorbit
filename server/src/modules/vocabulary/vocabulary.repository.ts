@@ -194,21 +194,48 @@ export class VocabularyRepository {
       });
       byId.set(entryId, group);
     }
-    return rows.map(({ id, term, language, definition, provider, notes, tags, archived, favorite, firstSeenAt, updatedAt, revision }) => ({
-      id,
-      term,
-      language,
-      definition,
-      provider,
-      notes,
-      tags,
-      archived,
-      favorite,
-      firstSeenAt,
-      updatedAt,
-      revision,
-      sources: byId.get(id) ?? [],
-    }));
+    return rows.map(
+      ({
+        id,
+        term,
+        language,
+        definition,
+        provider,
+        notes,
+        tags,
+        archived,
+        favorite,
+        firstSeenAt,
+        updatedAt,
+        revision,
+        classification,
+        domains,
+        label,
+        groupId,
+        encounters,
+        discoveryDay,
+      }) => ({
+        groupId,
+        classification,
+        domains,
+        label,
+        encounters,
+        discoveryDay: discoveryDay ?? undefined,
+        id,
+        term,
+        language,
+        definition,
+        provider,
+        notes,
+        tags,
+        archived,
+        favorite,
+        firstSeenAt,
+        updatedAt,
+        revision,
+        sources: byId.get(id) ?? [],
+      }),
+    );
   }
   async list(a: Access, f: VocabularyQueryDto): Promise<VocabularyPage> {
     const limit = f.limit ?? 40;
@@ -298,6 +325,8 @@ export class VocabularyRepository {
     const [metrics] = await this.db
       .select({
         total: sql<number>`count(*)::int`,
+        acquired: sql<number>`count(distinct ${e.groupId})::int`,
+        encounters: sql<number>`coalesce(sum(jsonb_array_length(${e.encounters})),0)::int`,
         defined: total(conditions.defined),
         matched: total(matched),
         context: total(context),

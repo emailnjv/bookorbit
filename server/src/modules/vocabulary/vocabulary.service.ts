@@ -131,6 +131,10 @@ export class VocabularyService {
           tags,
           favorite,
           archived,
+          classification: dto.classification,
+          label: dto.label,
+          domains: dto.domains,
+          encounters: dto.encounters,
           ...manual,
           ...(term ? { term: term.trim(), searchForm: vocabularyKey(term) } : {}),
           ...(reprocess && !archived

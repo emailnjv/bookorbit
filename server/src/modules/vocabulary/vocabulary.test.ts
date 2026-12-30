@@ -1,5 +1,6 @@
 import { VOCABULARY_DEFAULTS } from '@bookorbit/types';
 import { VocabularySettingsDto } from './dto/vocabulary-settings.dto';
+import { VocabularyVaultService } from './vocabulary-vault.service';
 import { VocabularySyncService } from './vocabulary-sync.service';
 import { VocabularySyncController } from './vocabulary-sync.controller';
 import { VocabularySyncDto, VocabularyStatusDto } from './dto/vocabulary.dto';
@@ -136,6 +137,7 @@ it.skipIf(!url)(
       controllers: [VocabularyController, VocabularySyncController],
       providers: [
         VocabularySyncService,
+        VocabularyVaultService,
         VocabularyService,
         VocabularyImportService,
         VocabularyWidgetsService,
