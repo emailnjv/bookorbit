@@ -77,6 +77,7 @@ export function exportRecord(entry: VocabularyEntry, o: ExportOptions, first: bo
       entry.language,
       entry.definition,
       entry.provider,
+      ...(entry.meanings ?? []).filter((m) => !m.primary).flatMap((m) => [m.text, m.provider]),
       entry.tags.join(', '),
       o.notes ? notes : '',
     ];

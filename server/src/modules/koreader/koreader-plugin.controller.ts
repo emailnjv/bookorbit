@@ -1,3 +1,4 @@
+import { PluginDeviceDto } from './dto/koreader-plugin.dto';
 import { VocabularyOperationInterceptor } from '../../common/interceptors/vocabulary-operation.interceptor';
 import { Permission } from '@bookorbit/types';
 import { RequirePermission } from '../../common/decorators/require-permission.decorator';
@@ -53,6 +54,12 @@ export class KoreaderPluginController {
     return this.widgets.read(user, dto);
   }
 
+  @Post('vocabulary/policy')
+  @UseInterceptors(VocabularyOperationInterceptor)
+  @RequirePermission(Permission.KoreaderSync, Permission.Vocabulary)
+  vocabularyPolicy(@CurrentUser() user: RequestUser, @Body() dto: PluginDeviceDto) {
+    return this.vocabulary.policy(user, dto.deviceId);
+  }
   @Post('vocabulary/runs')
   @UseInterceptors(VocabularyOperationInterceptor)
   @RequirePermission(Permission.KoreaderSync, Permission.Vocabulary)

@@ -9,10 +9,12 @@ import type {
   VocabularyEntry,
   VocabularyFilter,
 } from '@bookorbit/types'
+import { useBrowseCounts } from '@/composables/useBrowseCounts'
 import { params, range, request, toFilter, useVocabularyAccess } from '../vocabulary'
 
 const keys = ['q', 'language', 'deviceId', 'tag', 'bookId', 'from', 'until', 'issue', 'also', 'favorite', 'archived']
 export function useVocabulary() {
+  const { refreshCounts } = useBrowseCounts()
   const router = useRouter(),
     route = useRoute()
   const allowed = useVocabularyAccess()
@@ -58,6 +60,7 @@ export function useVocabulary() {
     }
   }
   function reload() {
+    if (allowed.value) void refreshCounts()
     selected.value = []
     back.value = []
     groupPage.value = 0
@@ -103,6 +106,7 @@ export function useVocabulary() {
     return update({ ...current(), entry: entry.id })
   }
   function saved(entry: VocabularyEntry) {
+    void refreshCounts()
     if (entryId.value !== entry.id) void open(entry)
     void refresh()
   }

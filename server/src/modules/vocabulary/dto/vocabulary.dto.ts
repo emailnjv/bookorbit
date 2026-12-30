@@ -22,6 +22,7 @@ import {
 import {
   VOCABULARY_FORMATS,
   VOCABULARY_ISSUES,
+  type VocabularyMeaning,
   type VocabularyFilter,
   type VocabularyFormat,
   type VocabularyIssue,
@@ -45,7 +46,7 @@ export class VocabularyFilterDto implements VocabularyFilter {
   @optional()
   @Transform(({ value }) => (typeof value === 'string' ? value.split(',') : value))
   @IsArray()
-  @ArrayMaxSize(9)
+  @ArrayMaxSize(10)
   @ArrayUnique()
   @IsIn(VOCABULARY_ISSUES, { each: true })
   also?: VocabularyIssue[];
@@ -60,7 +61,14 @@ export class VocabularyQueryDto extends VocabularyFilterDto {
   @optional() @IsString() @MaxLength(80) timezone?: string;
   @optional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) groupPage?: number;
 }
+class MeaningDto implements VocabularyMeaning {
+  @Matches(/\S/u) @MaxLength(5000) text: string;
+  @IsString() @MaxLength(3000) provider: string;
+  @IsBoolean() primary: boolean;
+  @optional() @IsString() @MaxLength(120) partOfSpeech?: string;
+}
 export class VocabularyWriteDto implements VocabularyWrite {
+  @optional() @IsArray() @ArrayMaxSize(256) @ValidateNested({ each: true }) @Type(() => MeaningDto) meanings?: MeaningDto[];
   @Matches(/\S/u) @MaxLength(500) term: string;
   @Matches(/^([a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*)?$/) @MaxLength(40) language: string;
   @IsString() @MaxLength(5000) definition: string;
@@ -76,6 +84,9 @@ export class VocabularyEditDto extends PartialType(VocabularyWriteDto, { skipNul
   @optional() @IsUUID('4') sourceId?: string;
   @optional() @IsBoolean() reject?: boolean;
   @optional() @IsUUID('4') targetId?: string;
+  @optional() @IsInt() @Min(1) targetRevision?: number;
+  @optional() @IsUUID('4') ignoreDuplicate?: string;
+  @optional() @IsIn(['accept', 'dismiss']) decision?: 'accept' | 'dismiss';
 }
 export class SelectionDto {
   @IsDefined() @IsObject() @ValidateNested() @Type(() => VocabularyFilterDto) filter: VocabularyFilterDto;
@@ -83,7 +94,7 @@ export class SelectionDto {
 export class BulkDto implements VocabularyBulk {
   @IsUUID('4') selectionId: string;
   @IsUUID('4') requestId: string;
-  @IsIn(['tag', 'archive', 'restore', 'language', 'match']) action: VocabularyBulk['action'];
+  @IsIn(['tag', 'archive', 'restore', 'language', 'match', 'fill']) action: VocabularyBulk['action'];
   @optional() @IsString() @MaxLength(64) value?: string;
 }
 export class ExportDto implements VocabularyExport {

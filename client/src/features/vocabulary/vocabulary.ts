@@ -64,6 +64,7 @@ export function toFilter(data: Record<string, string>): VocabularyFilter {
 }
 export const dateLabel = (value: string | null | undefined) => (value ? new Date(value).toLocaleString() : 'Never')
 export const issues = {
+  review: 'Suggestions to review',
   undefined: 'Missing definition',
   defined: 'Has definition',
   unmatched: 'Unmatched',

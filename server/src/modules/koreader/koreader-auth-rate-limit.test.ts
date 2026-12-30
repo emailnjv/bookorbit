@@ -1,4 +1,8 @@
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { eq } from 'drizzle-orm';
+import * as schema from '../../db/schema';
 import { DB } from '../../db';
 import { VocabularyWidgetsService } from '../vocabulary/vocabulary-widgets.service';
 import { VocabularyRepository } from '../vocabulary/vocabulary.repository';
@@ -130,6 +134,45 @@ describe('KOReader auth rate limiting over Fastify HTTP', () => {
     expect((await app.inject(request)).statusCode).toBe(403);
     expect((await app.inject({ ...request, payload: { ...payload, userId: 2 } })).statusCode).toBe(400);
     expect((await app.inject({ ...request, headers: {} })).statusCode).toBe(401);
+  });
+  it.skipIf(!process.env.VOCABULARY_TEST_URL)('accepts a KOReader policy, batch and receipt over authenticated HTTP', async () => {
+    const pool = new Pool({ connectionString: process.env.VOCABULARY_TEST_URL });
+    const db = drizzle(pool, { schema });
+    const [owner] = await db.insert(schema.users).values({ username: randomUUID(), name: 'Test', passwordHash: 'test' }).returning();
+    const repo = app.get(VocabularyRepository);
+    const old = repo.db;
+    Object.assign(repo, { db, changed: vi.fn() });
+    const auth = vi.mocked(app.get(AuthService).findActingUser);
+    auth.mockResolvedValue({ ...ACTIVE_USER, id: owner.id, permissions: [Permission.KoreaderSync, Permission.Vocabulary] });
+    try {
+      const call = async (path: string, body: object = {}) => {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/api/v1/koreader/plugin/vocabulary/' + path,
+          headers: { 'x-auth-user': 'alice', 'x-auth-key': VALID_MD5 },
+          payload: { deviceId: 'reader', deviceModel: 'Kobo', pluginVersion: '2.7.7', ...body },
+        });
+        expect(response.statusCode, response.body).toBe(201);
+        return response.json();
+      };
+      const policy = await call('policy');
+      expect(policy).toMatchObject({ titles: true, context: true, policyVersion: 0 });
+      const run = await call('runs', { ...policy, schemaVersion: 1, runId: randomUUID(), consent: true });
+      const batch = { sequence: 1, rows: [{ word: 'river', sourceTitle: 'Book' }] };
+      const url = 'runs/' + run.generation;
+      const receipt = await call(url + '/batches', batch);
+      expect(receipt.inserted).toBe(1);
+      expect(await call(url + '/batches', batch)).toEqual(receipt);
+      expect(await call(url + '/complete', { sequence: 1, clean: true, confirmDrop: false })).toMatchObject({ complete: true, inserted: 1 });
+      expect(await db.select().from(schema.vocabularySources).where(eq(schema.vocabularySources.userId, owner.id))).toMatchObject([
+        { word: 'river', deviceId: 'reader' },
+      ]);
+    } finally {
+      auth.mockResolvedValue(ACTIVE_USER);
+      Object.assign(repo, { db: old });
+      await db.delete(schema.users).where(eq(schema.users.id, owner.id));
+      await pool.end();
+    }
   });
   it('shares the failure counter across kosync, plugin, catalog, and delivery routes and returns 429 with Retry-After', async () => {
     const clientIp = '198.51.100.11';

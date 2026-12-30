@@ -1,7 +1,7 @@
 import { boolean, foreignKey, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { users } from './auth';
 import { books } from './books';
-import type { VocabularyFormat, VocabularyJob, VocabularyFilter } from '@bookorbit/types';
+import type { VocabularyMeaning, VocabularyProposal, VocabularyFormat, VocabularyJob, VocabularyFilter } from '@bookorbit/types';
 const owner = () =>
   integer('user_id')
     .notNull()
@@ -18,6 +18,17 @@ export const vocabularyEntries = pgTable(
     language: text('language').notNull().default(''),
     definition: text('definition').notNull().default(''),
     provider: text('provider').notNull().default(''),
+    languageOrigin: text('language_origin').notNull().default('legacy'),
+    definitionOrigin: text('definition_origin').notNull().default('legacy'),
+    meanings: jsonb('meanings').$type<VocabularyMeaning[]>().notNull().default([]),
+    proposal: jsonb('proposal').$type<VocabularyProposal>(),
+    ignored: uuid('ignored').array().notNull().default([]),
+    primaryOrigin: text('primary_origin').notNull().default('legacy'),
+    task: text('task').$type<'language' | 'definitions' | 'both'>(),
+    work: text('work').$type<'new' | 'fill' | 'refresh' | 'ai' | 'failed' | 'done' | 'canceled'>(),
+    readyAt: time('ready_at'),
+    workId: uuid('work_id'),
+    inputKey: text('input_key'),
     notes: text('notes').notNull().default(''),
     tags: text('tags').array().notNull().default([]),
     favorite: boolean('favorite').notNull().default(false),
@@ -28,6 +39,9 @@ export const vocabularyEntries = pgTable(
   },
   (t) => [
     unique().on(t.userId, t.id),
+    index('vocab_legacy_idx').on(t.definitionOrigin, t.id),
+    index('vocab_queue_idx').on(t.work, t.readyAt, t.userId),
+    index('vocab_progress_idx').on(t.userId, t.work),
     index('vocab_term_idx').on(t.userId, t.searchForm, t.language),
     index('vocab_added_idx').on(t.userId, t.archived, t.firstSeenAt, t.id),
     index('vocab_updated_idx').on(t.userId, t.updatedAt, t.id),
@@ -90,6 +104,9 @@ export const vocabularyImports = pgTable(
     runId: text('run_id').notNull(),
     sequence: integer('sequence').notNull().default(0),
     digest: text('digest'),
+    policyVersion: integer('policy_version').notNull().default(0),
+    titles: boolean('titles').notNull().default(true),
+    dates: boolean('dates').notNull().default(true),
     context: boolean('context').notNull(),
     counters: boolean('counters').notNull(),
     inserted: integer('inserted').notNull().default(0),
@@ -142,4 +159,34 @@ export const vocabularyRemovals = pgTable(
     removedAt: time('removed_at').defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.entryId] })],
+);
+
+export const vocabularyDictionaries = pgTable(
+  'vocabulary_dictionaries',
+  {
+    id: id(),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    language: text('language').notNull(),
+    version: text('version').notNull(),
+    metadata: jsonb('metadata').$type<{ format: string; synonyms: number; width: number }>(),
+    indexingError: text('indexing_error'),
+    leaseUntil: time('lease_until'),
+    words: integer('words').notNull().default(0),
+    ready: boolean('ready').notNull().default(false),
+    createdAt: time('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('vocab_dictionary_owner').on(t.userId)],
+);
+export const vocabularyHeadwords = pgTable(
+  'vocabulary_headwords',
+  {
+    dictionaryId: uuid('dictionary_id')
+      .notNull()
+      .references(() => vocabularyDictionaries.id, { onDelete: 'cascade' }),
+    ordinal: integer('ordinal').notNull(),
+    word: text('word').notNull(),
+    senses: jsonb('senses').$type<string[]>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.dictionaryId, t.ordinal] }), index('vocab_lookup_idx').on(t.dictionaryId, t.word)],
 );

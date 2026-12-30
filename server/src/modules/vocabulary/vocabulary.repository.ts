@@ -1,3 +1,5 @@
+import { Optional } from '@nestjs/common';
+import { BookChangesService } from '../../common/book-changes/book-changes.service';
 import type { ConfigType } from '@nestjs/config';
 import { appConfig } from '../../config/config';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
@@ -27,6 +29,7 @@ import { openableBooks } from '../../common/book-clues/book-clues';
 import { LibraryScopeService } from '../../common/library-scope/library-scope.service';
 import type { RequestUser } from '../../common/types/request-user';
 import type { VocabularyQueryDto } from './dto/vocabulary.dto';
+import { meaningList } from './vocabulary-meanings';
 import { vocabularyKey } from './vocabulary.utils';
 
 export type VocabDb = NodePgDatabase<typeof schema>;
@@ -41,9 +44,10 @@ const hasSource = (condition: SQL) => sql`exists(select 1 from ${s} where ${ownS
 const context = hasSource(sql`coalesce(${s.selectedText},'')<>'' or coalesce(${s.before},'')<>'' or coalesce(${s.after},'')<>''`);
 const matched = hasSource(sql`${s.bookId} is not null`);
 const duplicate = (a: Access) =>
-  sql`exists(select 1 from vocabulary_entries other where other.user_id=${e.userId} and other.search_form=${e.searchForm} and other.id<>${e.id} and other.archived=false and not exists(select 1 from vocabulary_sources os where os.user_id=other.user_id and os.entry_id=other.id and os.book_id is not null and not exists(select 1 from ${books} where ${books.id}=os.book_id and ${a.allowed})))`;
+  sql`exists(select 1 from vocabulary_entries other where other.user_id=${e.userId} and other.search_form=${e.searchForm} and other.id<>${e.id} and other.archived=false and not (other.id=any(${e.ignored})) and not (${e.id}=any(other.ignored)) and not exists(select 1 from user_preferences p where p.user_id=${a.uid} and p.category='vocabulary' and p.data->>'duplicates'='separate') and not exists(select 1 from vocabulary_sources os where os.user_id=other.user_id and os.entry_id=other.id and os.book_id is not null and not exists(select 1 from ${books} where ${books.id}=os.book_id and ${a.allowed})))`;
 export function issues(a: Access): Record<VocabularyIssue, SQL> {
   return {
+    review: sql`${e.proposal} is not null`,
     defined: sql`${e.definition}<>''`,
     undefined: eq(e.definition, ''),
     unknown: eq(e.language, ''),
@@ -59,6 +63,7 @@ export function issues(a: Access): Record<VocabularyIssue, SQL> {
 }
 const bookColumns = {
   bookId: books.id,
+  language: meta.language,
   title: sql<string>`coalesce(${meta.title},'')`,
   author: books.primaryAuthorSortName,
   article: sql<boolean>`exists(select 1 from ${articles} where ${articles.bookId}=${books.id})`,
@@ -70,7 +75,11 @@ export class VocabularyRepository {
     @Inject(DB) readonly db: VocabDb,
     private readonly libraries: LibraryScopeService,
     @Inject(appConfig.KEY) private readonly config: ConfigType<typeof appConfig>,
+    @Optional() private readonly changes?: BookChangesService,
   ) {}
+  changed(userId: number) {
+    this.changes?.notify({ userId });
+  }
   requireTools() {
     if (!this.config.vocabularyTools) throw new ForbiddenException('Vocabulary tools are disabled');
   }
@@ -221,6 +230,8 @@ export class VocabularyRepository {
       .where(and(a.visible, eq(e.id, id)));
     if (!rows.length) throw new NotFoundException('Vocabulary entry unavailable');
     const [entry] = await this.hydrate(a, rows);
+    const { languageOrigin, definitionOrigin, primaryOrigin, proposal } = rows[0];
+    Object.assign(entry, { languageOrigin, definitionOrigin, primaryOrigin, proposal, meanings: meaningList(rows[0]) });
     const titles = [...new Set(entry.sources.flatMap((src) => (src.sourceTitle && !src.bookId && !src.rejected ? [src.sourceTitle.trim()] : [])))];
     if (titles.length) {
       const candidates = await this.db.execute<

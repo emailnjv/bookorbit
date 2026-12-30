@@ -5866,8 +5866,8 @@ msgstr "¿Confirmar las palabras ausentes?"
 msgid "Import vocabulary?"
 msgstr "¿Importar el vocabulario?"
 
-msgid "This includes words and titles from every book and anyone sharing this reader."
-msgstr "Se incluyen palabras y títulos de todos los libros y de todas las personas que usan este lector."
+msgid "This includes words from every book and anyone sharing this reader."
+msgstr "Incluye palabras de todos los libros y de quienes comparten este lector."
 
 msgid "Include selected text and passages"
 msgstr "Incluir texto seleccionado y pasajes"
@@ -5877,6 +5877,15 @@ msgstr "Incluir contadores del dispositivo"
 
 msgid "Missing words stay in BookOrbit."
 msgstr "Las palabras ausentes se conservan en BookOrbit."
+
+msgid "Include vocabulary every time you use Sync now?"
+msgstr "¿Incluir el vocabulario cada vez que uses «Sincronizar ahora»?"
+
+msgid "Include words"
+msgstr "Incluir palabras"
+
+msgid "Include in Sync now"
+msgstr "Incluir en «Sincronizar ahora»"
 
 msgid "Sync vocabulary"
 msgstr "Sincronizar vocabulario"
@@ -6141,3 +6150,13 @@ msgstr "Desconocido"
 
 msgid "Connect to load more words."
 msgstr "Conéctate para cargar más palabras."
+
+
+msgid "Include book titles"
+msgstr "Incluir títulos de libros"
+
+msgid "Include lookup dates"
+msgstr "Incluir fechas de consulta"
+
+msgid "Sharing limits changed. Confirm vocabulary sync again on this reader."
+msgstr "Los permisos han cambiado. Confirma de nuevo la sincronización del vocabulario en este lector."

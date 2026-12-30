@@ -1,6 +1,5 @@
 import { onMounted, reactive, ref, watch } from 'vue'
-import type { DictionaryResult, VocabularyEntry, VocabularySource, VocabularyBook, VocabularyEdit, VocabularyPage } from '@bookorbit/types'
-import { useDictionary } from '@/features/reader/epub/composables/useDictionary'
+import type { VocabularyMeaning, VocabularyEntry, VocabularySource, VocabularyBook, VocabularyEdit } from '@bookorbit/types'
 import { request, blankWord, params } from '../vocabulary'
 export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) => void) {
   const entry = ref<VocabularyEntry>()
@@ -12,15 +11,16 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
   const saving = ref(false),
     loading = ref(id !== 'new'),
     looking = ref(false)
-  const senses = ref<DictionaryResult | null>()
+  const senses = ref<VocabularyMeaning[]>()
+  const needsSetup = ref(false)
+  const meanings = ref<VocabularyMeaning[]>([{ text: '', provider: '', primary: true }])
   const results = ref<VocabularyBook[]>([]),
     duplicates = ref<VocabularyEntry[]>([])
-  const dictionary = useDictionary()
-  const key = (word: string) => word.trim().normalize('NFC').toLowerCase()
   function fill(value: VocabularyEntry) {
     entry.value = value
     const { term, language, definition, provider, notes, favorite, archived } = value
     Object.assign(draft, { term, language, definition, provider, notes, favorite, archived })
+    meanings.value = value.meanings?.length ? value.meanings.map((m) => ({ ...m })) : [{ text: definition, provider, primary: true }]
     tags.value = value.tags.join(', ')
   }
   onMounted(async () => {
@@ -44,8 +44,14 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
     saving.value = true
     error.value = ''
     try {
+      const clean = meanings.value.filter((m) => m.text.trim()).map((m) => ({ ...m }))
+      const primary = clean.find((m) => m.primary) ?? clean[0]
+      if (primary) primary.primary = true
       const data = {
         ...draft,
+        meanings: clean,
+        definition: primary?.text ?? '',
+        provider: primary?.provider ?? '',
         tags: [
           ...new Set(
             tags.value
@@ -94,8 +100,7 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
   async function findDuplicates(source: VocabularySource) {
     choose(source)
     try {
-      const page = await request<VocabularyPage>(params({ q: draft.term.slice(0, 180), issue: 'duplicates', limit: 100 }))
-      duplicates.value = page.items.filter((item) => item.id !== id && key(item.term) === key(draft.term))
+      duplicates.value = await request<VocabularyEntry[]>('/' + encodeURIComponent(id) + '/duplicates')
       if (!duplicates.value.length) error.value = 'No matching active words found.'
     } catch (e) {
       error.value = String(e)
@@ -103,7 +108,7 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
   }
   function link(target: VocabularyEntry) {
     if (window.confirm('Move this source to the selected entry? This keeps both definitions and archives the original if no sources remain.'))
-      return save({ sourceId: choosing.value, targetId: target.id })
+      return save({ sourceId: choosing.value, targetId: target.id, targetRevision: target.revision })
   }
   async function lookup() {
     if (!draft.term.trim()) return
@@ -116,33 +121,64 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
     looking.value = true
     error.value = ''
     try {
-      const result = await dictionary.lookup(term, language, true)
-      if (term === draft.term && language === draft.language) senses.value = result
-    } catch {
-      error.value = 'Lookup failed. You can still write your own definition.'
+      const result = await request<{ meanings: VocabularyMeaning[]; failed: boolean; available: boolean }>('/settings/lookup', 'POST', {
+        term,
+        language,
+      })
+      if (term === draft.term && language === draft.language) {
+        senses.value = result.meanings
+        needsSetup.value = !result.available
+        if (result.failed) error.value = 'One or more dictionaries could not be reached.'
+      }
+    } catch (e) {
+      error.value = String(e)
     } finally {
       looking.value = false
     }
   }
-  function pick(definition: string, word: string) {
-    if (draft.definition && draft.definition !== definition && !window.confirm('Replace the definition in this draft?')) return
-    const free = senses.value?.provider === 'free-dictionary'
-    const license = free ? '3.0' : '4.0'
-    draft.definition = definition
-    draft.provider =
-      (free ? 'Free Dictionary API via ' : '') +
-      'Wiktionary contributors, https://en.wiktionary.org/wiki/' +
-      encodeURIComponent(word) +
-      ' · CC BY-SA ' +
-      license +
-      ' https://creativecommons.org/licenses/by-sa/' +
-      license +
-      '/'
+  function pick(m: VocabularyMeaning) {
+    if (meanings.value.some((r) => r.text === m.text && r.partOfSpeech === m.partOfSpeech)) return
+    const empty = meanings.value.find((r) => !r.text.trim())
+    if (empty) Object.assign(empty, { text: m.text, provider: m.provider, partOfSpeech: m.partOfSpeech })
+    else meanings.value.push({ ...m, primary: !meanings.value.length })
+  }
+  function pickAll() {
+    senses.value?.forEach(pick)
     senses.value = undefined
   }
-  function edited() {
-    if (draft.provider && !draft.provider.endsWith(' (edited)')) draft.provider += ' (edited)'
-    if (!draft.definition) draft.provider = ''
+  function addMeaning() {
+    meanings.value.push({ text: '', provider: '', primary: !meanings.value.length })
+  }
+  function primary(index: number) {
+    meanings.value.forEach((m, i) => {
+      m.primary = i === index
+    })
+  }
+  function remove(index: number) {
+    if (meanings.value[index]?.primary && meanings.value.length > 1) {
+      error.value = 'Choose a replacement primary meaning before removing this one.'
+      return
+    }
+    error.value = ''
+    const [removed] = meanings.value.splice(index, 1)
+    if (removed?.primary) primary(0)
+    if (!meanings.value.length) addMeaning()
+  }
+  function move(index: number, delta: number) {
+    meanings.value.splice(index + delta, 0, ...meanings.value.splice(index, 1))
+  }
+  function edited(m: VocabularyMeaning) {
+    if (m.provider && !m.provider.endsWith(' (edited)')) m.provider += ' (edited)'
+    if (!m.text) m.provider = ''
+  }
+  function accept() {
+    return save({ decision: 'accept' })
+  }
+  function dismiss() {
+    return save({ decision: 'dismiss' })
+  }
+  function ignore(target: VocabularyEntry) {
+    return save({ ignoreDuplicate: target.id })
   }
   return {
     entry,
@@ -167,5 +203,15 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
     lookup,
     pick,
     edited,
+    meanings,
+    primary,
+    remove,
+    move,
+    addMeaning,
+    pickAll,
+    needsSetup,
+    accept,
+    dismiss,
+    ignore,
   }
 }

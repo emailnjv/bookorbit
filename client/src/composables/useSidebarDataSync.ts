@@ -45,7 +45,17 @@ export function useSidebarDataSync() {
     hasPermission(Permission.ManageBookRequests) ? (bookRequestSummary.value?.active ?? 0) : (bookRequestSummary.value?.mine ?? 0),
   )
 
+  let vocabularyTimer: ReturnType<typeof setInterval> | undefined
+  function refreshVocabularyCount() {
+    if (!document.hidden && hasPermission(Permission.Vocabulary)) void refreshBrowseCounts()
+  }
+  onUnmounted(() => {
+    clearInterval(vocabularyTimer)
+    document.removeEventListener('visibilitychange', refreshVocabularyCount)
+  })
   onMounted(async () => {
+    vocabularyTimer = setInterval(refreshVocabularyCount, 60000)
+    document.addEventListener('visibilitychange', refreshVocabularyCount)
     openScanSocket()
     await fetchLibraries()
     for (const library of libraries.value) {

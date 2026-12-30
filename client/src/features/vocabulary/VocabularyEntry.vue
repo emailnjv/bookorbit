@@ -33,6 +33,16 @@ const {
   lookup,
   pick,
   edited,
+  meanings,
+  primary,
+  remove,
+  move,
+  addMeaning,
+  pickAll,
+  needsSetup,
+  accept,
+  dismiss,
+  ignore,
 } = useVocabularyEntry(props.id, (value) => emit('saved', value))
 </script>
 <template>
@@ -60,36 +70,66 @@ const {
             class="mt-1 w-full rounded-md border border-input bg-background p-2"
         /></label>
       </div>
-      <label class="block"
-        >Definition<textarea
-          v-model="draft.definition"
-          rows="3"
-          maxlength="5000"
-          class="mt-1 w-full rounded-md border border-input bg-background p-2"
-          @input="edited"
-        />
-      </label>
-      <p v-if="draft.provider" class="break-all text-xs text-muted-foreground">{{ draft.provider }}</p>
-      <button type="button" :disabled="looking || !draft.term" class="font-medium text-primary disabled:opacity-50" @click="lookup">
-        {{ looking ? 'Looking up...' : 'Look up meaning' }}
-      </button>
-      <p class="text-xs text-muted-foreground">Lookup sends this word to Free Dictionary or Wiktionary.</p>
-      <p v-if="senses === null">No definitions found.</p>
-      <div v-if="senses" class="max-h-64 space-y-2 overflow-auto rounded-md bg-muted p-3">
-        <p>{{ senses.provider }} {{ senses.phonetic }}</p>
-        <audio v-if="senses.audioUrl?.startsWith('https://')" controls preload="none" :src="senses.audioUrl" class="max-w-full" />
-        <div v-for="(sense, i) in senses.entries" :key="i">
-          <p class="text-xs text-muted-foreground">{{ sense.partOfSpeech }}</p>
-          <button
-            v-for="(d, j) in sense.definitions"
-            :key="j"
-            type="button"
-            class="block w-full py-1 text-left hover:underline"
-            @click="pick(d.definition, sense.sourceWord)"
+      <div v-if="entry?.proposal" class="space-y-2 rounded-lg bg-muted p-3">
+        <h3 class="font-semibold">Review suggestions</h3>
+        <p v-if="entry.proposal.conflict">{{ entry.proposal.conflict }}</p>
+        <p v-if="entry.proposal.language">Language · {{ entry.proposal.language }}</p>
+        <p v-for="(m, i) in entry.proposal.meanings" :key="i" class="break-words">
+          {{ m.primary ? 'Primary · ' : '' }}{{ m.text }}<small class="block text-muted-foreground">{{ m.provider }}</small>
+        </p>
+        <button
+          class="mr-3 font-medium text-primary"
+          type="button"
+          :disabled="saving"
+          v-if="entry.proposal.meanings || entry.proposal.language"
+          @click="accept"
+        >
+          Accept suggestions</button
+        ><button type="button" :disabled="saving" @click="dismiss">Dismiss</button>
+      </div>
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold">Meanings</h3>
+        <button type="button" class="text-primary" @click="addMeaning">Add meaning</button>
+      </div>
+      <div v-for="(m, i) in meanings" :key="i" class="space-y-1">
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <span v-if="m.partOfSpeech">{{ m.partOfSpeech }}</span><label class="mr-auto"
+            ><input type="radio" name="primary" :checked="m.primary" @change="primary(i)" /> Primary</label
           >
-            {{ d.definition }}
-          </button>
+          <button type="button" class="text-primary disabled:opacity-40" :disabled="!i" @click="move(i, -1)">Up</button>
+          <button type="button" class="text-primary disabled:opacity-40" :disabled="i === meanings.length - 1" @click="move(i, 1)">Down</button>
+          <button type="button" class="text-destructive" @click="remove(i)">Remove</button>
         </div>
+        <textarea
+          v-model="m.text"
+          :aria-label="'Definition ' + (i + 1)"
+          placeholder="Definition"
+          rows="2"
+          maxlength="5000"
+          class="w-full rounded-md border border-input bg-background p-2"
+          @input="edited(m)"
+        />
+        <p v-if="m.provider" class="whitespace-pre-line break-all text-xs text-muted-foreground">{{ m.provider }}</p>
+      </div>
+      <button type="button" :disabled="looking || !draft.term" class="font-medium text-primary disabled:opacity-50" @click="lookup">
+        {{ looking ? 'Looking up...' : 'Look up meanings' }}
+      </button>
+      <p class="text-xs text-muted-foreground">Enabled online dictionaries can receive this word.</p>
+      <RouterLink v-if="needsSetup" class="block text-primary" to="/settings/account/vocabulary#dictionaries"
+        >Set up a dictionary for this language</RouterLink
+      >
+      <p v-else-if="senses && !senses.length && !error">No definitions found.</p>
+      <div v-if="senses?.length" class="max-h-64 space-y-2 overflow-auto rounded-md bg-muted p-3">
+        <button type="button" class="text-primary" @click="pickAll">Add all meanings</button>
+        <button
+          v-for="(sense, i) in senses"
+          :key="i"
+          type="button"
+          class="block w-full break-words py-1 text-left hover:underline"
+          @click="pick(sense)"
+        >
+          {{ sense.partOfSpeech }} {{ sense.text }}<small class="block text-muted-foreground">{{ sense.provider }}</small>
+        </button>
       </div>
       <label class="block"
         >Notes<textarea v-model="draft.notes" rows="2" maxlength="10000" class="mt-1 w-full rounded-md border border-input bg-background p-2" />
@@ -150,9 +190,11 @@ const {
           <button v-for="book in results" :key="book.bookId" class="block text-left text-primary" @click="match(src, book)">
             Confirm {{ book.title }} {{ book.author }}
           </button>
-          <button v-for="word in duplicates" :key="word.id" class="block text-left text-primary" @click="link(word)">
-            {{ word.term }} · {{ word.language || 'Unknown' }} · {{ word.definition || word.sources[0]?.deviceId }}
-          </button>
+          <div v-for="word in duplicates" :key="word.id" class="flex flex-wrap justify-between gap-2">
+            <button class="block text-left text-primary" @click="link(word)">
+              Link to {{ word.term }} · {{ word.language || 'Unknown' }} · {{ word.definition || word.sources[0]?.deviceId }}</button
+            ><button @click="ignore(word)">Keep separate</button>
+          </div>
         </div>
       </section>
     </template>

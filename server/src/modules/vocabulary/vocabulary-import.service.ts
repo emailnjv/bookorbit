@@ -1,3 +1,4 @@
+import { preferences, sharing } from './vocabulary-settings';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, PayloadTooLargeException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -40,23 +41,38 @@ function receipt(run: typeof runs.$inferSelect): VocabularyReceipt {
 export class VocabularyImportService {
   private readonly logger = new Logger(VocabularyImportService.name);
   constructor(private readonly repo: VocabularyRepository) {}
+  async policy(user: RequestUser, deviceId: string) {
+    access(user, deviceId);
+    const { titles, dates, context, counters, policyVersion } = await preferences(this.repo.db, user.id);
+    return { titles, dates, context, counters, policyVersion };
+  }
   async start(user: RequestUser, input: Start) {
     const { deviceId, runId, context, counters } = input;
     const where = access(user, deviceId);
     return this.repo.db.transaction(async (tx) => {
       await tx.insert(devices).values({ userId: user.id, deviceId, blocked: true }).onConflictDoNothing();
       const [device] = await tx.select().from(devices).where(where).for('update');
+      const policy = await preferences(tx, user.id);
+      const { titles = true, dates = true, policyVersion = policy.policyVersion } = input;
+      const allowed = { context, counters, titles, dates };
+      if (policyVersion !== policy.policyVersion || sharing.some((key) => allowed[key] && !policy[key]))
+        throw new ConflictException('Update vocabulary sharing preferences on the device');
       const [prior] = await tx
         .select()
         .from(runs)
         .where(and(eq(runs.userId, user.id), eq(runs.deviceId, deviceId), eq(runs.runId, runId)));
       if (prior) {
-        if (prior.generation !== device.generation || prior.context !== context || prior.counters !== counters || device.blocked)
+        if (
+          prior.generation !== device.generation ||
+          prior.policyVersion !== policyVersion ||
+          sharing.some((key) => prior[key] !== allowed[key]) ||
+          device.blocked
+        )
           throw new ConflictException('Superseded vocabulary import');
         return receipt(prior);
       }
       if (device.blocked && !input.consent) throw new ForbiddenException('Confirm vocabulary import on this device');
-      const [run] = await tx.insert(runs).values({ userId: user.id, deviceId, runId, context, counters }).returning();
+      const [run] = await tx.insert(runs).values({ userId: user.id, deviceId, runId, context, counters, titles, dates, policyVersion }).returning();
       await tx.update(devices).set({ generation: run.generation, blocked: false }).where(where);
       this.logger.log(
         `[vocabulary.import] [start] userId=${user.id} generation=${run.generation} context=${context} counters=${counters} - vocabulary import started`,
@@ -72,6 +88,9 @@ export class VocabularyImportService {
       .from(runs)
       .where(and(eq(runs.generation, generation), eq(runs.deviceId, deviceId), eq(runs.userId, user.id)));
     if (!run || Date.now() - Date.parse(run.startedAt) > 86400000) throw new ConflictException('Expired vocabulary import');
+    const policy = await preferences(tx, user.id);
+    if (run.policyVersion !== policy.policyVersion || sharing.some((key) => run[key] && !policy[key]))
+      throw new ConflictException('Vocabulary sharing preferences changed');
     return run;
   }
   async batch(user: RequestUser, generation: number, input: Batch) {
@@ -87,7 +106,7 @@ export class VocabularyImportService {
     if (!size || size > limits.maxRows || new Set([...words, ...missing]).size !== size || payload.includes('\\u0000'))
       throw new BadRequestException('Invalid or duplicate vocabulary rows');
     const digest = createHash('sha256').update(payload).digest('hex');
-    return this.repo.db.transaction(async (tx) => {
+    const result = await this.repo.db.transaction(async (tx) => {
       const run = await this.active(tx, user, deviceId, generation);
       if (sequence === run.sequence && digest === run.digest) return receipt(run);
       if (run.completedAt || sequence !== run.sequence + 1) throw new ConflictException('Unexpected vocabulary batch');
@@ -105,6 +124,8 @@ export class VocabularyImportService {
         .returning();
       return receipt(next);
     });
+    if (rows.length) this.repo.changed(user.id);
+    return result;
   }
   private async upsert(tx: Tx, run: typeof runs.$inferSelect, rows: VocabularySnapshot[]) {
     const { userId, deviceId } = run;
@@ -123,11 +144,26 @@ export class VocabularyImportService {
       )
       .for('update');
     const byWord = new Map(existing.map((s) => [s.word, s.entryId]));
-    const added = rows.filter((r) => !byWord.has(r.word)).map((r) => ({ userId, id: randomUUID(), term: r.word, searchForm: vocabularyKey(r.word) }));
+    const settings = await preferences(tx, userId);
+    const added = rows
+      .filter((r) => !byWord.has(r.word))
+      .map((r) => ({
+        userId,
+        id: randomUUID(),
+        term: r.word,
+        language: settings.defaultLanguage,
+        languageOrigin: settings.defaultLanguage ? 'default' : 'unset',
+        definitionOrigin: 'unset',
+        work: 'new' as const,
+        readyAt: new Date().toISOString(),
+        searchForm: vocabularyKey(r.word),
+      }));
     if (added.length) await tx.insert(entries).values(added);
     for (const a of added) byWord.set(a.term, a.id);
     const values = rows.map((r, i) => {
       if (
+        (!run.titles && r.sourceTitle !== undefined) ||
+        (!run.dates && r.reportedAt !== undefined) ||
         (!run.context && (r.before !== undefined || r.after !== undefined || r.selectedText !== undefined)) ||
         (!run.counters && r.counter !== undefined)
       )
@@ -182,7 +218,7 @@ export class VocabularyImportService {
     if (updated.length)
       await tx
         .update(entries)
-        .set({ updatedAt: sql`now()`, revision: sql`${entries.revision}+1` })
+        .set({ work: 'refresh', task: null, workId: null, readyAt: sql`now()`, updatedAt: sql`now()`, revision: sql`${entries.revision}+1` })
         .where(and(eq(entries.userId, userId), inArray(entries.id, updated)));
     return { inserted: added.length, updated: updated.length };
   }

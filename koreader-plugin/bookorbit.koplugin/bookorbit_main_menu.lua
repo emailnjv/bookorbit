@@ -365,11 +365,7 @@ function MainMenu:addToMainMenu(menu_items)
         id = "vocabulary",
         text = _("Vocabulary"),
         callback = function()
-            UIManager:tickAfterNext(function()
-                if not pcall(function() require("bookorbit_vocabulary_sync").menu(self) end) then
-                    require("bookorbit_toast").error(_("Vocabulary unavailable"))
-                end
-            end)
+            UIManager:tickAfterNext(function() self:openVocabulary() end)
         end,
     })
     table.insert(items, {
@@ -398,6 +394,12 @@ function MainMenu:addToMainMenu(menu_items)
 end
 
 -- ----------------------------------------------------------------- openers
+function MainMenu:openVocabulary()
+    if not pcall(function() require("bookorbit_vocabulary_sync").menu(self) end) then
+        require("bookorbit_toast").error(_("Vocabulary unavailable"))
+    end
+end
+
 function MainMenu:openBookOrbit()
     if not self:isLoggedIn() then
         self:openSignIn(function() self:browseCatalog() end)

@@ -1954,6 +1954,7 @@
           "try-it": "Try it",
           "article-author": "Article author detection",
           "vision-scan": "Photo scans",
+          "vocabulary": "Vocabulary",
           "reading-help": "Reading help"
         },
         "status": {
@@ -2191,6 +2192,10 @@
               "privacyBody": "Photos readers take of covers and shelves in the iOS app are sent to the provider you chose, without location or camera details. Readers' accounts, reading positions and notes are not.",
               "privacyConfirmed": "Sending photos confirmed by {name}, {time}"
             },
+            "vocabulary": {
+              "privacyBody": "Readers who opt in can send a word, its passage and dictionary meanings to the configured provider to choose the primary meaning.",
+              "privacyConfirmed": "Sending vocabulary passages confirmed by {name}, {time}"
+            },
             "reading-help": {
               "privacyBody": "Passages from before each reader's place, and the words they ask about, are sent to the provider you chose. Whole books, readers' accounts, reading positions and notes are not.",
               "privacyConfirmed": "Sending passages confirmed by {name}, {time}"
@@ -2258,12 +2263,14 @@
             "story-guides": "Story guides",
             "article-author": "Article author detection",
             "vision-scan": "Photo scans",
+            "vocabulary": "Vocabulary",
             "reading-help": "Reading help"
           },
           "sends": {
             "story-guides": "sends whole book text",
             "article-author": "sends byline excerpts, image crops and the opening paragraph",
             "vision-scan": "sends photos",
+            "vocabulary": "sends permitted passages and dictionary meanings",
             "reading-help": "sends passages"
           },
           "stateOn": "On",
@@ -5400,6 +5407,7 @@
       }
     },
     "nav": {
+      "sharedDictionaries": "Shared dictionaries",
       "title": "Settings",
       "ariaLabel": "Settings sections",
       "breadcrumbLabel": "Breadcrumb",
@@ -22578,6 +22586,7 @@
         "story-guides": "Story guides",
         "article-author": "Article author detection",
         "vision-scan": "Vision scan",
+        "vocabulary": "Vocabulary",
         "reading-help": "Reading help"
       },
       "slots": {

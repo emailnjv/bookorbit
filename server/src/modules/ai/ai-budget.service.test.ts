@@ -76,6 +76,7 @@ function snapshot(
       },
       'article-author': defaultFeatureSettings('article-author'),
       'vision-scan': defaultFeatureSettings('vision-scan'),
+      vocabulary: defaultFeatureSettings('vocabulary'),
       'reading-help': defaultFeatureSettings('reading-help'),
     },
     budget: { monthlyBudget: overrides.budget ?? null, buildsPerMonth: overrides.builds ?? null },

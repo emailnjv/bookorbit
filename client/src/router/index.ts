@@ -178,6 +178,12 @@ export const routes: RouteRecordRaw[] = [
             meta: { title: () => t('titles.account.profile') },
           },
           {
+            path: 'account/vocabulary',
+            name: 'settings-account-vocabulary',
+            component: () => import('@/features/vocabulary/VocabularySettingsView.vue'),
+            meta: { requiredPermission: Permission.Vocabulary, maxWidth: 'max-w-4xl', title: () => t('components.sidebar.vocabulary') },
+          },
+          {
             path: 'account/privacy',
             name: 'settings-account-privacy',
             component: () => import('@/features/settings/PrivacySharingSettings.vue'),
@@ -510,6 +516,13 @@ export const routes: RouteRecordRaw[] = [
               permissionFallback: 'settings-account-profile',
               title: () => t('titles.admin.api-keys'),
             },
+          },
+          {
+            path: 'admin/dictionaries',
+            name: 'settings-admin-dictionaries',
+            component: () => import('@/features/vocabulary/VocabularySettingsView.vue'),
+            props: { manageShared: true },
+            meta: { requiredPermission: Permission.ManageAppSettings, maxWidth: 'max-w-4xl', title: () => t('settings.nav.sharedDictionaries') },
           },
           {
             path: 'admin/server-fonts',

@@ -309,6 +309,7 @@ export const SIDEBAR_NAV_REGISTRY: readonly SidebarNavEntry[] = [
     to: { name: 'vocabulary' },
     isActive: (route) => route.name === 'vocabulary',
     permission: Permission.Vocabulary,
+    badge: ({ browseCounts }) => (browseCounts?.vocabulary == null ? null : { value: browseCounts.vocabulary }),
     visible: (context) => !context.demoRestricted,
   },
   {

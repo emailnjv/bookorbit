@@ -16,6 +16,7 @@ import {
 } from '../../db/schema';
 import type { RequestUser } from '../../common/types/request-user';
 import { VocabularyRepository, type Access } from './vocabulary.repository';
+import { meaningList } from './vocabulary-meanings';
 import { exportRecord, exportStart, exportTypes } from './vocabulary-export';
 type Job = typeof j.$inferSelect;
 const jobFile = (job: Job) => join(tmpdir(), `bookorbit-vocab-${job.id}`);
@@ -43,8 +44,16 @@ export class VocabularyJobs {
         .innerJoin(e, and(eq(e.userId, user.id), eq(items.entryId, e.id)))
         .where(and(eq(items.userId, user.id), eq(items.selectionId, job.id)))
         .limit(4);
+      const [missing] = await tx
+        .select({
+          missingLanguages: sql<number>`count(*) filter(where ${e.language}='' and ${e.languageOrigin}<>'manual')::int`,
+          missingDefinitions: sql<number>`count(*) filter(where ${e.definition}='' and ${e.definitionOrigin}<>'manual')::int`,
+        })
+        .from(items)
+        .innerJoin(e, and(eq(e.userId, user.id), eq(items.entryId, e.id)))
+        .where(and(eq(items.userId, user.id), eq(items.selectionId, job.id)));
       await tx.update(j).set({ total }).where(valid(user.id, job.id));
-      return { id: job.id, total, sample: rows.map((r) => r.term), expiresAt: job.expiresAt };
+      return { id: job.id, total, ...missing, sample: rows.map((r) => r.term), expiresAt: job.expiresAt };
     });
   }
   private async find(uid: number, id: string, kind: Job['kind']) {
@@ -72,6 +81,8 @@ export class VocabularyJobs {
     if (bulk && dto.action === 'tag' && !dto.value?.trim()) throw new BadRequestException('Enter a tag');
     if (bulk && dto.action === 'language' && (!dto.value || dto.value.length > 40 || !/^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$/.test(dto.value)))
       throw new BadRequestException('Invalid language');
+    if (bulk && dto.action === 'fill' && dto.value && !['language', 'definitions', 'both'].includes(dto.value))
+      throw new BadRequestException('Invalid processing task');
     const actionKey = bulk ? JSON.stringify([dto.action, dto.value ?? null]) : null;
     const [job] = await this.repo.db
       .insert(j)
@@ -163,6 +174,10 @@ export class VocabularyJobs {
               a,
               rows.map((r) => r.entry),
             );
+            if (dto.format === 'json' || dto.format === 'markdown')
+              entries.forEach((entry, i) => {
+                entry.meanings = meaningList(rows[i].entry);
+              });
             await file.writeFile(entries.map((v, i) => exportRecord(v, dto, processed + i === 0)).join(''));
           }
           processed += ids.length;
@@ -207,7 +222,7 @@ export class VocabularyJobs {
     }
   }
   private async apply(a: Access, job: Job, ids: string[], dto: VocabularyBulk) {
-    return this.repo.db.transaction(async (tx) => {
+    const count = await this.repo.db.transaction(async (tx) => {
       const rows = await tx
         .select({ id: e.id })
         .from(items)
@@ -230,10 +245,30 @@ export class VocabularyJobs {
         dto.action === 'tag'
           ? { tags: sql`array_append(${e.tags},${dto.value?.trim()})` }
           : dto.action === 'language'
-            ? { language: dto.value!.toLowerCase() }
-            : dto.action === 'match'
-              ? {}
-              : { archived: dto.action === 'archive' };
+            ? {
+                language: dto.value!.toLowerCase(),
+                languageOrigin: 'manual',
+                task: null,
+                work: 'refresh' as const,
+                readyAt: sql`now()`,
+                workId: null,
+                proposal: null,
+              }
+            : dto.action === 'match' || dto.action === 'fill'
+              ? {
+                  task:
+                    dto.action === 'match'
+                      ? null
+                      : dto.value === 'language'
+                        ? ('language' as const)
+                        : dto.value === 'definitions'
+                          ? ('definitions' as const)
+                          : ('both' as const),
+                  work: dto.action === 'fill' ? ('fill' as const) : ('refresh' as const),
+                  readyAt: sql`now()`,
+                  workId: null,
+                }
+              : { archived: dto.action === 'archive', work: null, readyAt: null, workId: null };
       const changed = await tx
         .update(e)
         .set({ ...patch, revision: sql`${e.revision}+1`, updatedAt: sql`now()` })
@@ -241,12 +276,17 @@ export class VocabularyJobs {
           and(
             eq(e.userId, a.uid),
             inArray(e.id, eligible),
+            dto.action === 'fill'
+              ? sql`not ${e.archived} and ((${dto.value !== 'definitions'} and ${e.language}='' and ${e.languageOrigin}<>'manual') or (${dto.value !== 'language'} and ${e.definition}='' and ${e.definitionOrigin}<>'manual'))`
+              : undefined,
             dto.action === 'tag' ? sql`cardinality(${e.tags})<32 and not (${dto.value?.trim()}=any(${e.tags}))` : undefined,
           ),
         )
         .returning({ id: e.id });
       return changed.length;
     });
+    if (count) this.repo.changed(a.uid);
+    return count;
   }
   @Cron('*/5 * * * *', { waitForCompletion: true })
   async cleanup() {

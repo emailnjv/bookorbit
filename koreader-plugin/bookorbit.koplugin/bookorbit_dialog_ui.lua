@@ -105,7 +105,7 @@ function DialogUI.titleRow(w, title, sub, o)
     local tw = w - (close and (wOf(close) - inset + px(8)) or 0)
     local column = vstack({ w = tw }, {
         text(title, { s = 18, b = true, w = tw }),
-        sub and text(sub, { s = 13, col = INK.g4, w = tw, data = true }) or false,
+        sub and text(sub, { s = 13, col = INK.g4, w = tw, data = true, lines = o.sublines }) or false,
     })
     if not close then return column end
     local h = math.max(hOf(column), wOf(close) - 2 * inset)
@@ -247,7 +247,7 @@ function DialogUI.confirm(o)
         return DialogUI.sheet(page, sw, sh, function(w)
             local items = { DialogUI.lines(o.title, { s = 18, b = true }, w, 3) }
             if o.text then
-                table.insert(items, DialogUI.lines(o.text, { s = 14, col = INK.g3 }, w, 5))
+                table.insert(items, DialogUI.lines(o.text, { s = 14, col = INK.g3 }, w, o.max_lines or 5))
             end
             table.insert(items, DialogUI.pillRow(w, {
                 { label = o.cancel_label or _("Cancel"), kind = "outline", action = { kind = "close" } },
@@ -336,7 +336,7 @@ function DialogUI.actions(o)
                         action = r.disabled and { kind = "noop" } or { kind = "run", index = index } }))
                 end
             end
-            return { DialogUI.titleRow(w, o.title, o.sub), MenuUI.group(w, rows) }
+            return { DialogUI.titleRow(w, o.title, o.sub, { sublines = o.sublines }), MenuUI.group(w, rows) }
         end, { pop_w = 420 })
     end
     return DialogUI.open{

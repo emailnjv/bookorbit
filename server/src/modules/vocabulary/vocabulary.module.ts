@@ -1,3 +1,8 @@
+import { AiModule } from '../ai/ai.module';
+import { VocabularyAiService } from './vocabulary-ai.service';
+import { VocabularySettingsController } from './vocabulary-settings.controller';
+import { VocabularyProcessingService } from './vocabulary-processing.service';
+import { VocabularyDictionaryService } from './vocabulary-dictionary.service';
 import { VocabularySyncService } from './vocabulary-sync.service';
 import { VocabularySyncController } from './vocabulary-sync.controller';
 import { VocabularyWidgetsService } from './vocabulary-widgets.service';
@@ -9,9 +14,19 @@ import { VocabularyService } from './vocabulary.service';
 import { VocabularyJobs } from './vocabulary-jobs.service';
 import { VocabularyImportService } from './vocabulary-import.service';
 @Module({
-  imports: [CommonModule],
-  controllers: [VocabularyController, VocabularySyncController],
-  providers: [VocabularySyncService, VocabularyWidgetsService, VocabularyRepository, VocabularyService, VocabularyJobs, VocabularyImportService],
-  exports: [VocabularyWidgetsService, VocabularyImportService],
+  imports: [CommonModule, AiModule],
+  controllers: [VocabularySettingsController, VocabularyController, VocabularySyncController],
+  providers: [
+    VocabularyAiService,
+    VocabularyDictionaryService,
+    VocabularyProcessingService,
+    VocabularySyncService,
+    VocabularyWidgetsService,
+    VocabularyRepository,
+    VocabularyService,
+    VocabularyJobs,
+    VocabularyImportService,
+  ],
+  exports: [VocabularyService, VocabularyWidgetsService, VocabularyImportService],
 })
 export class VocabularyModule {}

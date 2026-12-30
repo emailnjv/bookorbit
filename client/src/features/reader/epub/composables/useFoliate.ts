@@ -113,6 +113,7 @@ export function useFoliate(
   const error = ref<string | null>(null)
   const fraction = ref(0)
   const viewRef = ref<unknown>(null)
+  const metadataLanguage = ref('')
   const bookLanguage = ref<string>('en')
   const isFixedLayout = ref(false)
   const hasMediaOverlay = ref(false)
@@ -263,6 +264,7 @@ export function useFoliate(
         if (!infoRes.ok) throw new Error(`Failed to fetch EPUB info: ${infoRes.status}`)
         const bookInfo = await infoRes.json()
         const rawLang = (bookInfo as EpubBookInfo)?.metadata?.language
+        metadataLanguage.value = typeof rawLang === 'string' ? rawLang : ''
         bookLanguage.value = typeof rawLang === 'string' && rawLang ? (rawLang.split('-')[0] ?? 'en').toLowerCase() : 'en'
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const makeStreamingBook = (window as any).makeStreamingBook as
@@ -420,6 +422,7 @@ export function useFoliate(
     error,
     fraction,
     bookLanguage,
+    metadataLanguage,
     isFixedLayout,
     hasMediaOverlay,
     getMediaOverlay: (): FoliateMediaOverlay | null => getViewEl()?.mediaOverlay ?? null,

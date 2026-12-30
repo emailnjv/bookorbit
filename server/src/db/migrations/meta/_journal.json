@@ -1373,6 +1373,20 @@
       "when": 1798540431543,
       "tag": "0195_merge_upstream_main",
       "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1798590034539,
+      "tag": "0196_vocabulary_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1798590906415,
+      "tag": "0197_vocabulary_processing",
+      "breakpoints": true
     }
   ]
 }

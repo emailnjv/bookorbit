@@ -80,6 +80,10 @@ export class VocabularyController {
   @Delete('imports/:deviceId') remove(@CurrentUser() user: RequestUser, @Param() dto: VocabularyDeviceDto) {
     return this.service.purge(user, dto.deviceId, false);
   }
+  @Get(':id/duplicates')
+  duplicates(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.service.duplicates(user, id);
+  }
   @Get(':id') async detail(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.service.detail(user, id);
   }

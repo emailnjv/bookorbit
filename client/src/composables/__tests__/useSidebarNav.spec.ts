@@ -323,14 +323,23 @@ describe('sidebar nav registry', () => {
     ['authors', 1234],
     ['series', 312],
     ['articles', 34],
+    ['vocabulary', 42],
     ['genres', 603],
     ['annotations', 18000],
   ])('badges %s with its browse count', (id, expected) => {
-    const context = makeContext({ browseCounts: { authors: 1234, series: 312, articles: 34, genres: 603, annotations: 18000 } })
+    const context = makeContext({ browseCounts: { authors: 1234, series: 312, articles: 34, vocabulary: 42, genres: 603, annotations: 18000 } })
 
     expect(resolveNavEntry(entry(id), context, makeRoute('dashboard'), id).badge).toEqual({ value: expected })
   })
 
+  it('shows zero vocabulary entries after a successful load and leaves the count blank on older servers', () => {
+    const counts = { authors: 0, series: 0, articles: 0, genres: 0, annotations: 0 }
+    const badge = (browseCounts: BrowseCounts | null) =>
+      resolveNavEntry(entry('vocabulary'), makeContext({ browseCounts }), makeRoute('dashboard'), 'Vocabulary').badge
+    expect(badge(null)).toBeNull()
+    expect(badge(counts)).toBeNull()
+    expect(badge({ ...counts, vocabulary: 0 })).toEqual({ value: 0 })
+  })
   it('leaves the browse rows unbadged before the counts load and while they are zero', () => {
     const zeroed = makeContext({ browseCounts: { authors: 0, series: 0, articles: 0, genres: 0, annotations: 0 } })
     const olderServer = makeContext({ browseCounts: { authors: 4, series: 2, annotations: 1 } })

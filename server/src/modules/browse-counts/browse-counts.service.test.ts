@@ -12,6 +12,7 @@ function makeService() {
   const annotationHubService = { countActive: vi.fn().mockResolvedValue(18000) };
   const taxonomyService = { countVisible: vi.fn().mockResolvedValue(87) };
   const articleBrowse = { countVisible: vi.fn().mockResolvedValue(34) };
+  const vocabulary = { countActive: vi.fn().mockResolvedValue(5) };
   const bookChanges = new BookChangesService();
   const service = new BrowseCountsService(
     authorsService as never,
@@ -20,12 +21,24 @@ function makeService() {
     taxonomyService as never,
     articleBrowse as never,
     bookChanges,
+    vocabulary as never,
   );
   service.onModuleInit();
-  return { service, authorsService, seriesService, annotationHubService, taxonomyService, articleBrowse, bookChanges };
+  return { vocabulary, service, authorsService, seriesService, annotationHubService, taxonomyService, articleBrowse, bookChanges };
 }
 
 describe('BrowseCountsService', () => {
+  it('isolates the vocabulary total by permission and refreshes after a device import', async () => {
+    const { service, vocabulary, bookChanges } = makeService();
+    const user = reqUser(7, [Permission.Vocabulary]);
+    expect((await service.getCounts(user)).vocabulary).toBe(5);
+    expect((await service.getCounts(reqUser())).vocabulary).toBeUndefined();
+    expect(vocabulary.countActive).toHaveBeenCalledTimes(1);
+    vocabulary.countActive.mockResolvedValueOnce(0);
+    bookChanges.notify({ userId: 7 });
+    expect((await service.getCounts(user)).vocabulary).toBe(0);
+  });
+
   it('returns the browse totals for the user', async () => {
     const { service, seriesService, annotationHubService, taxonomyService } = makeService();
 

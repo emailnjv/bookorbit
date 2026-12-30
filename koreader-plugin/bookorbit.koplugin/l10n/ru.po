@@ -5974,8 +5974,8 @@ msgstr "Подтвердить отсутствие слов?"
 msgid "Import vocabulary?"
 msgstr "Импортировать словарь?"
 
-msgid "This includes words and titles from every book and anyone sharing this reader."
-msgstr "Будут импортированы слова и названия всех книг всех пользователей этого устройства."
+msgid "This includes words from every book and anyone sharing this reader."
+msgstr "Включает слова из всех книг всех пользователей этого устройства."
 
 msgid "Include selected text and passages"
 msgstr "Включить выделенный текст и отрывки"
@@ -5985,6 +5985,15 @@ msgstr "Включить счётчики устройства"
 
 msgid "Missing words stay in BookOrbit."
 msgstr "Отсутствующие слова останутся в BookOrbit."
+
+msgid "Include vocabulary every time you use Sync now?"
+msgstr "Всегда включать словарь при нажатии «Синхронизировать»?"
+
+msgid "Include words"
+msgstr "Включить слова"
+
+msgid "Include in Sync now"
+msgstr "Включать при ручной синхронизации"
 
 msgid "Sync vocabulary"
 msgstr "Синхронизировать словарь"
@@ -6249,3 +6258,13 @@ msgstr "Неизвестно"
 
 msgid "Connect to load more words."
 msgstr "Подключитесь к сети, чтобы загрузить ещё слова."
+
+
+msgid "Include book titles"
+msgstr "Включать названия книг"
+
+msgid "Include lookup dates"
+msgstr "Включать даты поиска"
+
+msgid "Sharing limits changed. Confirm vocabulary sync again on this reader."
+msgstr "Параметры доступа изменились. Ещё раз подтвердите синхронизацию словаря на этом устройстве."

@@ -678,6 +678,7 @@ export type KoreaderPluginCapability =
   | "catalogDeviceBooks"
   | "bookStateEditTimes"
   | "vocabularySyncV1"
+  | "vocabularyPolicyV1"
   | "vocabularyWidgetsV1"
   | "catalogArticles";
 

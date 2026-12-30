@@ -13,6 +13,7 @@ const props = defineProps<{
   bookId?: number
   position: { x: number; y: number; showBelow: boolean }
   lang: string
+  vocabularyLanguage?: string
 }>()
 
 const emit = defineEmits<{
@@ -200,7 +201,7 @@ watch([loading, result, notFound, hasError], async () => {
             </div>
           </div>
         </div>
-        <SaveVocabulary :term="word" :language="lang" :book-id="bookId" />
+        <SaveVocabulary :term="word" :language="vocabularyLanguage ?? ''" :book-id="bookId" />
       </div>
     </div>
   </Teleport>

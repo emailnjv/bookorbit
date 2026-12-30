@@ -321,6 +321,10 @@ local function syncBody(page, w, avail, embedded)
         embedded and space(nil, px(12)) or false,
         MenuUI.section(w, _("Automatic"), auto),
         space(nil, px(16)),
+        MenuUI.group(w, {
+            MenuUI.row(iw, { label = _("Vocabulary"), sub = _("Sync vocabulary"), chevron = true, action = { kind = "vocabulary" } }),
+        }),
+        space(nil, px(16)),
         MenuUI.section(w, _("When positions differ"), differ),
     }
 end
@@ -997,6 +1001,8 @@ local function onAction(page, action)
         page:refresh()
     elseif kind == "status" then
         plugin:openSyncStatus(catalog)
+    elseif kind == "vocabulary" then
+        plugin:openVocabulary()
     elseif kind == "open-mode" then
         settings.catalog_auto_open = action.mode
         G_reader_settings:flush()

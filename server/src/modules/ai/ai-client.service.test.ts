@@ -90,6 +90,7 @@ function setup(
       'story-guides': { ...defaultFeatureSettings('story-guides'), enabled: options.enabled ?? true },
       'article-author': defaultFeatureSettings('article-author'),
       'vision-scan': { ...defaultFeatureSettings('vision-scan'), enabled: options.enabled ?? true },
+      vocabulary: defaultFeatureSettings('vocabulary'),
       'reading-help': { ...defaultFeatureSettings('reading-help'), enabled: options.enabled ?? true },
     },
     budget: { monthlyBudget: null, buildsPerMonth: null },

@@ -53,7 +53,7 @@ local BookOrbitSweep = require("bookorbit_sweep")
 local BookOrbitUpdater = require("bookorbit_updater")
 local BookOrbitWifiSession = require("bookorbit_wifi_session")
 
-local PLUGIN_VERSION = "2.7.5"
+local PLUGIN_VERSION = "2.7.7"
 
 local SYNC_STRATEGY = {
     PROMPT = 1,
@@ -1060,8 +1060,9 @@ function BookOrbit:requestSweep(interactive, source, opts)
                 opts.on_progress(_("Waiting for another sync"))
             end or nil,
             run = function(done)
+                local api = self:apiOpts(true)
                 local started = BookOrbitSweep.run{
-                    api = self:apiOpts(true),
+                    api = api,
                     interactive = interactive == true,
                     quiet = opts.quiet == true,
                     on_progress = opts.on_progress,
@@ -1074,6 +1075,14 @@ function BookOrbit:requestSweep(interactive, source, opts)
                         end
                         done()
                         if opts.on_done then pcall(opts.on_done, err) end
+                        if not err and interactive and source == "manual" and not opts.full_recheck then
+                            UIManager:nextTick(function()
+                                local ok = pcall(function()
+                                    require("bookorbit_vocabulary_sync").afterSweep(self, BookOrbitApi.new(api))
+                                end)
+                                if not ok then Toast.error(_("Vocabulary unavailable")) end
+                            end)
+                        end
                     end,
                 }
                 if started == false then

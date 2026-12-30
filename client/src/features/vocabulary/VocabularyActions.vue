@@ -24,6 +24,7 @@ const { selection, job, action, format, notes, context, value, error, busy, prev
             <option value="export">Export</option>
             <option value="tag">Add tag</option>
             <option value="language">Assign language</option>
+            <option value="fill">Fill missing details</option>
             <option value="match">Confirm unique title matches</option>
             <option value="archive">Archive</option>
             <option value="restore">Restore</option>
@@ -36,6 +37,14 @@ const { selection, job, action, format, notes, context, value, error, busy, prev
             maxlength="64"
             class="rounded-md border border-input bg-background p-2"
           />
+          <template v-if="action === 'fill'">
+            <select v-model="value" aria-label="Details to fill" class="rounded-md border border-input bg-background p-2">
+              <option value="">Language and definitions</option>
+              <option value="language">Language only</option>
+              <option value="definitions">Definitions only</option>
+            </select>
+            <p>{{ selection.missingLanguages }} missing languages · {{ selection.missingDefinitions }} missing definitions</p>
+          </template>
           <template v-if="action === 'export'">
             <select v-model="format" aria-label="File format" class="rounded-md border border-input bg-background p-2">
               <option v-for="f in VOCABULARY_FORMATS" :key="f" :value="f">{{ f.toUpperCase() }}</option>
@@ -48,7 +57,9 @@ const { selection, job, action, format, notes, context, value, error, busy, prev
           {{
             action === 'export'
               ? 'Unchecked fields are omitted. JSON includes every source. CSV and TSV show the first source and total count.'
-              : 'Changes apply to the previewed selection. Words edited since the preview will be skipped.'
+              : action === 'fill'
+                ? 'Queue language and definition processing for blank fields only. Older blank fields may include deliberate clears.'
+                : 'Changes apply to the previewed selection. Words edited since the preview will be skipped.'
           }}
         </p>
         <div class="flex gap-3">
@@ -60,6 +71,9 @@ const { selection, job, action, format, notes, context, value, error, busy, prev
       <div v-else class="flex flex-wrap items-center gap-3" aria-live="polite">
         <progress :value="job.processed" :max="job.total" /><span
           >{{ job.state }} · {{ job.processed }} / {{ job.total }} · {{ job.skipped }} skipped</span
+        >
+        <RouterLink v-if="action === 'fill' && job.state === 'ready'" class="text-primary" to="/settings/account/vocabulary#processing"
+          >View processing progress</RouterLink
         >
         <button v-if="job.format && job.state === 'ready'" class="text-primary" :disabled="busy" @click="download">Download {{ job.format }}</button>
         <button v-if="job.state === 'running' && error" @click="poll">Retry status</button>

@@ -95,6 +95,7 @@ function setup(apiType: AiApiType = 'openai-chat', connectionOverrides: Partial<
       'story-guides': defaultFeatureSettings('story-guides'),
       'article-author': defaultFeatureSettings('article-author'),
       'vision-scan': defaultFeatureSettings('vision-scan'),
+      vocabulary: defaultFeatureSettings('vocabulary'),
       'reading-help': defaultFeatureSettings('reading-help'),
     },
     budget: { monthlyBudget: null, buildsPerMonth: null },

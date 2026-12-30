@@ -48,16 +48,20 @@ local function inspect(db, action, ...)
     return action(db, v, title, join, ...)
 end
 
+local function count(db)
+    return assert(tonumber(db:rowexec("SELECT count(*) FROM vocabulary")))
+end
+
 local function read(db, v, title, join, cursor, limit, options)
     local function col(name, enabled)
         return v[name] and enabled and ("v." .. name) or "NULL"
     end
-    local fields = { "v.word", title, col("create_time", true), col("highlight", options.context),
+    local fields = { "v.word", options.titles == false and "NULL" or title, col("create_time", options.dates ~= false), col("highlight", options.context),
         col("prev_context", options.context), col("next_context", options.context), col("review_count", options.counters) }
     local sql = "SELECT " .. table.concat(fields, ",") .. " FROM vocabulary v" .. join
     local rows, total
     if cursor == nil then
-        total = assert(tonumber(db:rowexec("SELECT count(*) FROM vocabulary")))
+        total = count(db)
         rows = Reader.query(db, sql .. " ORDER BY " .. (v.create_time and "v.create_time DESC," or "") .. "v.word LIMIT ?", limit)
     else
         rows = Reader.query(db, sql .. " WHERE v.word > ? ORDER BY v.word LIMIT ?", cursor, limit)
@@ -86,6 +90,10 @@ end
 
 function Reader.page(cursor, limit, options)
     return Reader.inspect(read, cursor, math.min(100, limit), options)
+end
+
+function Reader.count()
+    return Reader.inspect(count)
 end
 
 function Reader.recent()

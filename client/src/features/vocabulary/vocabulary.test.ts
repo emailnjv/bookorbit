@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { api } from '@/lib/api'
+import { VOCABULARY_DEFAULTS } from '@bookorbit/types'
+import VocabularySettingsView from './VocabularySettingsView.vue'
 import SaveVocabulary from './SaveVocabulary.vue'
 import VocabularyView from './VocabularyView.vue'
 import { blankWord, toFilter, range, root } from './vocabulary'
@@ -103,4 +105,61 @@ it('keeps route filters in the list, overview, details, and export selection wit
 it('converts calendar periods to a local start and exclusive end', () => {
   expect(range('2024-02-01', 'month')).toEqual({ from: '2024-02-01', until: '2024-02-29' })
   expect(toFilter(range('2024-02-26', 'week')).until).toEqual(new Date(2024, 2, 4).toISOString())
+})
+
+it('saves vocabulary preferences separately from import policy and keeps online sources opt-in', async () => {
+  const response = {
+    settings: { ...VOCABULARY_DEFAULTS },
+    policyVersion: 0,
+    dictionaries: [{ id: 'free', name: 'Free Dictionary', scope: 'online', language: 'en', ready: true }],
+  }
+  vi.mocked(api).mockImplementation((path) =>
+    Promise.resolve(
+      Response.json(
+        String(path).endsWith('progress') ? { olderBlanks: 8, ai: { available: false, priced: false, limit: 300, requests: 0 } } : response,
+      ),
+    ),
+  )
+  const wrapper = mount(VocabularySettingsView, { global: { stubs: { RouterLink: true } } })
+  await flushPromises()
+  expect(wrapper.text()).toContain('8 older entries')
+  expect(wrapper.text()).toContain('Enable an online dictionary')
+  await wrapper.get('input[placeholder*="en or fr"]').setValue('fr')
+  await wrapper.get('li input').setValue(true)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  const body = JSON.parse(String(vi.mocked(api).mock.calls.find(([, opts]) => opts?.method === 'PUT')?.[1]?.body))
+  expect(body).toEqual({ ...VOCABULARY_DEFAULTS, defaultLanguage: 'fr', disabled: ['wiktionary'] })
+})
+it('saves an ordered primary and secondary meaning with their credits', async () => {
+  const { wrapper, click } = await view('/vocabulary?entry=a')
+  vi.mocked(api).mockImplementationOnce((path) =>
+    Promise.resolve(
+      Response.json(
+        String(path).endsWith('/lookup')
+          ? {
+              available: true,
+              meanings: [
+                { text: 'sprint', provider: 'A', primary: true },
+                { text: 'operate', provider: 'B', primary: false },
+              ],
+            }
+          : word,
+      ),
+    ),
+  )
+  await click('Look up meanings')
+  await click('Add all meanings')
+  await wrapper.findAll('input[type=radio]')[1]!.setValue(true)
+  await wrapper.get('article form').trigger('submit')
+  await flushPromises()
+  const patch = vi.mocked(api).mock.calls.find(([, opts]) => opts?.method === 'PATCH')
+  expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({
+    definition: 'operate',
+    provider: 'B',
+    meanings: [
+      { text: 'sprint', provider: 'A', primary: false },
+      { text: 'operate', provider: 'B', primary: true },
+    ],
+  })
 })

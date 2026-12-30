@@ -386,6 +386,7 @@ const {
   setKeyInterceptor,
   view: foliateView,
   bookLanguage,
+  metadataLanguage,
   isFixedLayout,
   hasMediaOverlay,
   getMediaOverlay,
@@ -1309,6 +1310,7 @@ onUnmounted(() => {
       :book-id="bookId"
       :position="dictionaryPosition"
       :lang="bookLanguage"
+      :vocabulary-language="metadataLanguage"
       @close="showDictionary = false"
     />
 

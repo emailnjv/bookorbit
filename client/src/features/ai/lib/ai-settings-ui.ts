@@ -60,6 +60,7 @@ export const FEATURE_ICONS: Record<AiFeatureId, Component> = {
   'story-guides': Network,
   'article-author': ScanLine,
   'vision-scan': ScanLine,
+  vocabulary: MessagesSquare,
   'reading-help': MessagesSquare,
 }
 

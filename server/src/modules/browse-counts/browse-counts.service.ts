@@ -1,3 +1,4 @@
+import { VocabularyService } from '../vocabulary/vocabulary.service';
 import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 
 import { Permission, type BrowseCounts } from '@bookorbit/types';
@@ -31,6 +32,7 @@ export class BrowseCountsService implements OnModuleInit, OnModuleDestroy {
     private readonly taxonomyService: TaxonomyService,
     private readonly articleBrowse: ArticleBrowse,
     private readonly bookChanges: BookChangesService,
+    private readonly vocabulary: VocabularyService,
   ) {}
 
   onModuleInit(): void {
@@ -47,16 +49,19 @@ export class BrowseCountsService implements OnModuleInit, OnModuleDestroy {
 
   async getCounts(user: RequestUser): Promise<BrowseCounts> {
     const canBrowseArticles = user.isSuperuser || user.permissions.includes(Permission.WallabagSync);
-    const key = `browse-counts:${hiddenLibrariesCacheKey(user, 'series')}:${canBrowseArticles}`;
+    const canReadVocabulary =
+      (user.isSuperuser || user.permissions.includes(Permission.Vocabulary)) && !user.permissions.includes(Permission.DemoRestricted);
+    const key = `browse-counts:${hiddenLibrariesCacheKey(user, 'series')}:${canBrowseArticles}:${canReadVocabulary}`;
     return this.cache.get(String(user.id), principalCacheKey(user, key), async () => {
-      const [authors, { books, periodicals }, annotations, genres, articles] = await Promise.all([
+      const [authors, { books, periodicals }, annotations, genres, articles, vocabulary] = await Promise.all([
         this.authorsService.countAll(user),
         this.seriesService.countByKind(user),
         this.annotationHubService.countActive(user),
         this.taxonomyService.countVisible('genre', user),
         canBrowseArticles ? this.articleBrowse.countVisible(user) : 0,
+        canReadVocabulary ? this.vocabulary.countActive(user) : undefined,
       ]);
-      return { authors, series: books + periodicals, bookSeries: books, magazines: periodicals, annotations, genres, articles };
+      return { authors, series: books + periodicals, bookSeries: books, magazines: periodicals, annotations, genres, articles, vocabulary };
     });
   }
 }

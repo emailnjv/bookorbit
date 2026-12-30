@@ -30,6 +30,9 @@ class RowDto implements VocabularySnapshot {
 export class VocabularyRunDto extends PluginDeviceDto {
   @Equals(1) schemaVersion: 1;
   @Matches(/^[\w-]{8,100}$/) runId: string;
+  @optional() @IsInt() @Min(0) @Max(2147483647) policyVersion?: number;
+  @optional() @IsBoolean() titles?: boolean;
+  @optional() @IsBoolean() dates?: boolean;
   @IsBoolean() consent: boolean;
   @IsBoolean() context: boolean;
   @IsBoolean() counters: boolean;

@@ -69,7 +69,10 @@ BookOrbit resolves favorite and archive edits separately. The latest reliable ed
 
 - With auto sync on: progress pulls on open (with conflict prompts), pushes every N page turns (debounced, skipped offline), and the whole book state (progress, highlights, status, rating, reading time) uploads from live memory on close and suspend.
 - Sync now on This book: checks BookOrbit for newer progress first, then does the same snapshot on demand.
-- Sync now in the BookOrbit menu (manual only): a full-library sweep - matches new books, then uploads reading time, highlights, statuses and progress for everything.
+- **Sync now** in the BookOrbit menu matches new books, then uploads reading time, highlights, statuses and progress. If the reader has saved words in Vocabulary Builder, choose **Include words** when prompted to import them now and on future library syncs. Make this choice on each reader. **Settings → Sync → Vocabulary** lets you change it, sync words separately or configure automatic imports.
+
+Plugin 2.7.7 checks the account's vocabulary sharing limits before starting or resuming a sync on a compatible server. Choose book titles, lookup dates, passages and review counters independently on each reader. When a restriction is lifted, confirm sharing again on that reader. To check the result, open **Vocabulary → Device imports and privacy** on the web and compare the source count and last completed sync. Definitions and duplicate review run separately on the server.
+
 - Everything is incremental and resumable: watermarks, modification-time checks and change detection mean an interrupted sync just resumes, and resends are server-side no-ops.
 - Plugin state lives in `settings/bookorbit_sync_state.lua`. Deleting it is safe: the next sync re-uploads everything and the server deduplicates.
 

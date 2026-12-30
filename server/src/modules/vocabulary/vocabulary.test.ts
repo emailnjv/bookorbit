@@ -1,3 +1,5 @@
+import { VOCABULARY_DEFAULTS } from '@bookorbit/types';
+import { VocabularySettingsDto } from './dto/vocabulary-settings.dto';
 import { VocabularySyncService } from './vocabulary-sync.service';
 import { VocabularySyncController } from './vocabulary-sync.controller';
 import { VocabularySyncDto, VocabularyStatusDto } from './dto/vocabulary.dto';
@@ -64,7 +66,10 @@ describe('Vocabulary contracts', () => {
           lists: [{ kind: 'tag', value: 'drink', seed: '2026-01-02', page: 0, notes: false }],
         },
       ],
+      [VocabularySettingsDto, VOCABULARY_DEFAULTS],
+      [VocabularyRunDto, { ...start, policyVersion: 3, titles: false, dates: true }],
       [VocabularyRunDto, start],
+      [VocabularyEditDto, { revision: 1, meanings: [{ text: 'river edge', provider: 'Fixture', primary: true }] }],
       [VocabularyBatchDto, batch],
       [VocabularyCompleteDto, finish],
       [VocabularyEditDto, { revision: 1, notes: 'hello' }],
@@ -74,6 +79,8 @@ describe('Vocabulary contracts', () => {
       await expect(parse(type, value)).resolves.toMatchObject(value);
       await expect(parse(type, { ...value, userId: 11 })).rejects.toThrow();
     }
+    await expect(parse(VocabularySettingsDto, { ...VOCABULARY_DEFAULTS, defaultLanguage: 'invalid language' })).rejects.toThrow();
+    await expect(parse(VocabularySettingsDto, { ...VOCABULARY_DEFAULTS, disabled: ['https://untrusted.example'] })).rejects.toThrow();
     await expect(parse(VocabularyQueryDto, { archived: 'false', bookId: '7' })).resolves.toMatchObject({ archived: false, bookId: 7 });
     await expect(parse(VocabularyBatchDto, { ...batch, rows: [{ word: 'x', due: 1 }] })).rejects.toThrow();
     await expect(parse(VocabularyEditDto, { revision: 1, term: null })).rejects.toThrow();
@@ -94,6 +101,12 @@ describe('Vocabulary contracts', () => {
       definition: '<x>\n"quote"',
       language: '',
       notes: 'secret',
+      provider: '',
+      revision: 1,
+      favorite: false,
+      archived: false,
+      firstSeenAt: '',
+      updatedAt: '',
       sources: [],
     } as Parameters<typeof exportRecord>[0];
     const opts = { notes: false, context: false };
@@ -257,7 +270,12 @@ it.skipIf(!url)(
       for await (const chunk of stream) body += chunk;
       expect(body).not.toContain('private');
       expect(JSON.parse(body).entries).toMatchObject([
-        { entryId: entry.id, definition: 'coffee', sources: [{ bookId: book.id, sourceTitle: 'New title' }] },
+        {
+          entryId: entry.id,
+          definition: 'coffee',
+          meanings: [{ text: 'coffee', primary: true }],
+          sources: [{ bookId: book.id, sourceTitle: 'New title' }],
+        },
       ]);
       visible = [];
       expect((await read.status(user, { ids })).entries[0].state).toBe('unavailable');

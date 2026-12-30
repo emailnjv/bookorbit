@@ -17,6 +17,9 @@ export function useVocabularyJobs(scope: () => VocabularyFilter, done: () => voi
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false,
     requestId = ''
+  watch(action, () => {
+    value.value = ''
+  })
   watch(scope, () => {
     if (!job.value) selection.value = undefined
   })

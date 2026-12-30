@@ -140,6 +140,40 @@ plugin:requestLifecycleOutboxDrain("manual", true)
 assertEqual(#requests, 3, "a library sync and a drain wait through the Wi-Fi session")
 assertEqual(table.concat({ tostring(requests[1]), tostring(requests[2]), tostring(requests[3]) }, " "), "true false true", "by hand or not")
 
+-- Only a completed manual library sync offers vocabulary. Keep the account
+-- that actually started the sweep even if the plugin changes login meanwhile.
+plugin = newPlugin()
+local completed, imports = nil, 0
+local api = { username = "reader" }
+plugin.isLoggedIn = function() return true end
+plugin.apiOpts = function() return api end
+plugin.requestUpdateCheck = function() end
+plugin.requestLifecycleOutboxDrain = function() end
+plugin.syncArticles = function() end
+package.loaded.bookorbit_api.new = function(options) return options end
+package.loaded.bookorbit_sweep.run = function(opts) completed = opts.on_finish; return true end
+package.loaded.bookorbit_vocabulary_sync = { afterSweep = function(owner, client)
+    assertEqual(owner, plugin, "the same plugin handles the import")
+    assertEqual(client.username, "reader", "the original sweep account is retained")
+    imports = imports + 1
+end }
+plugin:onBookOrbitSyncNow()
+assertEqual(imports, 0, "no vocabulary work before connection")
+connect()
+assertEqual(imports, 0, "wait for the library sync")
+api = { username = "different" }
+completed()
+assertEqual(imports, 1, "Sync now includes vocabulary after syncing books")
+for _, err in ipairs({ "cancelled", "network", "auth", "server" }) do
+    plugin:startSweep()
+    completed(err)
+end
+plugin:requestSweep(true, "recheck", { full_recheck = true })
+completed()
+plugin:requestSweep(false, "auto")
+completed()
+assertEqual(imports, 1, "failed, stopped, recheck and automatic sweeps do not prompt")
+
 -- The open book's match comes back through the queue, with its options.
 plugin = newPlugin()
 local matches, pulls = 0, 0

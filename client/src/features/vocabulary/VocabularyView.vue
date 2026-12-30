@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpenText, Plus, Star } from '@lucide/vue'
+import { BookOpenText, Plus, Star, Settings } from '@lucide/vue'
 import VocabularyDevices from './VocabularyDevices.vue'
 import VocabularyActions from './VocabularyActions.vue'
 import VocabularyEntry from './VocabularyEntry.vue'
@@ -47,6 +47,13 @@ const {
         <div class="flex items-center gap-2">
           <BookOpenText class="size-5 text-primary" />
           <h1 class="text-xl font-semibold">Vocabulary</h1>
+          <RouterLink
+            to="/settings/account/vocabulary"
+            aria-label="Vocabulary settings"
+            title="Vocabulary settings"
+            class="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            ><Settings class="size-4"
+          /></RouterLink>
         </div>
         <nav v-if="info?.toolsEnabled" aria-label="Vocabulary" class="flex gap-1 rounded-lg bg-muted p-1 text-sm">
           <button class="rounded-md px-3 py-1.5" :class="!overview ? 'bg-card shadow-sm' : ''" @click="collection">Collection</button>

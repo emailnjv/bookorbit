@@ -1,19 +1,19 @@
 {
-  "totalRoutes": 936,
+  "totalRoutes": 947,
   "byPermission": {
     "(none)": 313,
     "Permission.ManageMetadataConfig": 55,
     "Permission.EmailSend": 34,
     "Permission.LibraryEditMetadata": 99,
     "Permission.BookDockAccess": 19,
-    "Permission.ManageAppSettings": 105,
+    "Permission.ManageAppSettings": 107,
     "Permission.ManageLibraries": 41,
     "Permission.ManageUsers": 23,
     "Permission.ManageEmail": 8,
     "Permission.KoboSync": 13,
     "Permission.NotificationAccess": 19,
-    "Permission.DemoRestricted": 57,
-    "Permission.KoreaderSync": 15,
+    "Permission.DemoRestricted": 67,
+    "Permission.KoreaderSync": 16,
     "Permission.OpdsAccess": 4,
     "Permission.ViewAuditLog": 4,
     "Permission.ViewUserActivity": 6,
@@ -34,7 +34,7 @@
     "Permission.LibraryGenerateStoryGuide": 14,
     "Permission.DiscoverExternal": 19,
     "Permission.WallabagSync": 28,
-    "Permission.Vocabulary": 24
+    "Permission.Vocabulary": 35
   },
   "byLibraryAccess": {
     "'viewer'": 6,

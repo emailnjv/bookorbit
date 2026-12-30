@@ -5,7 +5,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: bookorbit.koplugin\n"
 "Report-Msgid-Bugs-To: https://github.com/bookorbit/bookorbit/issues\n"
-"POT-Creation-Date: 2026-12-29 10:33+0000\n"
+"POT-Creation-Date: 2026-12-30 00:36+0000\n"
 "Language: \n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -747,7 +747,8 @@ msgid "Saved words on this reader"
 msgstr ""
 
 #: bookorbit_board_edit.lua bookorbit_catalog_board.lua bookorbit_main_menu.lua
-#: bookorbit_vocabulary_actions.lua bookorbit_vocabulary_sync.lua
+#: bookorbit_settings_page.lua bookorbit_vocabulary_actions.lua
+#: bookorbit_vocabulary_sync.lua
 msgid "Vocabulary"
 msgstr ""
 
@@ -4801,12 +4802,12 @@ msgstr ""
 msgid "Not reachable"
 msgstr ""
 
-#: bookorbit_main_menu.lua bookorbit_vocabulary_reader.lua
-msgid "Vocabulary unavailable"
-msgstr ""
-
 #: bookorbit_main_menu.lua bookorbit_menu_sheet.lua bookorbit_settings_page.lua
 msgid "Settings"
+msgstr ""
+
+#: bookorbit_main_menu.lua bookorbit_vocabulary_reader.lua main.lua
+msgid "Vocabulary unavailable"
 msgstr ""
 
 #: bookorbit_main_menu.lua
@@ -5265,6 +5266,10 @@ msgstr ""
 
 #: bookorbit_settings_page.lua
 msgid "BookOrbit is further behind"
+msgstr ""
+
+#: bookorbit_settings_page.lua bookorbit_vocabulary_sync.lua
+msgid "Sync vocabulary"
 msgstr ""
 
 #: bookorbit_settings_page.lua
@@ -6362,6 +6367,10 @@ msgid "Update the BookOrbit server to sync vocabulary."
 msgstr ""
 
 #: bookorbit_vocabulary_sync.lua
+msgid "Sharing limits changed. Confirm vocabulary sync again on this reader."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
 msgid "Check your login and Vocabulary permission."
 msgstr ""
 
@@ -6398,7 +6407,19 @@ msgid "Import vocabulary?"
 msgstr ""
 
 #: bookorbit_vocabulary_sync.lua
-msgid "This includes words and titles from every book and anyone sharing this reader."
+msgid "Include vocabulary every time you use Sync now?"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "This includes words from every book and anyone sharing this reader."
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Include book titles"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Include lookup dates"
 msgstr ""
 
 #: bookorbit_vocabulary_sync.lua
@@ -6414,7 +6435,11 @@ msgid "Missing words stay in BookOrbit."
 msgstr ""
 
 #: bookorbit_vocabulary_sync.lua
-msgid "Sync vocabulary"
+msgid "Include words"
+msgstr ""
+
+#: bookorbit_vocabulary_sync.lua
+msgid "Include in Sync now"
 msgstr ""
 
 #: bookorbit_vocabulary_sync.lua

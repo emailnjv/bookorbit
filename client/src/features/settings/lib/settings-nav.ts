@@ -108,6 +108,14 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         keywords: 'password email avatar username sessions sign out security',
       },
       {
+        id: 'vocabulary',
+        routeName: 'settings-account-vocabulary',
+        labelKey: 'components.sidebar.vocabulary',
+        icon: BookOpen,
+        keywords: 'words dictionary language definition koreader sync',
+        isVisible: (ctx) => !ctx.isDemoRestricted && anyPermission(Permission.Vocabulary)(ctx),
+      },
+      {
         id: 'appearance',
         routeName: 'settings-appearance-theme',
         labelKey: 'settings.common.nav.display',
@@ -605,6 +613,14 @@ export const SETTINGS_NAV: readonly SettingsNavGroup[] = [
         icon: PanelBottom,
         keywords: 'dock drop folder upload import incoming inbox metadata fetch auto finalize file',
         isVisible: anyPermission(Permission.ManageBookDock),
+      },
+      {
+        id: 'shared-dictionaries',
+        routeName: 'settings-admin-dictionaries',
+        labelKey: 'settings.nav.sharedDictionaries',
+        icon: BookMarked,
+        keywords: 'vocabulary dictionary shared stardict',
+        isVisible: (ctx) => !ctx.isDemoRestricted && anyPermission(Permission.Vocabulary)(ctx) && anyPermission(Permission.ManageAppSettings)(ctx),
       },
       {
         id: 'server-fonts',

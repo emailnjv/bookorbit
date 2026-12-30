@@ -46,6 +46,7 @@ export type SidebarIconGroupId = (typeof SIDEBAR_ICON_GROUP_IDS)[number];
 
 /** Totals behind the sidebar Browse badges, served as one cached payload so the shell needs a single request. */
 export interface BrowseCounts {
+  vocabulary?: number;
   authors: number;
   /** Every series, magazines included. */
   series: number;

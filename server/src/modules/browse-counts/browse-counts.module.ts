@@ -1,3 +1,4 @@
+import { VocabularyModule } from '../vocabulary/vocabulary.module';
 import { Module } from '@nestjs/common';
 
 import { AnnotationModule } from '../annotation/annotation.module';
@@ -9,7 +10,7 @@ import { BrowseCountsController } from './browse-counts.controller';
 import { BrowseCountsService } from './browse-counts.service';
 
 @Module({
-  imports: [AuthorsModule, SeriesModule, AnnotationModule, TaxonomyModule, WallabagModule],
+  imports: [AuthorsModule, SeriesModule, AnnotationModule, TaxonomyModule, WallabagModule, VocabularyModule],
   controllers: [BrowseCountsController],
   providers: [BrowseCountsService],
   exports: [BrowseCountsService],

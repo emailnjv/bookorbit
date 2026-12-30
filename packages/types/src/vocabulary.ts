@@ -8,6 +8,7 @@ export interface VocabularySnapshot {
   counter?: number;
 }
 export interface VocabularyBook {
+  language?: string | null;
   bookId: number;
   title: string;
   author: string | null;
@@ -34,6 +35,12 @@ export interface VocabularySource {
   candidates?: VocabularyBook[];
 }
 export interface VocabularyEntry {
+  meanings?: VocabularyMeaning[];
+  proposal?: VocabularyProposal | null;
+  languageOrigin?: string;
+  definitionOrigin?: string;
+  primaryOrigin?: string;
+
   id: string;
   term: string;
   language: string;
@@ -49,6 +56,7 @@ export interface VocabularyEntry {
   sources: VocabularySource[];
 }
 export interface VocabularyWrite {
+  meanings?: VocabularyMeaning[];
   term: string;
   language: string;
   definition: string;
@@ -64,8 +72,12 @@ export interface VocabularyEdit extends Partial<VocabularyWrite> {
   bookId?: number;
   reject?: boolean;
   targetId?: string;
+  targetRevision?: number;
+  ignoreDuplicate?: string;
+  decision?: "accept" | "dismiss";
 }
 export const VOCABULARY_ISSUES = [
+  "review",
   "undefined",
   "unmatched",
   "unknown",
@@ -101,6 +113,9 @@ export interface VocabularyQuery extends VocabularyFilter {
 export interface VocabularyImportStart {
   schemaVersion: 1;
   runId: string;
+  titles?: boolean;
+  dates?: boolean;
+  policyVersion?: number;
   consent: boolean;
   context: boolean;
   counters: boolean;
@@ -169,6 +184,8 @@ export interface VocabularySelection {
   id: string;
   total: number;
   sample: string[];
+  missingLanguages?: number;
+  missingDefinitions?: number;
   expiresAt: string;
 }
 export interface VocabularyJob {
@@ -182,7 +199,7 @@ export interface VocabularyJob {
 }
 export interface VocabularyBulk {
   selectionId: string;
-  action: "tag" | "language" | "archive" | "restore" | "match";
+  action: "tag" | "language" | "archive" | "restore" | "match" | "fill";
   value?: string;
   requestId: string;
 }
@@ -275,4 +292,74 @@ export interface VocabularyDaySummary {
   day: string;
   timezone: string;
   count: number;
+}
+
+export interface VocabularyMeaning {
+  text: string;
+  provider: string;
+  primary: boolean;
+  partOfSpeech?: string;
+}
+export interface VocabularyProposal {
+  conflict?: string;
+  meanings?: VocabularyMeaning[];
+  language?: string;
+}
+export interface VocabularySettings {
+  defaultLanguage: string;
+  titles: boolean;
+  dates: boolean;
+  context: boolean;
+  counters: boolean;
+  strategy: "all-context" | "all" | "first" | "context" | "review" | "off";
+  fallback: "all" | "first" | "review" | "blank";
+  combination: "local" | "first" | "merge";
+  order: string[];
+  disabled: string[];
+  autoExisting: boolean;
+  refresh: "auto" | "missing" | "review";
+  duplicates: "review" | "separate" | "link";
+  aiPassages: boolean;
+  resume: boolean;
+  maxRequests: number;
+  maxDollars: number;
+}
+export const VOCABULARY_DEFAULTS: VocabularySettings = {
+  defaultLanguage: "",
+  titles: true,
+  dates: true,
+  context: true,
+  counters: true,
+  strategy: "all-context",
+  fallback: "all",
+  combination: "local",
+  order: [],
+  disabled: ["free", "wiktionary"],
+  autoExisting: false,
+  refresh: "auto",
+  duplicates: "review",
+  aiPassages: false,
+  resume: true,
+  maxRequests: 300,
+  maxDollars: 1,
+};
+export interface VocabularyDictionary {
+  id: string;
+  name: string;
+  language: string;
+  scope: "personal" | "shared" | "online";
+  words: number;
+  version: string;
+  ready: boolean;
+  error?: string | null;
+}
+export interface VocabularyProgress {
+  olderBlanks: number;
+  queued: number;
+  pending: number;
+  failed: number;
+  review: number;
+  processed: number;
+  canceled: number;
+  ai: { available: boolean; priced: boolean; requests: number; dollars: number; budget: number; limit: number; reset: string };
 }
