@@ -163,3 +163,24 @@ it('saves an ordered primary and secondary meaning with their credits', async ()
     ],
   })
 })
+
+it('shows a dictionary notice beside usable results without a failure alert', async () => {
+  const { wrapper, click } = await view()
+  await click('running')
+  vi.mocked(api).mockResolvedValueOnce(
+    Response.json({
+      available: true,
+      failed: false,
+      notices: [{ source: 'Free Dictionary API', reason: 'blocked', snapshot: true }],
+      meanings: [{ text: 'Moving quickly', provider: 'Wiktionary', primary: true }],
+    }),
+  )
+  await click('Look up meanings')
+  const article = wrapper.get('article')
+  expect(article.get('[role="status"]').text()).toContain('Free Dictionary API')
+  expect(article.text()).toContain('local copy')
+  expect(article.text()).toContain('Moving quickly')
+  expect(article.find('[role="alert"]').exists()).toBe(false)
+  await article.get('input').setValue('jump')
+  expect(article.text()).not.toContain('Free Dictionary API')
+})

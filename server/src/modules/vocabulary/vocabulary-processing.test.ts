@@ -24,7 +24,8 @@ import { VocabularyRepository } from './vocabulary.repository';
 import { VocabularyJobs } from './vocabulary-jobs.service';
 import { VocabularyService } from './vocabulary.service';
 import { VocabularyAiService, nextReset } from './vocabulary-ai.service';
-import { VocabularyDictionaryService, onlineMeanings } from './vocabulary-dictionary.service';
+import { onlineMeanings } from './online-dictionaries';
+import { VocabularyDictionaryService } from './vocabulary-dictionary.service';
 import { VocabularyImportService } from './vocabulary-import.service';
 import { VocabularyProcessingService, selectMeanings } from './vocabulary-processing.service';
 import { VocabularySettingsController } from './vocabulary-settings.controller';
@@ -143,7 +144,7 @@ it.skipIf(!url)(
       service = mod.get(VocabularyService),
       sync = mod.get(VocabularyImportService),
       work = mod.get(VocabularyProcessingService);
-    const fetch = vi.fn().mockRejectedValue(new Error('Unexpected online lookup'));
+    const fetch = vi.fn<(url: string) => Promise<Response>>().mockRejectedValue(new Error('Unexpected online lookup'));
     vi.stubGlobal('fetch', fetch);
     const prefs = { ...defaults, defaultLanguage: 'en' };
     let shared = '';
@@ -280,6 +281,25 @@ it.skipIf(!url)(
       await service.purge(user, 'a', false);
       expect((await service.detail(user, legacy.id)).notes).toBe('keep');
       await expect(service.detail(user, tea.id)).rejects.toThrow();
+
+      await settings.save(user, { ...prefs, disabled: [] });
+      choose.mockResolvedValue({ index: -1, waiting: false });
+      fetch.mockImplementation((url: string) =>
+        Promise.resolve(
+          url.includes('dictionaryapi.dev')
+            ? new Response(null, { status: 403 })
+            : Response.json({ en: [{ definitions: [{ definition: 'A marine animal' }] }] }),
+        ),
+      );
+      await send('fourth', ['dolphin']);
+      await work.processNext(user.id);
+      const dolphin = (await service.list(user, { deviceId: 'fourth' })).items[0];
+      expect(dolphin.definition).toBe('A marine animal');
+      const [stored] = await db.select().from(schema.vocabularyEntries).where(eq(schema.vocabularyEntries.id, dolphin.id));
+      expect(stored.work).toBe('done');
+      expect(stored.inputKey).toBeTruthy();
+      expect(await settings.progress(user)).toMatchObject({ failed: 0, notices: [{ source: 'Free Dictionary API', reason: 'blocked' }] });
+      expect((await settings.progress(other)).notices).toEqual([]);
     } finally {
       if (shared) await settings.removeShared(admin, shared);
       await db.delete(schema.users).where(

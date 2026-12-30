@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DictionaryNotice from './DictionaryNotice.vue'
 import { ArrowLeft, ArrowUp, ArrowDown, Trash2, BookOpenText } from '@lucide/vue'
 import { useVocabularySettings } from './composables/useVocabularySettings'
 const props = defineProps<{ manageShared?: boolean }>()
@@ -220,6 +221,7 @@ const {
             <h2>Processing</h2>
             <button type="button" class="text-primary" @click="refresh">Refresh</button>
           </div>
+          <DictionaryNotice :notices="progress?.notices" />
           <template v-if="progress">
             <div class="flex flex-wrap gap-3">
               <span>{{ progress.queued }} queued</span><span>{{ progress.processed }} processed</span

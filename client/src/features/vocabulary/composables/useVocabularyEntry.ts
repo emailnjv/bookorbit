@@ -1,5 +1,13 @@
 import { onMounted, reactive, ref, watch } from 'vue'
-import type { VocabularyMeaning, VocabularyEntry, VocabularySource, VocabularyBook, VocabularyEdit } from '@bookorbit/types'
+import type {
+  VocabularyDictionaryNotice,
+  VocabularyLookup,
+  VocabularyMeaning,
+  VocabularyEntry,
+  VocabularySource,
+  VocabularyBook,
+  VocabularyEdit,
+} from '@bookorbit/types'
 import { request, blankWord, params } from '../vocabulary'
 export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) => void) {
   const entry = ref<VocabularyEntry>()
@@ -12,6 +20,7 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
     loading = ref(id !== 'new'),
     looking = ref(false)
   const senses = ref<VocabularyMeaning[]>()
+  const notices = ref<VocabularyDictionaryNotice[]>([])
   const needsSetup = ref(false)
   const meanings = ref<VocabularyMeaning[]>([{ text: '', provider: '', primary: true }])
   const results = ref<VocabularyBook[]>([]),
@@ -36,6 +45,8 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
   watch(
     () => [draft.term, draft.language],
     () => {
+      notices.value = []
+      needsSetup.value = false
       senses.value = undefined
     },
   )
@@ -66,6 +77,8 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
         : await request<VocabularyEntry>('', 'POST', data)
       if (value.id === id) fill(value)
       choosing.value = ''
+      notices.value = []
+      needsSetup.value = false
       senses.value = undefined
       saved(value)
     } catch (e) {
@@ -119,16 +132,20 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
     }
     const { term, language } = draft
     looking.value = true
+    senses.value = undefined
+    notices.value = []
+    needsSetup.value = false
     error.value = ''
     try {
-      const result = await request<{ meanings: VocabularyMeaning[]; failed: boolean; available: boolean }>('/settings/lookup', 'POST', {
+      const result = await request<VocabularyLookup>('/settings/lookup', 'POST', {
         term,
         language,
       })
       if (term === draft.term && language === draft.language) {
         senses.value = result.meanings
         needsSetup.value = !result.available
-        if (result.failed) error.value = 'One or more dictionaries could not be reached.'
+        notices.value = result.notices ?? []
+        if (result.failed && !result.meanings.length) error.value = 'Dictionary lookup could not finish. Try again later.'
       }
     } catch (e) {
       error.value = String(e)
@@ -189,6 +206,7 @@ export function useVocabularyEntry(id: string, saved: (entry: VocabularyEntry) =
     looking,
     error,
     senses,
+    notices,
     results,
     duplicates,
     choosing,

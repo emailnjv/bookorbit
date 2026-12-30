@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DictionaryNotice from './DictionaryNotice.vue'
 import { BookOpenText, Plus, Star, Settings } from '@lucide/vue'
 import VocabularyDevices from './VocabularyDevices.vue'
 import VocabularyActions from './VocabularyActions.vue'
@@ -63,6 +64,7 @@ const {
           <Plus class="size-4" />Add word
         </button>
       </header>
+      <DictionaryNotice v-if="!entryId" :notices="info?.notices" />
       <form class="space-y-3 rounded-xl border border-border bg-card p-3 text-sm" @submit.prevent="apply">
         <div class="flex flex-wrap items-center gap-2">
           <input

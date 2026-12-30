@@ -7,6 +7,7 @@ import { RequirePermission } from '../../common/decorators/require-permission.de
 import { ForbidPermission } from '../../common/decorators/forbid-permission.decorator';
 import { InteractiveOnly } from '../../common/decorators/api-key-policy.decorator';
 import type { RequestUser } from '../../common/types/request-user';
+import { VocabularyDictionaryService } from './vocabulary-dictionary.service';
 import { VocabularyService } from './vocabulary.service';
 import { VocabularyJobs } from './vocabulary-jobs.service';
 import {
@@ -29,12 +30,14 @@ export class VocabularyController {
   constructor(
     private readonly service: VocabularyService,
     private readonly jobs: VocabularyJobs,
+    private readonly dictionaries: VocabularyDictionaryService,
   ) {}
   @Get() async list(@CurrentUser() user: RequestUser, @Query() query: VocabularyQueryDto) {
     return this.service.list(user, query);
   }
   @Get('info') async info(@CurrentUser() user: RequestUser, @Query() query: VocabularyQueryDto) {
-    return this.service.info(user, query);
+    const info = await this.service.info(user, query);
+    return { ...info, notices: await this.dictionaries.noticesFor(user.id) };
   }
   @Get('stats') async stats(@CurrentUser() user: RequestUser, @Query() query: VocabularyQueryDto) {
     return this.service.stats(user, query);

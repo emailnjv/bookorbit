@@ -149,7 +149,20 @@ export interface VocabularyGroup {
   label: string;
   count: number;
 }
+export interface VocabularyDictionaryNotice {
+  source: string;
+  reason: "blocked" | "limited" | "unavailable" | "index";
+  retryAt?: string;
+  snapshot?: boolean;
+}
+export interface VocabularyLookup {
+  meanings: VocabularyMeaning[];
+  failed: boolean;
+  available: boolean;
+  notices: VocabularyDictionaryNotice[];
+}
 export interface VocabularyInfo {
+  notices?: VocabularyDictionaryNotice[];
   toolsEnabled: boolean;
   total: number;
   devices: VocabularyOverview["devices"];
@@ -354,6 +367,7 @@ export interface VocabularyDictionary {
   error?: string | null;
 }
 export interface VocabularyProgress {
+  notices?: VocabularyDictionaryNotice[];
   olderBlanks: number;
   queued: number;
   pending: number;

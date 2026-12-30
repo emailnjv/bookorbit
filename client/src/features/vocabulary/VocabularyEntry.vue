@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DictionaryNotice from './DictionaryNotice.vue'
 import type { VocabularyEntry, VocabularyOverview } from '@bookorbit/types'
 import { useVocabularyEntry } from './composables/useVocabularyEntry'
 import { dateLabel } from './vocabulary'
@@ -19,6 +20,7 @@ const {
   looking,
   error,
   senses,
+  notices,
   results,
   duplicates,
   choosing,
@@ -115,6 +117,7 @@ const {
         {{ looking ? 'Looking up...' : 'Look up meanings' }}
       </button>
       <p class="text-xs text-muted-foreground">Enabled online dictionaries can receive this word.</p>
+      <DictionaryNotice :notices="notices" :count="senses?.length" />
       <RouterLink v-if="needsSetup" class="block text-primary" to="/settings/account/vocabulary#dictionaries"
         >Set up a dictionary for this language</RouterLink
       >

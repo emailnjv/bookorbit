@@ -9,7 +9,7 @@ import { Test } from '@nestjs/testing';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { eq, inArray } from 'drizzle-orm';
 import { Pool } from 'pg';
-import { it, expect, describe } from 'vitest';
+import { it, expect, describe, vi } from 'vitest';
 import { Permission, type VocabularyJob } from '@bookorbit/types';
 import { appConfig } from '../../config/config';
 import { DB } from '../../db';
@@ -22,6 +22,7 @@ import { VocabularyImportService } from './vocabulary-import.service';
 import { VocabularyJobs } from './vocabulary-jobs.service';
 import { VocabularyService } from './vocabulary.service';
 import { VocabularyRepository } from './vocabulary.repository';
+import { VocabularyDictionaryService } from './vocabulary-dictionary.service';
 import { VocabularyController } from './vocabulary.controller';
 import { VocabularyEditDto, VocabularyQueryDto, SelectionDto, ExportDto } from './dto/vocabulary.dto';
 import { exportRecord } from './vocabulary-export';
@@ -140,6 +141,7 @@ it.skipIf(!url)(
         VocabularyWidgetsService,
         VocabularyRepository,
         VocabularyJobs,
+        { provide: VocabularyDictionaryService, useValue: { noticesFor: vi.fn().mockResolvedValue([]) } },
         { provide: DB, useValue: db },
         { provide: appConfig.KEY, useValue: { vocabularyTools: true } },
         { provide: LibraryScopeService, useValue: { visibleIds: () => visible } },

@@ -73,8 +73,9 @@ export class VocabularyProcessingService {
       })
       .from(e)
       .where(this.repo.where(a, {}));
-    const { summary } = await this.ai.status(user.id, await preferences(this.repo.db, user.id));
-    return { ...counts, ai: summary };
+    const settings = await preferences(this.repo.db, user.id);
+    const { summary } = await this.ai.status(user.id, settings);
+    return { ...counts, ai: summary, notices: await this.dictionaries.noticesFor(user.id, settings) };
   }
   async action(user: RequestUser, action: VocabularyActionDto['action']) {
     const a = await this.repo.access(user);

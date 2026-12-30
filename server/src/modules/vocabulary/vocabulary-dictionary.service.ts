@@ -1,20 +1,28 @@
 import { Cron } from '@nestjs/schedule';
-import { Injectable, Inject, ForbiddenException, BadRequestException, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, Inject, ForbiddenException, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import { and, eq, isNull, or, sql, inArray } from 'drizzle-orm';
 import { mkdir, rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { FastifyRequest } from 'fastify';
-import { Permission, type VocabularyDictionary, type VocabularyMeaning, type VocabularySettings } from '@bookorbit/types';
+import {
+  Permission,
+  type VocabularyLookup,
+  type VocabularyDictionaryNotice,
+  type VocabularyDictionary,
+  type VocabularyMeaning,
+  type VocabularySettings,
+} from '@bookorbit/types';
 import type { RequestUser } from '../../common/types/request-user';
 import { storageConfig } from '../../config/config';
 import { userPreferences as prefs, vocabularyDictionaries as d, vocabularyHeadwords as h } from '../../db/schema';
 import { VocabularyRepository } from './vocabulary.repository';
 import { AuthService } from '../auth/auth.service';
-import { queueExisting } from './vocabulary-settings';
+import { preferences, queueExisting } from './vocabulary-settings';
 import { vocabularyKey } from './vocabulary.utils';
-import { dictionaryRows, synonymRows, receiveDictionary, plain } from './stardict';
+import { dictionaryRows, synonymRows, receiveDictionary } from './stardict';
+import { OnlineDictionaries } from './online-dictionaries';
 import { mirror } from './vocabulary-meanings';
 
 const remote: VocabularyDictionary[] = [
@@ -22,65 +30,21 @@ const remote: VocabularyDictionary[] = [
   { id: 'wiktionary', scope: 'online', name: 'Wiktionary', language: '*', words: 0, version: '1', ready: true },
 ];
 const visible = (uid: number) => or(eq(d.userId, uid), isNull(d.userId));
-const objects = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((i) => i && typeof i === 'object') : []);
-export async function onlineMeanings(id: string, word: string, language: string) {
-  const free = id === 'free';
-  const url =
-    (free ? 'https://api.dictionaryapi.dev/api/v2/entries/en/' : 'https://en.wiktionary.org/api/rest_v1/page/definition/') + encodeURIComponent(word);
-  const res = await fetch(url, {
-    redirect: 'error',
-    signal: AbortSignal.timeout(7000),
-    headers: { 'User-Agent': 'BookOrbit vocabulary lookup (https://github.com/emailnjv/bookorbit)' },
-  });
-  if (res.status === 404) return [];
-  if (!res.ok || !res.body) throw new ServiceUnavailableException('Dictionary unavailable');
-  const chunks: Buffer[] = [];
-  let bytes = 0;
-  for await (const chunk of res.body) {
-    if ((bytes += chunk.length) > 2_000_000) throw new BadRequestException('Oversize dictionary response');
-    chunks.push(Buffer.from(chunk));
-  }
-  const data: unknown = JSON.parse(Buffer.concat(chunks).toString());
-  const wiki = 'https://en.wiktionary.org/wiki/';
-  const license = free ? '3.0' : '4.0';
-  const provider =
-    (free ? 'Free Dictionary API via ' : '') +
-    'Wiktionary contributors, ' +
-    wiki +
-    encodeURIComponent(word) +
-    ' · CC BY-SA ' +
-    license +
-    ' https://creativecommons.org/licenses/by-sa/' +
-    license +
-    '/';
-  const sections = free
-    ? objects(data).flatMap((entry) => {
-        if (
-          (entry.license as { name?: string })?.name !== 'CC BY-SA 3.0' ||
-          !Array.isArray(entry.sourceUrls) ||
-          !entry.sourceUrls.includes(wiki + word)
-        )
-          return [];
-        return objects(entry.meanings);
-      })
-    : objects((data as Record<string, unknown>)?.[language]);
-  return sections.flatMap((section) =>
-    objects(section.definitions).flatMap((def) => {
-      if (typeof def.definition !== 'string') return [];
-      const text = free ? def.definition.trim() : plain(def.definition);
-      const partOfSpeech = typeof section.partOfSpeech === 'string' ? section.partOfSpeech.slice(0, 120) : '';
-      return text && text.length <= 5000 ? [{ text, provider, partOfSpeech }] : [];
-    }),
-  );
-}
 @Injectable()
 export class VocabularyDictionaryService {
+  private readonly online: OnlineDictionaries;
   private readonly log = new Logger(VocabularyDictionaryService.name);
   constructor(
     private readonly repo: VocabularyRepository,
     private readonly auth: AuthService,
     @Inject(storageConfig.KEY) private readonly storage: ConfigType<typeof storageConfig>,
-  ) {}
+  ) {
+    this.online = new OnlineDictionaries(storage.appDataPath);
+  }
+  async noticesFor(uid: number, settings?: VocabularySettings) {
+    if (!this.online.hasIssues()) return [];
+    return this.online.notices(settings ?? (await preferences(this.repo.db, uid)));
+  }
   async list(userId: number): Promise<VocabularyDictionary[]> {
     const locals = await this.repo.db.select().from(d).where(visible(userId)).orderBy(d.createdAt, d.id).limit(126);
     return [
@@ -277,29 +241,28 @@ export class VocabularyDictionaryService {
     all: VocabularyDictionary[],
     authorized?: () => Promise<boolean>,
     localResults?: Map<string, string[]>,
-  ) {
+  ): Promise<VocabularyLookup> {
     const lang = language.toLowerCase().split('-')[0],
       word = vocabularyKey(term);
-    if (!lang || !word || word === '.' || word === '..') return { meanings: [], failed: false, available: false };
+    if (!lang || !word || word === '.' || word === '..') return { meanings: [], failed: false, available: false, notices: [] };
     const enabled = this.enabled(settings, all, lang);
     if (settings.combination === 'local') enabled.sort((a, b) => Number(a.scope === 'online') - Number(b.scope === 'online'));
     const localData = localResults ?? (await this.localResults(uid, [term], enabled));
     const results = new Map<string, VocabularyMeaning>();
-    const brokenLocal = all.some((d) => d.error && !settings.disabled.includes(d.id) && d.language.split('-')[0] === lang);
-    let failed = brokenLocal,
-      local = false;
+    const notices: VocabularyDictionaryNotice[] = all
+      .filter((d) => d.error && !settings.disabled.includes(d.id) && d.language.split('-')[0] === lang)
+      .map((d) => ({ source: d.name, reason: 'index' }));
+    const brokenLocal = notices.length > 0;
+    let local = false;
     for (const source of enabled) {
       if (settings.combination === 'first' && results.size) break;
       if (settings.combination === 'local' && (local || brokenLocal) && source.scope === 'online') break;
       let rows: { text: string; provider: string; partOfSpeech?: string }[];
       if (source.scope === 'online') {
         if (authorized && !(await authorized())) throw new ForbiddenException('Lookup canceled');
-        try {
-          rows = await onlineMeanings(source.id, word, lang);
-        } catch {
-          failed = true;
-          continue;
-        }
+        const result = await this.online.lookup(source, word, lang);
+        if (result.notice) notices.push(result.notice);
+        rows = result.rows;
       } else {
         rows = (localData.get(source.id + ':' + word) ?? []).map((text) => ({ text, provider: source.name + ' · StarDict ' + source.version }));
         if (rows.length) local = true;
@@ -314,6 +277,6 @@ export class VocabularyDictionaryService {
       }
     }
     const { meanings } = mirror([...results.values()]);
-    return { meanings, failed, available: enabled.length > 0 };
+    return { meanings, failed: !meanings.length && notices.length > 0, available: enabled.length > 0 || brokenLocal, notices };
   }
 }
