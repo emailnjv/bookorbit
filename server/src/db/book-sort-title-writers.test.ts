@@ -15,6 +15,7 @@ const REFRESHES_SORT_TEXT = [
   'modules/entity-manager/strategies/inline-entity.strategy.ts',
   'modules/metadata/metadata.service.ts',
   'modules/migration/executor/migration-import.repository.ts',
+  'modules/articles/article-import.repository.ts',
   'modules/wallabag/wallabag.repository.ts',
 ] as const;
 

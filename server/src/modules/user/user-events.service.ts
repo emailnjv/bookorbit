@@ -13,6 +13,7 @@ import { EventEmitter } from 'events';
  * must not be able to stop an account being deleted, so the emitter logs and continues. What it
  * waits on is bounded by the listener: the download clients it talks to answer or time out.
  */
+export const USER_DELETED = 'user.deleted';
 export const USER_DELETING = 'user.deleting';
 
 export interface UserDeletingEvent {

@@ -1,4 +1,4 @@
-import { ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Inject, Optional, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { AuthenticationMethod } from '@bookorbit/types';
@@ -40,6 +40,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   constructor(
     private readonly reflector: Reflector,
     private readonly authenticator: AuthenticatorService,
+    @Optional() @Inject('ARTICLE_TOKEN_AUTH') private readonly articleTokens?: { authenticate(token: string): Promise<RequestUser> },
   ) {
     super();
   }
@@ -53,6 +54,17 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (isPublic) return true;
 
     const request = context.switchToHttp().getRequest<{ headers: IncomingHttpHeaders; ip?: string; user?: RequestUser }>();
+    const bearer = BEARER.exec(request.headers.authorization ?? '')?.[1];
+    if (bearer?.startsWith('bo_report_')) {
+      if (
+        !this.articleTokens ||
+        request.headers['x-api-key'] !== undefined ||
+        !this.reflector.get<boolean>('articleSubmission', context.getHandler())
+      )
+        throw new UnauthorizedException();
+      request.user = await this.articleTokens.authenticate(bearer);
+      return true;
+    }
     const apiKey = presentedApiKey(request.headers);
     if (apiKey.kind === 'conflict') throw new UnauthorizedException('Conflicting credentials');
     if (apiKey.kind === 'key') {

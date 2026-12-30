@@ -17,7 +17,7 @@ import { UpdateMeDto } from './dto/update-me.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateMeSettingsDto } from './dto/update-me-settings.dto';
 import { UpdateSeriesCollapsePreferencesDto } from './dto/update-series-collapse-preferences.dto';
-import { USER_DELETING, UserEventsService, type UserDeletingEvent } from './user-events.service';
+import { USER_DELETED, USER_DELETING, UserEventsService, type UserDeletingEvent } from './user-events.service';
 import { PASSWORD_RESET_LIFETIME_MINUTES, UserRepository, type IssuedResetToken, type UserListQuery } from './user.repository';
 import { AppSettingsService } from '../app-settings/app-settings.service';
 import { UserStatisticsService } from '../user-statistics/user-statistics.service';
@@ -326,6 +326,7 @@ export class UserService {
     if (result === 'target_not_found') throw new NotFoundException('User not found');
     if (result === 'requester_not_superuser') throw new ForbiddenException('Only administrators can delete administrator accounts');
     if (result === 'last_superuser') throw new ConflictException('Cannot delete the last administrator');
+    this.events.emit(USER_DELETED, id);
   }
 
   /**

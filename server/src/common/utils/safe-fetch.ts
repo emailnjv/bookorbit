@@ -103,6 +103,7 @@ export function isRefusedDestination(error: unknown): error is Error {
 export interface SafeFetchRedirectOptions extends SafeFetchOptions {
   /** Redirects followed before the next one is refused. */
   maxRedirects: number;
+  checkHop?: (url: string) => void;
 }
 
 /**
@@ -119,11 +120,12 @@ export interface SafeFetchRedirectOptions extends SafeFetchOptions {
 export async function safeFetchFollowingRedirects(
   rawUrl: string,
   init: RequestInit = {},
-  { maxRedirects, ...options }: SafeFetchRedirectOptions,
+  { maxRedirects, checkHop, ...options }: SafeFetchRedirectOptions,
 ): Promise<Response> {
   const pinned: SafeFetchOptions = { ...options, pinResolvedAddress: options.pinResolvedAddress ?? true };
   let current = rawUrl;
   for (let hop = 0; ; hop++) {
+    checkHop?.(current);
     const response = await safeFetch(current, init, pinned);
     if (!REDIRECT_STATUSES.has(response.status)) return response;
 

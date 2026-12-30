@@ -15,6 +15,7 @@ import { BookQueryBuilder } from '../../book/book-query-builder.service';
 import { MetadataExtractionService } from '../../metadata/metadata-extraction.service';
 import { SmartScopeService } from '../../smart-scope/smart-scope.service';
 import { KoboDeliveryService, deliveryErrorCode } from './kobo-delivery.service';
+import { ordinaryLibrary } from '../../../db/managed-library';
 import { KoboBookAccessService } from './kobo-book-access.service';
 import { KoboBookIdentityService } from './kobo-book-identity.service';
 import { normalizeKoboLanguage, selectKoboIsbn } from './kobo-metadata.utils';
@@ -227,7 +228,7 @@ export class KoboSyncService {
           deviceToken,
           baseUrl,
           smartScopeMatchCache,
-          () => this.fetchEligibleBookIds(userId, true, smartScopeMatchCache),
+          () => this.fetchEligibleBookIds(userId, true, smartScopeMatchCache, deviceId),
           deadline,
         );
         // Removals of deleted books skip the reconcile as well, but a device owed nothing else would
@@ -239,7 +240,7 @@ export class KoboSyncService {
 
     const hadDeviceSnapshot = snapshot ? true : await this.hasDeviceSnapshot(userId);
     const legacyNumericRemovalBookIds = snapshot ? new Set<number>() : await this.getLegacyNumericRemovalBookIds(userId, deviceId);
-    const eligibleSnapshotRows = await this.fetchEligibleSnapshotRows(userId, hadDeviceSnapshot, smartScopeMatchCache, true);
+    const eligibleSnapshotRows = await this.fetchEligibleSnapshotRows(userId, hadDeviceSnapshot, smartScopeMatchCache, true, deviceId);
 
     if (!snapshot) {
       const created = await this.createSnapshot(userId, deviceId, eligibleSnapshotRows, legacyNumericRemovalBookIds);
@@ -384,8 +385,9 @@ export class KoboSyncService {
     userId: number,
     needsLegacyNumericRemovalForNewMappings: boolean,
     smartScopeMatchCache: SmartScopeMatchCache,
+    deviceId?: number,
   ): Promise<Set<number>> {
-    const rows = await this.fetchEligibleSnapshotRows(userId, needsLegacyNumericRemovalForNewMappings, smartScopeMatchCache);
+    const rows = await this.fetchEligibleSnapshotRows(userId, needsLegacyNumericRemovalForNewMappings, smartScopeMatchCache, false, deviceId);
     return new Set(rows.map((row) => row.bookId));
   }
 
@@ -812,6 +814,7 @@ export class KoboSyncService {
       page.filter((row) => !row.pendingDelete).map((row) => row.bookId),
       false,
       smartScopeMatchCache,
+      deviceId,
     );
 
     let closedEarlyAt: number | null = null;
@@ -1319,7 +1322,11 @@ export class KoboSyncService {
     };
   }
 
-  private async buildEligibleBooksWhereClause(userId: number, smartScopeMatchCache: SmartScopeMatchCache): Promise<SQL | undefined> {
+  private async buildEligibleBooksWhereClause(
+    userId: number,
+    smartScopeMatchCache: SmartScopeMatchCache,
+    deviceId?: number,
+  ): Promise<SQL | undefined> {
     const [accessibleLibraryIds, contentFilters, timeZone] = await Promise.all([
       this.bookAccessService.getAccessibleLibraryIds(userId),
       this.contentFilterRepository.findByUserId(userId),
@@ -1354,10 +1361,14 @@ export class KoboSyncService {
       inArray(schema.bookFiles.format, ['epub', 'kepub']),
       libraryAccessFilter,
       or(
-        and(
-          sql`not exists (select 1 from ${schema.wallabagConnections} where ${schema.wallabagConnections.libraryId}=${schema.books.libraryId})`,
-          membershipFilter,
-        ),
+        and(ordinaryLibrary(schema.books.libraryId), membershipFilter),
+        sql`exists(select 1 from ${schema.reportEditions} re
+          left join ${schema.reportDefaults} rd on rd.issue_id=re.issue_id
+          where re.book_id=${schema.books.id} and re.user_id=${userId} and re.status='ready' and not re.archived
+          and (re.edition=rd.edition or exists(select 1 from ${schema.koboSnapshotBooks} held
+          join ${schema.koboLibrarySnapshots} snap on held.snapshot_id=snap.id
+          where snap.user_id=${userId} and ${deviceId === undefined ? sql`true` : sql`snap.device_id=${deviceId}`}
+          and held.book_id=re.book_id and not held.is_new and not held.pending_delete and not held.removed_by_device)))`,
         sql`exists(select 1 from ${schema.wallabagEntries}
        where ${schema.wallabagEntries.bookId}=${schema.books.id}
          and ${schema.wallabagEntries.userId}=${userId}
@@ -1380,8 +1391,9 @@ export class KoboSyncService {
     needsLegacyNumericRemovalForNewMappings: boolean,
     smartScopeMatchCache: SmartScopeMatchCache,
     backfillFixedLayout = false,
+    deviceId?: number,
   ): Promise<EligibleSnapshotRow[]> {
-    const whereClause = await this.buildEligibleBooksWhereClause(userId, smartScopeMatchCache);
+    const whereClause = await this.buildEligibleBooksWhereClause(userId, smartScopeMatchCache, deviceId);
     if (!whereClause) return [];
     const deliverySettings = await this.getDeliverySettings(userId);
 
@@ -1470,11 +1482,12 @@ export class KoboSyncService {
     bookIds: number[],
     needsLegacyNumericRemovalForNewMappings: boolean,
     smartScopeMatchCache: SmartScopeMatchCache,
+    deviceId?: number,
   ): Promise<Map<number, KoboBookEntry>> {
     const uniqueBookIds = [...new Set(bookIds)];
     if (uniqueBookIds.length === 0) return new Map();
 
-    const whereClause = await this.buildEligibleBooksWhereClause(userId, smartScopeMatchCache);
+    const whereClause = await this.buildEligibleBooksWhereClause(userId, smartScopeMatchCache, deviceId);
     if (!whereClause) return new Map();
     const deliverySettings = await this.getDeliverySettings(userId);
 

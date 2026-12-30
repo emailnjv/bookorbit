@@ -265,8 +265,8 @@ describe('KoboSyncService', () => {
 
     expect(createSpy).toHaveBeenNthCalledWith(1, 5, 101, eligible, new Set());
     expect(createSpy).toHaveBeenNthCalledWith(2, 5, 202, eligible, new Set());
-    expect((service as any).fetchEligibleSnapshotRows).toHaveBeenNthCalledWith(1, 5, false, expect.any(Map), true);
-    expect((service as any).fetchEligibleSnapshotRows).toHaveBeenNthCalledWith(2, 5, true, expect.any(Map), true);
+    expect((service as any).fetchEligibleSnapshotRows).toHaveBeenNthCalledWith(1, 5, false, expect.any(Map), true, 101);
+    expect((service as any).fetchEligibleSnapshotRows).toHaveBeenNthCalledWith(2, 5, true, expect.any(Map), true, 202);
     expect(pageSpy).toHaveBeenNthCalledWith(
       1,
       5,
@@ -352,7 +352,7 @@ describe('KoboSyncService', () => {
     await service.getDelta(5, 101, 'device-a-token', 'https://reader.example.com');
 
     await expect(pageSpy.mock.calls[0]![6]()).resolves.toEqual(new Set([7]));
-    expect(eligibleSpy).toHaveBeenCalledWith(5, true, expect.any(Map));
+    expect(eligibleSpy).toHaveBeenCalledWith(5, true, expect.any(Map), false, 101);
   });
 
   it('getBookMetadata returns empty array when book is not eligible', async () => {

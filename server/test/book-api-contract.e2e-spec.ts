@@ -315,6 +315,7 @@ describe('Book API contract (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
         {
           id: visibleEpub.bookId,
           title: 'Alpha Contract EPUB',
+          contentType: 'book',
           seriesName: null,
           authors: [],
           libraryId: visibleLibrary.libraryId,
@@ -325,6 +326,7 @@ describe('Book API contract (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
         {
           id: visiblePdf.bookId,
           title: 'Beta Contract PDF',
+          contentType: 'book',
           seriesName: null,
           authors: [],
           libraryId: visibleLibrary.libraryId,
@@ -335,6 +337,7 @@ describe('Book API contract (e2e)', { timeout: SCENARIO_TIMEOUT_MS }, () => {
         {
           id: visibleCbz.bookId,
           title: 'Gamma Contract Comic',
+          contentType: 'book',
           seriesName: null,
           authors: ['Gamma Cartoonist'],
           libraryId: visibleLibrary.libraryId,

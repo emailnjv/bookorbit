@@ -132,7 +132,9 @@ export class BookQueryBuilder {
     const ordinary = ordinaryLibrary(books.libraryId);
     const entry = schema.wallabagEntries;
     const ownedArticle =
-      ctx.userId == null ? sql`false` : sql`exists (select 1 from ${entry} where ${entry.bookId} = ${books.id} and ${entry.userId} = ${ctx.userId})`;
+      ctx.userId == null
+        ? sql`false`
+        : sql`(exists (select 1 from ${entry} where ${entry.bookId} = ${books.id} and ${entry.userId} = ${ctx.userId}) or exists(select 1 from ${schema.reportEditions} r join ${schema.reportDefaults} d using(issue_id, user_id, edition) where r.book_id=${books.id} and r.user_id=${ctx.userId}))`;
     const kind = ctx.contentType === 'article' ? ownedArticle : ctx.contentType === 'all' ? or(ordinary, ownedArticle) : ordinary;
     const clauses: SQL[] = [and(inArray(books.libraryId, ctx.accessibleLibraryIds), kind)!];
 

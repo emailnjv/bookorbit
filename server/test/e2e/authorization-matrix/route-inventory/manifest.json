@@ -1,5 +1,5 @@
 {
-  "totalRoutes": 953,
+  "totalRoutes": 973,
   "byPermission": {
     "(none)": 313,
     "Permission.ManageMetadataConfig": 55,
@@ -17,7 +17,7 @@
     "Permission.OpdsAccess": 4,
     "Permission.ViewAuditLog": 4,
     "Permission.ViewUserActivity": 6,
-    "Permission.LibraryDeleteBooks": 23,
+    "Permission.LibraryDeleteBooks": 24,
     "Permission.LibraryDownload": 6,
     "Permission.LibraryUpload": 2,
     "Permission.ManageBookDock": 10,
@@ -30,11 +30,13 @@
     "Permission.BookRequestSelfFulfill": 19,
     "Permission.LibraryGenerateReadAloud": 16,
     "Permission.LibraryMergeBooks": 15,
-    "Permission.ApiKeys": 2,
+    "Permission.ApiKeys": 5,
     "Permission.LibraryGenerateStoryGuide": 14,
     "Permission.DiscoverExternal": 19,
-    "Permission.WallabagSync": 28,
-    "Permission.Vocabulary": 41
+    "Permission.WallabagSync": 29,
+    "Permission.Vocabulary": 41,
+    "Permission.ArticleImport": 23,
+    "Permission.ArticleSeriesCreate": 2
   },
   "byLibraryAccess": {
     "'viewer'": 6,
@@ -51,6 +53,7 @@
     "routes-08.json",
     "routes-09.json",
     "routes-10.json",
-    "routes-11.json"
+    "routes-11.json",
+    "routes-12.json"
   ]
 }

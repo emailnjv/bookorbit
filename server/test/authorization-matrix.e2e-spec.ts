@@ -847,6 +847,13 @@ describe('Authorization matrix (e2e)', () => {
           token: 'allPerms' | 'uploadUser' | 'readAloudUser';
         }
       > = {
+        [Permission.ArticleImport]: { method: 'GET', path: '/articles/series', token: 'allPerms' },
+        [Permission.ArticleSeriesCreate]: {
+          method: 'POST',
+          path: '/articles/series',
+          token: 'allPerms',
+          payload: { key: 'sample-reports', name: 'Sample reports' },
+        },
         [Permission.WallabagSync]: { method: 'GET', path: '/wallabag/articles', token: 'allPerms' },
         [Permission.LibraryDownload]: {
           method: 'POST',

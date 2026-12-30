@@ -519,8 +519,18 @@ export class UserRepository {
     });
   }
 
+  private async deleteAccount(tx: Tx, id: number) {
+    // Serialize with first import. Removing just the owner mapping would make a private library ordinary.
+    await tx.execute(sql`select pg_advisory_xact_lock(1129271890,${id})`);
+    const reports = schema.reportLibraries;
+    await tx
+      .delete(schema.libraries)
+      .where(sql`exists(select 1 from ${reports} where ${reports.userId}=${id} and ${reports.libraryId}=${schema.libraries.id})`);
+    await tx.delete(schema.users).where(eq(schema.users.id, id));
+  }
+
   async delete(id: number) {
-    await this.db.delete(schema.users).where(eq(schema.users.id, id));
+    await this.db.transaction((tx) => this.deleteAccount(tx, id));
   }
 
   async deleteManagedUser(requestingUserId: number, targetUserId: number, beforeDelete?: () => Promise<void>): Promise<ManagedUserMutationStatus> {
@@ -532,7 +542,7 @@ export class UserRepository {
       if (target.isSuperuser && (await this.countOtherActiveSuperusers(tx, targetUserId)) === 0) return 'last_superuser';
 
       if (beforeDelete) await beforeDelete();
-      await tx.delete(schema.users).where(eq(schema.users.id, targetUserId));
+      await this.deleteAccount(tx, targetUserId);
       await this.authenticationPolicy.assertUsableOidcSuperuser(tx);
       return 'updated';
     });

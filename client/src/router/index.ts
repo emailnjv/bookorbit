@@ -697,6 +697,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleRow: true, title: () => t('titles.achievements') },
       },
       {
+        path: '/articles/issues/:id(\\d+)',
+        name: 'report-issue',
+        component: () => import('@/features/articles/ReportIssue.vue'),
+        meta: { title: () => t('components.sidebar.articles') },
+      },
+      {
         path: '/articles/:bookId(\\d+)',
         name: 'article-details',
         component: () => import('@/features/wallabag/ArticlePage.vue'),

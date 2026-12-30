@@ -31,6 +31,7 @@ export interface ApiKeyCredential {
 export type RequestCredential = SessionCredential | ApiKeyCredential;
 
 export interface RequestUser {
+  articleToken?: { id: number; seriesKey: string | null; createSeries: boolean };
   id: number;
   username: string;
   name: string;

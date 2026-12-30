@@ -497,8 +497,9 @@ describe('UserRepository', () => {
   it('delete issues a scoped user update', async () => {
     const deleteWhere = vi.fn().mockResolvedValue(undefined);
     db.delete.mockReturnValue({ where: deleteWhere });
-
+    db.transaction.mockImplementation((callback) => callback({ execute: vi.fn(), delete: db.delete } as never));
     await repo.delete(12);
+    expect(db.delete).toHaveBeenNthCalledWith(1, schema.libraries);
     expect(db.delete).toHaveBeenCalledWith(schema.users);
     expect(deleteWhere).toHaveBeenCalledWith(expect.objectContaining({ op: 'eq', left: schema.users.id, right: 12 }));
   });
@@ -672,7 +673,9 @@ describe('UserRepository', () => {
       }),
     ).resolves.toBe('updated');
 
-    expect(order).toEqual(['cleanup', 'delete']);
+    expect(order).toEqual(['cleanup', 'delete', 'delete']);
+    expect(tx.delete).toHaveBeenNthCalledWith(1, schema.libraries);
+    expect(tx.delete).toHaveBeenNthCalledWith(2, schema.users);
   });
 
   it('clearLockout resets the attempt counter and the lock timestamp', async () => {

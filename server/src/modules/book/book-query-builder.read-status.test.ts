@@ -35,7 +35,8 @@ function compileReadStatusWhere(operator: RuleOperator, value?: string[]): Compi
   // Drop the library scope so assertions read against the read-status predicate alone.
   // The outer library guard itself contains AND. Pin its exclusion of managed libraries
   // before examining the exact predicate that follows it.
-  const marker = 'not exists (select 1 from "wallabag_connections" where "wallabag_connections"."library_id" = "books"."library_id")) and ';
+  const marker =
+    'not exists (select 1 from "wallabag_connections" where "wallabag_connections"."library_id" = "books"."library_id") and not exists (select 1 from "report_libraries" where "report_libraries"."library_id" = "books"."library_id"))) and ';
   expect(sql).toContain(marker);
   const predicate = sql.slice(sql.indexOf(marker) + marker.length, sql.length - 1);
   return { text: sql, params, predicate };

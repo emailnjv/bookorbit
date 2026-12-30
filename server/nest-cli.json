@@ -4,6 +4,7 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
+    "assets": ["modules/articles/*.mjs"],
     "builder": "swc",
     "typeCheck": true,
     "plugins": [

@@ -31,10 +31,14 @@ export class ArticleCatalogService {
   ) {}
 
   async list(user: RequestUser, query: { filter: KoreaderArticleFilter; before?: number; limit: number }) {
-    const { libraryId, downloadAllowed } = await this.repo.assertAccess(user);
-    if (!libraryId) return { articles: [], connected: false, canDownload: false, nextBefore: null };
+    if (!user.isSuperuser && !user.permissions?.includes(Permission.ArticleImport) && !user.permissions?.includes(Permission.WallabagSync))
+      throw new ForbiddenException();
+    const native = await this.catalog.native(user, query);
+    const { libraryId } = user.isSuperuser || user.permissions.includes(Permission.WallabagSync) ? await this.repo.access(user) : { libraryId: null };
+    if (!native && !libraryId) return { articles: [], connected: false, canDownload: false, nextBefore: null };
+    const downloadAllowed = user.isSuperuser || user.permissions.includes(Permission.LibraryDownload);
     const { limit } = query;
-    const rows = await this.catalog.list(user, libraryId, query);
+    const rows = [...(native ?? []), ...(libraryId ? await this.catalog.list(user, libraryId, query) : [])].sort((a, b) => b.bookId - a.bookId);
     return {
       articles: rows.slice(0, limit),
       connected: true,
@@ -44,6 +48,12 @@ export class ArticleCatalogService {
   }
 
   async detail(user: RequestUser, bookId: number) {
+    const native = (await this.catalog.native(user, { limit: 1, filter: 'all' }, bookId))?.[0];
+    if (native)
+      return {
+        article: { ...native, tags: [] as string[], native: true },
+        canDownload: user.isSuperuser || user.permissions.includes(Permission.LibraryDownload),
+      };
     const { libraryId, downloadAllowed } = await this.repo.assertAccess(user, bookId);
     if (!libraryId) throw new ForbiddenException();
     const article = await this.catalog.detail(user, libraryId, bookId);
@@ -58,12 +68,13 @@ export class ArticleCatalogService {
   }
 
   async edit(user: RequestUser, bookId: number, edit: KoreaderArticleEdit) {
-    await this.repo.assertAccess(user, bookId);
+    const native = (await this.catalog.native(user, { limit: 1, filter: 'all' }, bookId))?.[0];
+    if (!native) await this.repo.assertAccess(user, bookId);
     const started = Date.now();
     const ids = `bookId=${bookId} userId=${user.id} field=${edit.field}`;
     this.logger.log(`[article.sync_edit] [start] ${ids} - saving article change`);
     try {
-      const result = await this.catalog.saveEdit(user.id, bookId, edit, (current) => resolveArticleEdit(edit, current, Date.now()));
+      const result = await this.catalog.saveEdit(user.id, bookId, edit, (current) => resolveArticleEdit(edit, current, Date.now()), !!native);
       this.logger.log(`[article.sync_edit] [end] ${ids} durationMs=${Date.now() - started} outcome=${result.outcome} - article change resolved`);
       return result;
     } catch (error) {

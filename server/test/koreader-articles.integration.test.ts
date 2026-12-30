@@ -5,8 +5,8 @@ import { Permission, type KoreaderArticlePage } from '@bookorbit/types';
 import * as schema from '../src/db/schema';
 
 describe.runIf(!!process.env.E2E_DATABASE_URL && process.env.E2E_DATABASE_URL === process.env.DATABASE_URL)('KOReader Articles HTTP catalog', () => {
-  it('pages, reads and updates only visible Wallabag articles, enforcing download permission', async () => {
-    const harness = await import('./e2e/reader-state-isolation/reader-state-isolation-harness');
+  it('isolates native editions and Wallabag articles and enforces device download permissions', async () => {
+    const harness = await import('./e2e/reader-state-isolation/reader-state-isolation-harness.js');
     const ctx = await harness.createReaderStateIsolationE2EContext();
     try {
       const root = '/api/v1/koreader/plugin/catalog';
@@ -99,6 +99,68 @@ describe.runIf(!!process.env.E2E_DATABASE_URL && process.env.E2E_DATABASE_URL ==
       const download = await get('/files/' + files[0] + '/download');
       expect(download.statusCode, download.body).toBe(200);
       expect(download.body).toBe('Article');
+
+      const native = await login([Permission.ArticleImport, Permission.ApiKeys, Permission.ArticleSeriesCreate, Permission.LibraryDownload]);
+      const interactive = harness.authHeader(native.user.accessToken);
+      const setup = await ctx.app.inject({
+        method: 'POST',
+        url: '/api/v1/articles/connectors',
+        headers: interactive,
+        payload: { name: 'Test', createSeries: true, days: 1 },
+      });
+      expect(setup.statusCode, setup.body).toBe(201);
+      const connector = { authorization: 'Bearer ' + setup.json().token };
+      const payload = {
+        deliveryId: 'first',
+        source: 'Device test',
+        title: 'Weekly',
+        body: '# Original',
+        format: 'markdown',
+        seriesKey: 'tracker',
+        seriesName: 'Tracker',
+        issueDate: '2027-01-11',
+      };
+      const send = (value: typeof payload) => ctx.app.inject({ method: 'POST', url: '/api/v1/articles/import', headers: connector, payload: value });
+      const firstReport = await send(payload);
+      expect(firstReport.statusCode, firstReport.body).toBe(202);
+      expect((await send(payload)).statusCode).toBe(200);
+      expect((await send({ ...payload, body: 'Other' })).statusCode).toBe(409);
+      expect((await ctx.app.inject({ method: 'GET', url: '/api/v1/articles/series', headers: connector })).statusCode).toBe(401);
+      const { ReportWorker } = await import('../src/modules/articles/report-worker.js');
+      const worker = ctx.app.get(ReportWorker);
+      const readEdition = async (edition: number) => {
+        await worker.process();
+        const catalog = await get('/articles?filter=unread', native.headers);
+        expect(catalog.statusCode, catalog.body).toBe(200);
+        const rows = catalog.json().articles;
+        expect(rows).toHaveLength(1);
+        expect(rows[0].title).toContain('edition ' + edition);
+        const detail = await get('/articles/' + rows[0].bookId, native.headers);
+        expect(detail.statusCode, detail.body).toBe(200);
+        return detail.json();
+      };
+      const original = await readEdition(1);
+      expect((await send({ ...payload, deliveryId: 'corrected', body: '# Corrected' })).statusCode).toBe(202);
+      const correction = await readEdition(2);
+      expect(correction.article.fileId).not.toBe(original.article.fileId);
+      expect(correction.book.files[0].devicePath).not.toBe(original.book.files[0].devicePath);
+      expect((await get('/articles/' + original.article.bookId, native.headers)).statusCode).toBe(200);
+      expect((await get('/articles/' + original.article.bookId, other.headers)).statusCode).toBe(403);
+      const path = '/files/' + original.article.fileId + '/download';
+      expect((await get(path, native.headers)).statusCode).toBe(200);
+      expect([403, 404]).toContain((await get(path, other.headers)).statusCode);
+      const late = await ctx.app.inject({
+        method: 'PUT',
+        url: root + '/articles/' + original.article.bookId + '/state',
+        headers: native.headers,
+        payload: { field: 'archived', value: true, baseVersion: 0, editedAt: null },
+      });
+      expect(late.json()).toMatchObject({ outcome: 'applied', value: true });
+      expect((await get('/articles?filter=unread', native.headers)).json().articles[0].bookId).toBe(correction.article.bookId);
+      expect(
+        (await ctx.app.inject({ method: 'DELETE', url: '/api/v1/articles/connectors/' + setup.json().id, headers: interactive })).statusCode,
+      ).toBe(204);
+      expect((await send(payload)).statusCode).toBe(401);
     } finally {
       await harness.closeReaderStateIsolationE2EContext(ctx);
     }

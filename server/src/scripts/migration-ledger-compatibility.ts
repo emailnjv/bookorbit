@@ -1,5 +1,5 @@
 import type { MigrationMeta } from 'drizzle-orm/migrator';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 import { sanitizeLogValue } from '../common/utils/log-sanitize.utils';
 
@@ -65,9 +65,25 @@ type LedgerRow = {
   createdAt: string;
 };
 
+// These branches both used 0199. On an article-only database Drizzle's high-water
+// mark would skip vocabulary when moving the identical article migration to 0200.
+const articleHash = '7b095dc28ae7bd66909485b677c3221e48e08769f8cf220ffb570095dae820f2';
+const vocabularyHash = '1aa7df5664d0647cee3a65ef9d03313663146515c5c5acc57bc24beb3ab2150d';
+type LedgerMigration = Pick<MigrationMeta, 'folderMillis' | 'hash' | 'sql'>;
+
+async function applyMissingVocabularyMigration(client: PoolClient, ledger: LedgerRow[], migrations: readonly LedgerMigration[]) {
+  if (!ledger.some((row) => row.hash === articleHash) || ledger.some((row) => row.hash === vocabularyHash)) return;
+  const vocabulary = migrations.find((migration) => migration.hash === vocabularyHash);
+  const articles = migrations.find((migration) => migration.hash === articleHash);
+  if (!vocabulary || !articles || vocabulary.folderMillis >= articles.folderMillis) return;
+
+  for (const statement of vocabulary.sql) await client.query(statement);
+  await client.query('INSERT INTO drizzle.__drizzle_migrations (hash, created_at) VALUES ($1, $2)', [vocabulary.hash, vocabulary.folderMillis]);
+}
+
 export async function reconcileMigrationLedgerTimestamps(
   pool: Pick<Pool, 'connect'>,
-  migrations: readonly Pick<MigrationMeta, 'folderMillis' | 'hash'>[],
+  migrations: readonly LedgerMigration[],
 ): Promise<CompatibilityResult> {
   const client = await pool.connect();
   const startedAt = Date.now();
@@ -88,6 +104,7 @@ export async function reconcileMigrationLedgerTimestamps(
       ORDER BY id
     `);
 
+    await applyMissingVocabularyMigration(client, ledger.rows, migrations);
     let repairedRows = 0;
     for (const row of ledger.rows) {
       const expected = expectedTimestamps.get(row.hash);
