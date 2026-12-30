@@ -28,15 +28,15 @@ export class KoreaderReadingAttemptService {
     private readonly achievements: AchievementEventsService,
   ) {}
 
-  async recordUpload<T extends { insertedSessions: StatsSession[]; updatedSessions: StatsSession[] }>(
+  async recordUpload<T extends { insertedSessions: StatsSession[]; updatedSessions: StatsSession[]; deletedSessions: number }>(
     scope: BookScope,
     persist: (tx: AttemptTransaction) => Promise<T>,
   ): Promise<T> {
     const { userId, bookId } = scope;
-    const { result, change, linksChanged } = await this.repo.bookTransaction(userId, bookId, async (tx) => {
+    const { result, change } = await this.repo.bookTransaction(userId, bookId, async (tx) => {
       const result = await persist(tx);
       const sessions = [...result.insertedSessions, ...result.updatedSessions];
-      if (!sessions.length) return { result, change: null, linksChanged: false };
+      if (!sessions.length) return { result, change: null };
 
       sessions.sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
       const change = await this.applyRereads(tx, scope, sessions);
@@ -50,9 +50,9 @@ export class KoreaderReadingAttemptService {
       // A read the device reported finished before its sessions arrived has no start until they do.
       const inferred = await this.repo.inferStarts(tx, userId, bookId, linked, scope.timeZone);
       await this.repo.projectInferredStart(tx, userId, bookId, inferred);
-      return { result, change, linksChanged: linked.length > 0 };
+      return { result, change };
     });
-    if (change || linksChanged) this.events.notifyChanged(userId);
+    if (result.insertedSessions.length || result.updatedSessions.length || result.deletedSessions > 0) this.events.notifyChanged(userId);
     if (change && change.previousStatus !== change.newStatus) {
       this.achievements.emit(ACHIEVEMENT_EVENT_BOOK_STATUS_CHANGED, { userId, bookId, ...change });
     }

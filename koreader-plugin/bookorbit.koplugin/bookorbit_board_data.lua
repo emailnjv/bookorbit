@@ -4,7 +4,7 @@ The data every dashboard widget reads, assembled once per render.
 Server data comes from the cached dashboard body (continue reading, goal,
 streak, highlight, counts, shelves, and on newer servers the reading year and
 a year ago). Device data comes from KOReader itself: statistics.sqlite3 for
-today, the week and the finish forecast, the Vocabulary Builder for the word
+offline reading and the finish forecast, the Vocabulary Builder for the word
 of the day, and the power device for the frontlight. Local reads are cached
 for a couple of minutes and never block on the network.
 ]]
@@ -173,27 +173,27 @@ function BoardData.invalidateLocal()
     local_cache = { at = 0, day = nil, daily = {} }
 end
 
--- Minutes per day for the heatmap's 52 weeks, oldest first. Account-wide
--- minutes from the server and this device's own statistics are merged by
--- taking the larger per day: the device may hold reading not synced yet, the
--- server holds other devices'. Days after today are nil.
-function BoardData.yearMinutes(now, server_year)
+-- The online series ends on the account's local day, which can differ from
+-- the device calendar. Offline, keep the larger of cached and local minutes.
+function BoardData.yearMinutes(now, server_year, live)
     now = now or os.time()
-    local today = dayStart(now)
-    local dow = tonumber(os.date("%w", now)) -- 0 = Sunday
-    local last_saturday = today + (6 - dow) * DAY
-    local start = last_saturday - (BoardData.HEATMAP_DAYS - 1) * DAY
+    local anchor = now
     local server = {}
     if type(server_year) == "table" and type(server_year.startDate) == "string" and type(server_year.minutes) == "table" then
         local y, m, d = server_year.startDate:match("^(%d+)-(%d+)-(%d+)$")
         if y then
             local s0 = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
             for i, v in ipairs(server_year.minutes) do
-                server[dateKey(s0 + (i - 1) * DAY)] = tonumber(v) or 0
+                local day = s0 + (i - 1) * DAY
+                server[dateKey(day)] = tonumber(v)
+                if live then anchor = day end
             end
         end
     end
-    local daily = BoardData.localDaily(now)
+    local today = dayStart(anchor)
+    local dow = tonumber(os.date("%w", anchor))
+    local start = today + (7 - dow - BoardData.HEATMAP_DAYS) * DAY
+    local daily
     local values = {}
     for i = 1, BoardData.HEATMAP_DAYS do
         local t = start + (i - 1) * DAY + 12 * 3600
@@ -201,8 +201,13 @@ function BoardData.yearMinutes(now, server_year)
             values[i] = nil
         else
             local key = dateKey(t)
-            local local_min = (daily[key] or 0) / 60
-            values[i] = math.floor(math.max(local_min, server[key] or 0) + 0.5)
+            if live and server[key] ~= nil then
+                values[i] = server[key]
+            else
+                daily = daily or BoardData.localDaily(now)
+                local local_min = (daily[key] or 0) / 60
+                values[i] = math.floor(math.max(local_min, server[key] or 0) + 0.5)
+            end
         end
     end
     return values, start + 12 * 3600, today
@@ -741,7 +746,7 @@ function BoardData.build(catalog, context, now)
     }
     d.highlight = type(body.highlightOfTheDay) == "table" and body.highlightOfTheDay or nil
 
-    d.heatmap, d.heatmap_start, d.today_start = BoardData.yearMinutes(now, body.readingYear)
+    d.heatmap, d.heatmap_start, d.today_start = BoardData.yearMinutes(now, body.readingYear, d.online and not d.stale)
     local week = {}
     local today_index = nil
     for i = 1, BoardData.HEATMAP_DAYS do
@@ -752,17 +757,20 @@ function BoardData.build(catalog, context, now)
     d.week = week
     d.week_initials = {}
     for i = 1, 7 do
-        local t = now - (7 - i) * DAY
+        local t = d.today_start + 12 * 3600 - (7 - i) * DAY
         d.week_initials[i] = BoardData.weekdayInitial(t)
     end
     d.today_min = week[7]
     d.week_min = 0
     for _i, v in ipairs(week) do d.week_min = d.week_min + v end
-    -- The streak is the server's account streak; a device whose own reading
-    -- has not synced yet still counts today.
-    if d.streak.current == 0 and d.today_min > 0 then d.streak.current = 1 end
+    -- A short read can keep the streak alive even when its minutes round to zero.
+    if not tonumber(streak.currentStreak) and d.today_min > 0 then d.streak.current = 1 end
     d.streak_week = {}
-    for i = 1, 7 do d.streak_week[i] = (week[i] or 0) > 0 or d.streak.last_seven[i] == true end
+    for i = 1, 7 do
+        local read = d.streak.last_seven[i]
+        if type(read) ~= "boolean" then read = week[i] > 0 end
+        d.streak_week[i] = read
+    end
 
     local year_ago = type(body.yearAgo) == "table" and body.yearAgo or nil
     if year_ago and type(year_ago.book) == "table" then

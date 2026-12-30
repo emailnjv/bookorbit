@@ -19,6 +19,7 @@ import type {
 } from '@bookorbit/types';
 
 import { serverText } from '../../common/i18n/server-text';
+import { withoutHiddenLibraries } from '../../common/library-visibility/library-visibility';
 import type { RequestUser } from '../../common/types/request-user';
 import { mapWithConcurrency } from '../../common/utils/batch.utils';
 import { addDateKeyDays } from '../../common/utils/reading-daily-stats.utils';
@@ -26,6 +27,7 @@ import { toTimeZoneStartOfDay } from '../../common/utils/timezone.utils';
 import { BookCoverStore } from '../book-cover-store/book-cover-store.service';
 import { LibraryService } from '../library/library.service';
 import { ReadingAttemptEventsService } from '../user-book-status/reading-attempt-events.service';
+import { resolveDashboardLibraryIds } from './dashboard-library-scope';
 import {
   buildDaysSeries,
   computeChallengeResult,
@@ -40,6 +42,8 @@ import {
 } from './dashboard-widget.calculations';
 import { DashboardWidgetRepository } from './dashboard-widget.repository';
 import { DashboardWidgetSource } from './dashboard-widget-source';
+
+type ReadingScope = 'account' | 'dashboard';
 
 const RHYTHM_WINDOW_DAYS = 14;
 // computeProjection divides the recent window's totals by 30.
@@ -107,8 +111,14 @@ export class DashboardWidgetService extends DashboardWidgetSource {
     return { ...data, books: await this.withCoverVersions(data.books) };
   }
 
-  async getReadingStreak(user: RequestUser): Promise<ReadingStreakWidgetData> {
-    const accessibleLibraryIds = await this.getLibraryIds(user, 'stats');
+  private async readingLibraryIds(user: RequestUser, scope: ReadingScope): Promise<number[]> {
+    const accessible = await this.libraryService.findAccessibleLibraryIds(user, 'all');
+    const selected = scope === 'dashboard' ? resolveDashboardLibraryIds(accessible, user) : accessible;
+    return withoutHiddenLibraries(selected, user, 'stats');
+  }
+
+  async getReadingStreak(user: RequestUser, scope: ReadingScope = 'dashboard'): Promise<ReadingStreakWidgetData> {
+    const accessibleLibraryIds = await this.readingLibraryIds(user, scope);
     const clock = this.readerClock(user);
     this.readingAttemptEvents.flushPendingChanges(user.id);
     return this.liveCache.get(this.cacheOwnerKey(user, accessibleLibraryIds), this.calendarCacheKey('reading-streak', clock), async () => {
@@ -118,8 +128,8 @@ export class DashboardWidgetService extends DashboardWidgetSource {
   }
 
   /** Minutes read per local day for the `days` days ending today, oldest first. */
-  async getReadingDays(user: RequestUser, days: number): Promise<{ startDate: string; minutes: number[] }> {
-    const accessibleLibraryIds = await this.getLibraryIds(user, 'stats');
+  async getReadingDays(user: RequestUser, days: number, scope: ReadingScope = 'dashboard'): Promise<{ startDate: string; minutes: number[] }> {
+    const accessibleLibraryIds = await this.readingLibraryIds(user, scope);
     const clock = this.readerClock(user);
     this.readingAttemptEvents.flushPendingChanges(user.id);
     return this.liveCache.get(this.cacheOwnerKey(user, accessibleLibraryIds), this.calendarCacheKey(`reading-days:${days}`, clock), async () => {

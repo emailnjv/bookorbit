@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
+import { computeReadingStreaks } from '../../common/utils/reading-daily-stats.utils';
 import {
-  computeReadingStreaks,
   dateKeySpanDays,
   foldGenreHours,
   nightstandTimeLeft,

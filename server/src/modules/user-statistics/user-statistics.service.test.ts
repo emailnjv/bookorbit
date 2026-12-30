@@ -1,3 +1,4 @@
+import { onTestFinished } from 'vitest';
 import { ReadingAttemptEventsService } from '../user-book-status/reading-attempt-events.service';
 import { UserStatisticsService } from './user-statistics.service';
 
@@ -593,6 +594,13 @@ describe('UserStatisticsService', () => {
   });
 
   describe('statistics cache', () => {
+    function cachedService(repo: object) {
+      const service = new UserStatisticsService(repo as never, new ReadingAttemptEventsService(), libraryScopeStub as never);
+      service.onModuleInit();
+      onTestFinished(() => service.onModuleDestroy());
+      return service;
+    }
+
     const rhythmRepo = (...answers: unknown[][]) => {
       const getReadingRhythmCells = vi.fn();
       for (const answer of answers) getReadingRhythmCells.mockResolvedValueOnce(answer);
@@ -628,7 +636,7 @@ describe('UserStatisticsService', () => {
 
     it('caches one answer per sorted library set, period and zone', async () => {
       const repo = rhythmRepo();
-      const service = new UserStatisticsService(repo as any, new ReadingAttemptEventsService(), libraryScopeStub as never);
+      const service = cachedService(repo);
       const user = { id: 7, isSuperuser: false, settings: { timezone: 'Australia/Brisbane' } } as any;
 
       await service.getReadingRhythm(user, { libraryIds: [2, 1] });
@@ -651,7 +659,7 @@ describe('UserStatisticsService', () => {
 
     it('caches each set of content filters apart, whatever order its ids come in', async () => {
       const repo = rhythmRepo();
-      const service = new UserStatisticsService(repo as any, new ReadingAttemptEventsService(), libraryScopeStub as never);
+      const service = cachedService(repo);
       const none = { includeTagIds: [], excludeTagIds: [], includeGenreIds: [], excludeGenreIds: [] };
       const loadsWith = async (contentFilters: object, isSuperuser = false) => {
         const before = repo.getReadingRhythmCells.mock.calls.length;
@@ -673,7 +681,7 @@ describe('UserStatisticsService', () => {
 
     it('invalidates cached answers after a reading-session mutation', async () => {
       const repo = rhythmRepo([cell(60)], [cell(90)]);
-      const service = new UserStatisticsService(repo as any, new ReadingAttemptEventsService(), libraryScopeStub as never);
+      const service = cachedService(repo);
       const user = { id: 7, isSuperuser: false } as any;
 
       const first = await service.getReadingRhythm(user, { libraryIds: [] });
@@ -692,7 +700,7 @@ describe('UserStatisticsService', () => {
         ...rhythmRepo([cell(10)], [cell(20)]),
         recomputeRecentDailyStats: vi.fn().mockResolvedValue({ deleted: 1, inserted: 2, since: '2026-04-07' }),
       };
-      const service = new UserStatisticsService(repo as any, new ReadingAttemptEventsService(), libraryScopeStub as never);
+      const service = cachedService(repo);
       const user = { id: 9, isSuperuser: false } as any;
 
       const before = await service.getReadingRhythm(user, { libraryIds: [1] });
@@ -721,7 +729,7 @@ describe('UserStatisticsService', () => {
         getSessionTimelineSessionById: vi.fn().mockResolvedValue(existing),
         moveSessionTimelineSessionAtomic: vi.fn().mockResolvedValue({ updated, conflict: null }),
       };
-      const service = new UserStatisticsService(repo as any, new ReadingAttemptEventsService(), libraryScopeStub as never);
+      const service = cachedService(repo);
       const userA = { id: 10, isSuperuser: false } as any;
       const userB = { id: 20, isSuperuser: false } as any;
       const query = { libraryIds: [1] };
@@ -743,7 +751,7 @@ describe('UserStatisticsService', () => {
       const rebuild = () =>
         new Promise((resolve, reject) => ends.push({ resolve: () => resolve({ deleted: 0, inserted: 0, libraries: 0 }), reject }));
       const repo = { ...rhythmRepo(), rebuildDailyStatsForUser: vi.fn(rebuild) };
-      const service = new UserStatisticsService(repo as any, new ReadingAttemptEventsService(), libraryScopeStub as never);
+      const service = cachedService(repo);
       const [first, second] = [service.rebuildDailyStatsForUser(1, 'America/Halifax'), service.rebuildDailyStatsForUser(1, 'UTC')];
       expect([1, 2].map((userId) => service.isRebuildingDailyStats(userId))).toEqual([true, false]);
 
@@ -757,7 +765,7 @@ describe('UserStatisticsService', () => {
 
     it('drops only the rebuilt user from the statistics cache', async () => {
       const repo = { ...rhythmRepo(), rebuildDailyStatsForUser: vi.fn().mockResolvedValue({ deleted: 4, inserted: 2, libraries: 1 }) };
-      const service = new UserStatisticsService(repo as any, new ReadingAttemptEventsService(), libraryScopeStub as never);
+      const service = cachedService(repo);
       const userA = { id: 1, isSuperuser: false } as any;
       const userB = { id: 2, isSuperuser: false } as any;
       const query = { libraryIds: [1] };

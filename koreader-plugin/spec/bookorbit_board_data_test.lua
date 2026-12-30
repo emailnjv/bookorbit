@@ -96,8 +96,7 @@ end
 assertEqual(key(start + (last - 1) * DAY), key(now), "the last filled day is today")
 assertEqual(values[last + 1], nil, "days after today are empty")
 
--- Server and device minutes merge by taking the larger per day: the device may
--- hold reading not synced yet, the server holds other devices'.
+-- Local activity can include books outside this account's reading statistics.
 BoardData.invalidateLocal()
 daily_seconds = {
     [key(now)] = 30 * 60,
@@ -106,22 +105,36 @@ daily_seconds = {
 local server_start = BoardData.dayStart(now) - 370 * DAY + 12 * 3600
 local minutes = {}
 for i = 1, 371 do minutes[i] = 0 end
-minutes[371] = 12
-minutes[370] = 45
+minutes[371] = 0
+minutes[370] = 0
+minutes[368] = 45
 local d = BoardData.build(catalog, {
     dashboard = {
         readingYear = { startDate = key(server_start), minutes = minutes },
-        readingStreak = { currentStreak = 0, longestStreak = 9, lastSevenDays = {} },
+        readingStreak = { currentStreak = 0, longestStreak = 9, lastSevenDays = { false, false, false, true, true, false, false } },
         readingGoal = { goalBooks = 24, completedBooks = 10, year = 2026 },
         continueReading = { { id = 1, progressPercentage = 50 }, { id = 2, progressPercentage = 99.7 } },
     },
 }, now)
-assertEqual(d.today_min, 30, "today takes the device's unsynced minutes over the server's")
-assertEqual(d.week[6], 45, "yesterday takes the server's larger count")
-assertEqual(d.week_min, 75, "the week sums its seven days")
-assertEqual(d.streak.current, 1, "reading today counts toward a streak the server has not seen")
+assertEqual(d.today_min, 0, "a reported zero beats local reading")
+assertEqual(d.week[4], 45, "the week includes reading from other devices")
+assertEqual(d.week_min, 45, "the week sums the account's seven days")
+assertEqual(d.streak.current, 0, "the account streak can be zero despite local activity")
 assertEqual(d.streak.longest, 9, "the longest streak comes from the server")
-assertEqual(d.streak_week[7], true, "today is marked on the streak week")
+assertEqual(d.streak_week[7], false, "a local read cannot override an explicit false")
+assertEqual(d.streak_week[5], true, "a short article counts even if its minutes round to zero")
+
+local earlier = { startDate = key(now - 3 * DAY), minutes = { 2, 5, 3 } }
+local account = BoardData.build(catalog, { dashboard = { readingYear = earlier,
+    readingStreak = { currentStreak = 3, longestStreak = 4, lastSevenDays = { false, false, false, false, true, true, true } } } }, now)
+assertEqual(account.today_min, 3, "today follows the account day across time zones")
+assertEqual(account.week_initials[7], BoardData.weekdayInitial(now - DAY), "labels use the same account date")
+assertEqual(account.streak.current, 3, "mixed reading continues the account streak")
+local fallback = BoardData.build(catalog, {}, now)
+assertEqual(fallback.streak.current, 1, "without an account streak the device can still show activity")
+assertEqual(fallback.streak_week[7], true, "a missing week uses device data")
+local cached = BoardData.build(catalog, { stale = true, dashboard = { readingYear = earlier } }, now)
+assertEqual(cached.today_min, 30, "a stale snapshot still shows locally recorded minutes")
 assertEqual(d.goal.books .. "/" .. d.goal.done, "24/10", "the goal comes from the server")
 assertEqual(d.continue_reading[1].on_device, true, "books are decorated with their device state")
 assertEqual(d.continue_reading[1].progressPercentage, 50, "with the server there, its progress is the one shown")

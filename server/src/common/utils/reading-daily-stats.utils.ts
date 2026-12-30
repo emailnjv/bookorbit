@@ -194,3 +194,34 @@ export function settleReadingDailyStats(params: {
   }
   return settled;
 }
+
+export interface ReadingStreaks {
+  currentStreak: number;
+  longestStreak: number;
+  /** The last day of the longest run, the most recent run on a tie. */
+  longestStreakEnd: string | null;
+}
+
+export function computeReadingStreaks(activeDays: ReadonlySet<string>, today: string): ReadingStreaks {
+  const sorted = [...activeDays].sort();
+  let longestStreak = 0;
+  let longestStreakEnd: string | null = null;
+  let running = 0;
+  let previous: string | null = null;
+  for (const day of sorted) {
+    running = previous && addDateKeyDays(previous, 1) === day ? running + 1 : 1;
+    if (running >= longestStreak) {
+      longestStreak = running;
+      longestStreakEnd = day;
+    }
+    previous = day;
+  }
+
+  let cursor = activeDays.has(today) ? today : addDateKeyDays(today, -1);
+  let currentStreak = 0;
+  while (activeDays.has(cursor)) {
+    currentStreak += 1;
+    cursor = addDateKeyDays(cursor, -1);
+  }
+  return { currentStreak, longestStreak, longestStreakEnd };
+}

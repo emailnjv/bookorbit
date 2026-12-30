@@ -9,7 +9,7 @@ import type {
   YearProjectionWidgetData,
 } from '@bookorbit/types';
 
-import { addDateKeyDays } from '../../common/utils/reading-daily-stats.utils';
+import { addDateKeyDays, computeReadingStreaks } from '../../common/utils/reading-daily-stats.utils';
 import { resolveTimeZone, toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
 
 // ── Date Helpers ─────────────────────────────────────────────────────
@@ -68,25 +68,8 @@ export function computeStreakData(readDays: Set<string>, today: string): Reading
     lastSevenDays.push(readDays.has(addDateKeyDays(today, -i)));
   }
 
-  if (readDays.size === 0) {
-    return { currentStreak: 0, longestStreak: 0, lastSevenDays };
-  }
-
-  let currentStreak = 0;
-  let cursor = today;
-  if (!readDays.has(cursor)) {
-    cursor = addDateKeyDays(cursor, -1);
-    if (!readDays.has(cursor)) {
-      return { currentStreak: 0, longestStreak: computeLongestStreak(readDays), lastSevenDays };
-    }
-  }
-
-  while (readDays.has(cursor)) {
-    currentStreak++;
-    cursor = addDateKeyDays(cursor, -1);
-  }
-
-  return { currentStreak, longestStreak: computeLongestStreak(readDays), lastSevenDays };
+  const { currentStreak, longestStreak } = computeReadingStreaks(readDays, today);
+  return { currentStreak, longestStreak, lastSevenDays };
 }
 
 // ── Highlight of the Day ────────────────────────────────────────────

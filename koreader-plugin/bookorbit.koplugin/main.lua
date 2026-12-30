@@ -53,7 +53,7 @@ local BookOrbitSweep = require("bookorbit_sweep")
 local BookOrbitUpdater = require("bookorbit_updater")
 local BookOrbitWifiSession = require("bookorbit_wifi_session")
 
-local PLUGIN_VERSION = "2.7.8"
+local PLUGIN_VERSION = "2.7.9"
 
 local SYNC_STRATEGY = {
     PROMPT = 1,

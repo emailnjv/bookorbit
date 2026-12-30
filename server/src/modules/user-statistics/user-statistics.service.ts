@@ -58,7 +58,12 @@ import {
 
 import type { RequestUser } from '../../common/types/request-user';
 import { StatsCache } from '../../common/cache/stats-cache';
-import { addDateKeyDays, getDayRangeForDateKeys, splitReadingSessionByDay } from '../../common/utils/reading-daily-stats.utils';
+import {
+  addDateKeyDays,
+  computeReadingStreaks,
+  getDayRangeForDateKeys,
+  splitReadingSessionByDay,
+} from '../../common/utils/reading-daily-stats.utils';
 import { cachedDateTimeFormat, isDateKey, resolveTimeZone, toDateKeyInTimeZone } from '../../common/utils/timezone.utils';
 import type { ActivityCalendarQueryDto } from './dto/activity-calendar-query.dto';
 import type { ActivityCompletionSpeedQueryDto } from './dto/activity-completion-speed-query.dto';
@@ -77,7 +82,6 @@ import {
   SESSION_LENGTH_BUCKETS,
   STALLED_AFTER_DAYS,
   clampPercentage,
-  computeReadingStreaks,
   dateKeySpanDays,
   foldGenreHours,
   nightstandTimeLeft,
@@ -122,7 +126,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
 
   private readonly onReadingAttemptChanged = ({ userId }: ReadingAttemptChangedPayload): void => {
     if (userId === null) this.cache.clear();
-    else this.invalidateUser(userId);
+    else this.cache.clearForScope(String(userId));
   };
 
   onModuleInit(): void {
@@ -134,7 +138,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
   }
 
   invalidateUser(userId: number): void {
-    this.cache.clearForScope(String(userId));
+    this.readingAttemptEvents.notifyChanged(userId);
   }
 
   private startOfUtcDay(date: Date): Date {
@@ -946,7 +950,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException('Reading session not found');
     }
 
-    this.cache.clearForScope(String(user.id));
+    this.invalidateUser(user.id);
 
     return this.toTimelineItem(moveResult.updated);
   }
@@ -1344,7 +1348,7 @@ export class UserStatisticsService implements OnModuleInit, OnModuleDestroy {
     this.rebuilding.set(userId, (this.rebuilding.get(userId) ?? 0) + 1);
     try {
       const result = await this.repo.rebuildDailyStatsForUser(userId, timeZone);
-      this.cache.clearForScope(String(userId));
+      this.invalidateUser(userId);
       return result;
     } finally {
       const others = this.rebuilding.get(userId)! - 1;

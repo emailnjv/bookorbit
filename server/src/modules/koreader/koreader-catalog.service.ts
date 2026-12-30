@@ -268,11 +268,11 @@ export class KoreaderCatalogService {
       section ? Promise.resolve<KoreaderCatalogBookListItem[]>([]) : this.buildDiscover(user, visibility),
       section ? this.buildDashboardSection(user, section, visibility) : Promise.resolve(undefined),
       this.dashboardWidgetService.getReadingGoal(user),
-      this.dashboardWidgetService.getReadingStreak(user),
+      this.dashboardWidgetService.getReadingStreak(user, 'account'),
       this.dashboardWidgetService.getHighlightOfTheDay(user),
       this.countBooks(user, {}, visibility),
       this.buildBrowseCounts(user, visibility),
-      this.dashboardWidgetService.getReadingDays(user, DASHBOARD_READING_YEAR_DAYS),
+      this.dashboardWidgetService.getReadingDays(user, DASHBOARD_READING_YEAR_DAYS, 'account'),
       // The year-ago card and the finished shelf are the reader's history, which the reading goal
       // beside them counts in full, so they keep audiobook-only books.
       this.buildYearAgo(user),

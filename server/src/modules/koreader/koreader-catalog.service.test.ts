@@ -474,7 +474,7 @@ describe('KoreaderCatalogService', () => {
     expect(dashboard.highlightOfTheDay?.bookId).toBe(10);
     expect(dashboard.generatedAt).toEqual(expect.any(String));
     expect(dashboardWidgetService.getReadingGoal).toHaveBeenCalledWith(user);
-    expect(dashboardWidgetService.getReadingStreak).toHaveBeenCalledWith(user);
+    expect(dashboardWidgetService.getReadingStreak).toHaveBeenCalledWith(user, 'account');
     expect(dashboardWidgetService.getHighlightOfTheDay).toHaveBeenCalledWith(user);
   });
 
@@ -591,7 +591,7 @@ describe('KoreaderCatalogService', () => {
 
     const dashboard = await service.getDashboard(user);
 
-    expect(dashboardWidgetService.getReadingDays).toHaveBeenCalledWith(user, 371);
+    expect(dashboardWidgetService.getReadingDays).toHaveBeenCalledWith(user, 371, 'account');
     expect(dashboard.readingYear).toEqual({ startDate: '2025-10-08', minutes: [0, 12, 30] });
     expect(dashboard.yearAgo).toEqual({
       book: expect.objectContaining({ id: 11, title: 'Dune Messiah' }),

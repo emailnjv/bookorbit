@@ -291,6 +291,22 @@ describe('DashboardWidgetService', () => {
   });
 
   describe('getReadingStreak', () => {
+    it('keeps the account calendar independent of dashboard selection and honors hidden stats for both', async () => {
+      const { service, widgetRepo, libraryService } = makeService();
+      const user = makeUser({ id: 7, settings: { dashboardConfig: { libraryIds: [1, 3, 99] }, libraryVisibility: { hidden: { stats: [3] } } } });
+      libraryService.findAccessibleLibraryIds.mockResolvedValue([1, 2, 3]);
+      widgetRepo.getReadingStreak.mockResolvedValue({ currentStreak: 1, longestStreak: 1, lastSevenDays: [] });
+
+      await service.getReadingStreak(user);
+      await service.getReadingStreak(user, 'account');
+      await service.getReadingDays(user, 7);
+      await service.getReadingDays(user, 7, 'account');
+
+      expect(libraryService.findAccessibleLibraryIds).toHaveBeenCalledWith(user, 'all');
+      expect(widgetRepo.getReadingStreak.mock.calls.map((args) => args[1])).toEqual([[1], [1, 2]]);
+      expect(widgetRepo.getReadingSecondsByDay.mock.calls.map((args) => args[1])).toEqual([[1], [1, 2]]);
+    });
+
     it('delegates to widgetRepo with user id and accessible library ids', async () => {
       const { service, widgetRepo, libraryService } = makeService();
       const user = makeUser({ id: 99 });
@@ -304,7 +320,7 @@ describe('DashboardWidgetService', () => {
 
       const result = await service.getReadingStreak(user);
 
-      expect(libraryService.findAccessibleLibraryIds).toHaveBeenCalledWith(user);
+      expect(libraryService.findAccessibleLibraryIds).toHaveBeenCalledWith(user, 'all');
       expect(widgetRepo.getReadingStreak).toHaveBeenCalledWith(99, [1, 2], expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), EMPTY_CONTENT_FILTER_RULES);
       expect(result).toEqual(mockData);
     });

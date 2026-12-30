@@ -2,28 +2,136 @@ import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { eq } from 'drizzle-orm';
 import { Permission, type KoreaderArticlePage } from '@bookorbit/types';
+import { addDateKeyDays } from '../src/common/utils/reading-daily-stats.utils';
 import * as schema from '../src/db/schema';
+import type { ReaderStateIsolationE2EContext } from './e2e/reader-state-isolation/reader-state-isolation-harness';
 
 describe.runIf(!!process.env.E2E_DATABASE_URL && process.env.E2E_DATABASE_URL === process.env.DATABASE_URL)('KOReader Articles HTTP catalog', () => {
+  async function login(ctx: ReaderStateIsolationE2EContext, permissions: Permission[]) {
+    const harness = await import('./e2e/reader-state-isolation/reader-state-isolation-harness.js');
+    const user = await harness.createUserAndLogin(ctx, { permissions: [Permission.KoreaderSync, ...permissions] });
+    const username = 'article-' + randomUUID().slice(0, 8);
+    const password = 'ArticleDeviceTest123';
+    const res = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/koreader/credentials',
+      headers: harness.authHeader(user.accessToken),
+      payload: { username, password },
+    });
+    expect(res.statusCode, res.body).toBeLessThan(300);
+    return { user, headers: { 'x-auth-user': username, 'x-auth-key': password } };
+  }
+
+  it('keeps the account streak and calendar in sync across books, private articles and offline uploads', async () => {
+    const harness = await import('./e2e/reader-state-isolation/reader-state-isolation-harness.js');
+    const ctx = await harness.createReaderStateIsolationE2EContext();
+    try {
+      const { user, headers } = await login(ctx, [Permission.ArticleImport, Permission.WallabagSync]);
+      const userId = user.userId;
+      const createLibrary = async () => {
+        const library = await harness.createLibraryWithFolder(ctx, { name: randomUUID() });
+        await harness.grantLibraryAccess(ctx, userId, library.libraryId);
+        return library;
+      };
+      const books = await createLibrary();
+      const wallabag = await createLibrary();
+      const reports = await createLibrary();
+      await ctx.db.insert(schema.wallabagConnections).values({
+        userId,
+        libraryId: wallabag.libraryId,
+        url: 'https://example.org',
+        remoteUser: 'test',
+        credentials: 'unused',
+        lastSync: new Date(),
+      });
+      await ctx.db.insert(schema.reportLibraries).values({ userId, libraryId: reports.libraryId, folderId: reports.libraryFolderId });
+      const today = new Date().toISOString().slice(0, 10);
+      const day = (offset: number) => addDateKeyDays(today, offset);
+      const reading = (libraryId: number, offset: number, readingSeconds: number) => ({
+        userId,
+        libraryId,
+        day: day(offset),
+        readingSeconds,
+        sessionsCount: 1,
+      });
+      await ctx.db
+        .insert(schema.userReadingDailyStats)
+        .values([
+          reading(books.libraryId, -4, 120),
+          reading(wallabag.libraryId, -3, 10),
+          reading(books.libraryId, -2, 60),
+          reading(reports.libraryId, -2, 120),
+          reading(wallabag.libraryId, 0, 60),
+        ]);
+      const read = async (path: string, auth: Record<string, string>) => {
+        const response = await ctx.app.inject({ method: 'GET', url: '/api/v1/' + path, headers: auth });
+        expect(response.statusCode, response.body).toBe(200);
+        if (path === 'koreader/plugin/catalog/dashboard') expect(response.headers['cache-control']).toBe('no-store');
+        return response.json();
+      };
+      const web = harness.authHeader(user.accessToken);
+      const check = async (currentStreak: number, longestStreak: number, yesterday: number) => {
+        const expected = { currentStreak, longestStreak };
+        const account = await read('user-statistics/reading-year', web);
+        expect(account).toMatchObject(expected);
+        const widget = await read('dashboard/widgets/reading-streak', web);
+        expect(widget).toMatchObject({ ...expected, lastSevenDays: [false, false, true, true, true, yesterday > 0, true] });
+        const device = await read('koreader/plugin/catalog/dashboard', headers);
+        expect(device.readingStreak).toEqual(widget);
+        expect(device.readingYear.minutes.slice(-5)).toEqual([2, 0, 3, yesterday, 1]);
+      };
+      await check(1, 3, 0);
+
+      const [book] = await ctx.db
+        .insert(schema.books)
+        .values({ libraryId: reports.libraryId, libraryFolderId: reports.libraryFolderId, folderPath: reports.folderPath + '/weekly' })
+        .returning();
+      const hash = randomUUID().replaceAll('-', '');
+      const [file] = await ctx.db
+        .insert(schema.bookFiles)
+        .values({
+          bookId: book.id,
+          libraryFolderId: reports.libraryFolderId,
+          absolutePath: reports.folderPath + '/weekly.epub',
+          ino: BigInt(book.id),
+          format: 'epub',
+          sizeBytes: 7,
+          fileHash: hash,
+        })
+        .returning();
+      const upload = async (count: number) => {
+        const start = Date.parse(day(-1) + 'T12:00:00Z') / 1000;
+        const events = Array.from({ length: count }, (_, page) => ({ page, totalPages: 25, startTime: start + page * 60, durationSeconds: 55 }));
+        const response = await ctx.app.inject({
+          method: 'POST',
+          url: '/api/v1/koreader/plugin/page-stats',
+          headers,
+          payload: { deviceId: 'streak-device', deviceModel: 'E2E', pluginVersion: '0.4.0', books: [{ hash, bookFileId: file.id, events }] },
+        });
+        expect(response.statusCode, response.body).toBe(201);
+        expect(response.json().unmatched).toEqual([]);
+      };
+      await upload(2);
+      await check(5, 5, 2);
+      await upload(3);
+      await upload(3);
+      await check(5, 5, 3);
+
+      const other = await login(ctx, [Permission.ArticleImport, Permission.WallabagSync]);
+      const empty = await read('koreader/plugin/catalog/dashboard', other.headers);
+      expect(empty.readingStreak).toMatchObject({ currentStreak: 0, longestStreak: 0 });
+      expect(empty.readingYear.minutes.every((value: number) => value === 0)).toBe(true);
+    } finally {
+      await harness.closeReaderStateIsolationE2EContext(ctx);
+    }
+  });
+
   it('isolates native editions and Wallabag articles and enforces device download permissions', async () => {
     const harness = await import('./e2e/reader-state-isolation/reader-state-isolation-harness.js');
     const ctx = await harness.createReaderStateIsolationE2EContext();
     try {
       const root = '/api/v1/koreader/plugin/catalog';
-      async function login(permissions: Permission[]) {
-        const user = await harness.createUserAndLogin(ctx, { permissions: [Permission.KoreaderSync, ...permissions] });
-        const username = 'article-' + randomUUID().slice(0, 8);
-        const password = 'ArticleDeviceTest123';
-        const res = await ctx.app.inject({
-          method: 'POST',
-          url: '/api/v1/koreader/credentials',
-          headers: harness.authHeader(user.accessToken),
-          payload: { username, password },
-        });
-        expect(res.statusCode, res.body).toBeLessThan(300);
-        return { user, headers: { 'x-auth-user': username, 'x-auth-key': password } };
-      }
-      const { user, headers } = await login([Permission.WallabagSync]);
+      const { user, headers } = await login(ctx, [Permission.WallabagSync]);
       const { libraryId, libraryFolderId, folderPath } = await harness.createLibraryWithFolder(ctx, { name: 'Articles ' + randomUUID() });
       await harness.grantLibraryAccess(ctx, user.userId, libraryId);
       await ctx.db
@@ -90,17 +198,17 @@ describe.runIf(!!process.env.E2E_DATABASE_URL && process.env.E2E_DATABASE_URL ==
       expect((await put(oldFavorite)).json()).toMatchObject({ outcome: 'keptServer', version: 1, value: false });
       expect((await put({ ...edit, value: true, baseVersion: 1 })).json()).toMatchObject({ outcome: 'applied', version: 2, value: true });
       expect((await page('filter=favorites')).articles).toHaveLength(0);
-      const other = await login([Permission.WallabagSync]);
+      const other = await login(ctx, [Permission.WallabagSync]);
       expect((await get('/articles/' + ids[0], other.headers)).statusCode).toBe(403);
       expect((await put(edit, other.headers)).statusCode).toBe(403);
-      const denied = await login([]);
+      const denied = await login(ctx, []);
       expect((await get('/articles', denied.headers)).statusCode).toBe(403);
       await ctx.db.insert(schema.userPermissions).values({ userId: user.userId, permissionName: Permission.LibraryDownload });
       const download = await get('/files/' + files[0] + '/download');
       expect(download.statusCode, download.body).toBe(200);
       expect(download.body).toBe('Article');
 
-      const native = await login([Permission.ArticleImport, Permission.ApiKeys, Permission.ArticleSeriesCreate, Permission.LibraryDownload]);
+      const native = await login(ctx, [Permission.ArticleImport, Permission.ApiKeys, Permission.ArticleSeriesCreate, Permission.LibraryDownload]);
       const interactive = harness.authHeader(native.user.accessToken);
       const setup = await ctx.app.inject({
         method: 'POST',

@@ -76,6 +76,10 @@ Plugin 2.7.7 checks the account's vocabulary sharing limits before starting or r
 - Everything is incremental and resumable: watermarks, modification-time checks and change detection mean an interrupted sync just resumes, and resends are server-side no-ops.
 - Plugin state lives in `settings/bookorbit_sync_state.lua`. Deleting it is safe: the next sync re-uploads everything and the server deduplicates.
 
+Home uses the same account streak as My Reading. Books, Wallabag articles and native reports all count. Reading several of them on one calendar day adds one day to the streak. A short article can count even when its reading time rounds to zero minutes. The calendar follows the account time zone and excludes libraries hidden from statistics. A library selection on the web dashboard applies only to that dashboard.
+
+When offline, Home keeps the last synced streak and can show unsynced minutes from this device. After syncing, reopen Home to refresh the streak and calendar. Uploading a missed day can reconnect a streak.
+
 A first sync on a device with years of history uploads in batches of 500 events (roughly 400 requests per 200k events, a few minutes of background work), and is safe to interrupt.
 
 Status, rating and review conflicts use calendar dates: a same-day tie keeps the server value, except that Finished or On hold set on the device wins over Reading. Manual sync and sweeps return canonical state to open and closed books. KOReader has three status labels: read/skimmed map to Finished, on-hold/abandoned to On hold, and unread/want-to-read/reading/rereading to Reading. On hold set on the device arrives as On hold (KOReader stores it as `abandoned`), and only reading done after the hold resumes the book. This coarser mapping clears stale completion after a reset without changing the richer BookOrbit status.

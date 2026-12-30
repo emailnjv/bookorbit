@@ -52,7 +52,7 @@ export class KoreaderCatalogController {
   }
 
   @Get('dashboard')
-  @Header('Cache-Control', 'private, max-age=30')
+  @Header('Cache-Control', 'no-store')
   dashboard(@CurrentUser() user: RequestUser, @Query() query: KoreaderCatalogDashboardQueryDto) {
     const section = query.section ? { type: query.section, ...(query.smartScopeId ? { smartScopeId: query.smartScopeId } : {}) } : undefined;
     return this.catalogService.getDashboard(user, section);
