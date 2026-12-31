@@ -60,8 +60,15 @@ local function supported(self)
     return caps and caps.catalogArticles == true
 end
 
+local function trackPage(self)
+    local client, context = self.client, self.current_context
+    return function()
+        return not self.catalog_closed and self.client == client and self.current_context == context
+    end
+end
+
 local function stamp(body)
-    local server = require("bookorbit_catalog_util").parseIsoTimestamp(body.serverTime)
+    local server = require("bookorbit_catalog_util").isoToEpoch(body.serverTime)
     body.saved = os.time()
     body.offset = server and server - body.saved
 end
@@ -88,6 +95,7 @@ function Articles:fetchArticlePreviews(requested, cached, opts)
         local body, err = self:fetch(_("Updating Home…"), function()
             return self.client:catalogArticles(filter, 10)
         end, opts)
+        if opts and opts.is_current and not opts.is_current() then return nil, "cancelled" end
         if body then
             self.articles_denied = false
             body.account, body.thumbnails = account, thumbnails
@@ -133,10 +141,10 @@ function Articles:articleItems(context)
     return items
 end
 
-function Articles:loadArticles(filter, before, history, push)
+function Articles:loadArticles(filter, before, history, push, opts)
     if self.articles_denied then return Toast.error(_("Article access denied.")) end
-    local Cache = require("bookorbit_list_cache")
-    local key = Cache.key(Delivery.key(self.client), { articleFilter = filter, before = before })
+    local isCurrent = trackPage(self)
+    local store = self:offlineStore()
     local function show(body, stale)
         local context = { kind = "articles", filter = filter, before = before, history = history or {},
             title = T(_("Articles · %1"), labels[filter]), subtitle = stale and _("Offline cache") or "",
@@ -145,8 +153,8 @@ function Articles:loadArticles(filter, before, history, push)
     end
     local function offline()
         if self.articles_denied then return false end
-        local ok, saved = pcall(Cache.get, key)
-        if ok and saved then show(saved.body, true); return true end
+        local saved = store:articlePage(filter, before)
+        if saved then show(saved, true); return true end
         local dashboard = self:dashboardCache() or {}
         local page = not before and dashboard.boardArticles and dashboard.boardArticles[filter]
         if page and page.account == Delivery.key(self.client) then show(page, true); return true end
@@ -156,16 +164,15 @@ function Articles:loadArticles(filter, before, history, push)
         end
         return false
     end
-    if not NetworkMgr:isConnected() then
-        if not offline() then show({ articles = {} }, true) end
-        return
-    end
-    self:runConnected(function()
-        if not supported(self) then
+    self:askOrAnswer(function()
+        local available = supported(self)
+        if not isCurrent() then return end
+        if not available then
             if Capabilities.cached(self.client) or not offline() then Toast.error(_("Articles require a compatible BookOrbit server.")) end
             return
         end
-        local body, err = self:fetch(_("Loading articles…"), function() return self.client:catalogArticles(filter, 15, before) end)
+        local body, err = self:fetch(_("Loading articles…"), function() return self.client:catalogArticles(filter, 15, before) end, opts)
+        if not isCurrent() then return end
         if not body then
             if err == "cancelled" then return end
             if err == 403 or err == 401 then self.articles_denied = true end
@@ -175,9 +182,11 @@ function Articles:loadArticles(filter, before, history, push)
         self.articles_denied = false
         if not body.connected then return Toast.error(_("Connect Wallabag in BookOrbit to see articles.")) end
         preparePage(body)
-        pcall(Cache.put, key, body, body.saved)
+        store:putArticlePage(filter, before, body)
         show(body, false)
-    end)
+    end, function()
+        if not offline() then show({ articles = {} }, true) end
+    end, opts)
 end
 
 function Articles:articleAction(item)
@@ -205,8 +214,9 @@ local function articleDetail(self, detail, a, stale)
     self:showBookDetail(copy, { stale = stale })
 end
 
-function Articles:openArticle(a)
+function Articles:openArticle(a, opts)
     if self.articles_denied then return Toast.error(_("Article access denied.")) end
+    local isCurrent = trackPage(self)
     local function offline()
         local cached = self:cachedBookDetail(a.bookId)
         local article = cached and cached.article
@@ -214,16 +224,19 @@ function Articles:openArticle(a)
         articleDetail(self, cached or { id = a.bookId, title = a.title, publisher = a.publisher, publishedDate = a.publishedDate,
             progressPercentage = a.progressPercentage, authors = {}, files = {}, hasCover = a.hasCover, formats = { "epub" } }, article, true)
     end
-    if not NetworkMgr:isConnected() then return offline() end
-    self:runConnected(function()
-        if not supported(self) then
+    self:askOrAnswer(function()
+        local available = supported(self)
+        if not isCurrent() then return end
+        if not available then
             if Capabilities.cached(self.client) then return Toast.error(_("Articles require a compatible BookOrbit server.")) end
             return offline()
         end
-        local variant, delivery_err = self:fetchDeliveryPreference()
+        local variant, delivery_err = self:fetchDeliveryPreference(nil, nil, opts)
+        if not isCurrent() then return end
         if delivery_err == "cancelled" then return end
         if delivery_err then return offline() end
-        local body, err = self:fetch(_("Opening article…"), function() return self.client:catalogArticle(a.bookId, variant) end)
+        local body, err = self:fetch(_("Opening article…"), function() return self.client:catalogArticle(a.bookId, variant) end, opts)
+        if not isCurrent() then return end
         if not body then
             if err == "cancelled" then return end
             if type(err) ~= "number" or err >= 500 then return offline() end
@@ -237,7 +250,7 @@ function Articles:openArticle(a)
         body.book.article = row
         self:cacheBookDetail(body.book)
         articleDetail(self, body.book, row, false)
-    end)
+    end, offline, opts)
 end
 
 function Articles:changeArticle(field)

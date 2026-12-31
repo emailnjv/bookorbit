@@ -125,7 +125,7 @@ function CatalogOffline:askAgain(opts)
     opts = opts or { invisible = true }
     local kind = (self.current_context or {}).kind
     if kind == "dashboard" then return self:loadDashboardRoot(true, opts) end
-    if kind == "detail" then return self:refreshCurrent(opts) end
+    if kind == "detail" or kind == "articles" then return self:refreshCurrent(opts) end
     return self:listReload({ page = 1, connect = opts.connect })
 end
 

@@ -187,8 +187,6 @@ function CatalogUtil.isoToEpoch(value)
     return days * 86400 + tonumber(hour) * 3600 + tonumber(min) * 60 + tonumber(sec)
 end
 
-CatalogUtil.parseIsoTimestamp = parseIsoTimestamp
-
 -- A coarse relative label for a UTC timestamp: "just now", "12 min ago",
 -- "3 h ago", "yesterday", "5 days ago". Nil when the value cannot be parsed.
 function CatalogUtil.formatRelativeTime(value, now)

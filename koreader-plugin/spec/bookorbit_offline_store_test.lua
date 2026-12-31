@@ -192,6 +192,20 @@ assertEqual(#store:meta("shelves").libraries, 0, "a newer value replaces the one
 assertEqual(store:meta("other")[1], 1, "under its own name")
 assertEqual(store:meta("unknown"), nil, "one that was never set is nil")
 
+-- Article lists share the account's store but only evict other article pages.
+local articles = { articles = { { bookId = 42, favorite = true } } }
+assertEqual(store:putArticlePage("favorites", nil, articles), true, "an article list is kept")
+assertEqual(store:articlePage("favorites", nil).articles[1].bookId, 42, "the first page round-trips")
+assertEqual(store:articlePage("unread", nil), nil, "filters have separate pages")
+assertEqual(store:articlePage("favorites", 42), nil, "so do cursors")
+for before = 1, Store.MAX_ARTICLE_PAGES - 1 do store:putArticlePage("all", before, articles) end
+store:putArticlePage("favorites", nil, { articles = {} })
+store:putArticlePage("favorites", 42, articles)
+assertEqual(store:articlePage("all", 1), nil, "the oldest article page was dropped")
+assertEqual(store:articlePage("all", 2).articles[1].bookId, 42, "the next page stayed")
+assertEqual(#store:articlePage("favorites", nil).articles, 0, "a refreshed page is kept with its new content")
+assertEqual(store:meta("other")[1], 1, "unrelated metadata stays")
+
 -- -------------------------------------------- damage and older versions
 
 warnings = 0

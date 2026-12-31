@@ -491,9 +491,9 @@ function BookOrbitCatalog:refreshCurrent(opts)
     -- Without the server a cover that is dropped cannot be fetched again.
     local offline = self:isOffline()
     if context.kind == "articles" then
-        return self:loadArticles(context.filter, context.before, context.history, false)
+        return self:loadArticles(context.filter, context.before, context.history, false, opts)
     elseif context.kind == "detail" and context.detail and context.detail.article then
-        return self:openArticle(context.detail.article)
+        return self:openArticle(context.detail.article, opts)
     elseif context.kind == "books" then
         if not offline then self:evictCachedCovers(context.books) end
         local params = cloneParams(context.params or {})

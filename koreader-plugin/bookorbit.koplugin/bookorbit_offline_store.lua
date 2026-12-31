@@ -26,6 +26,7 @@ local ENCODE_OPTIONS = { empty_table_as_array = true }
 
 -- Pages of books that are not on this device, newest kept.
 OfflineStore.MAX_OTHER_DETAILS = 80
+OfflineStore.MAX_ARTICLE_PAGES = 24
 
 local SCHEMA = [[
 DROP TABLE IF EXISTS book;
@@ -251,11 +252,35 @@ function OfflineStore:meta(key)
     end, true)
 end
 
+local function putMeta(conn, key, value)
+    local put, done = writer(conn, "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?);")
+    put(key, encode(value))
+    done()
+end
+
 function OfflineStore:setMeta(key, value)
     return self:run(function(conn)
-        local put, done = writer(conn, "INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?);")
-        put(key, encode(value))
-        done()
+        putMeta(conn, key, value)
+        return true
+    end) == true
+end
+
+local function articleKey(filter, before)
+    return "articles:" .. filter .. ":" .. tostring(before or "")
+end
+
+function OfflineStore:articlePage(filter, before)
+    return self:meta(articleKey(filter, before))
+end
+
+function OfflineStore:putArticlePage(filter, before, page)
+    return self:run(function(conn)
+        putMeta(conn, articleKey(filter, before), page)
+        -- Replacing a page gives it a new rowid, even for saves in the same second.
+        conn:exec([[
+            DELETE FROM meta WHERE rowid IN (
+                SELECT rowid FROM meta WHERE key GLOB 'articles:*'
+                ORDER BY rowid DESC LIMIT -1 OFFSET ]] .. OfflineStore.MAX_ARTICLE_PAGES .. ");")
         return true
     end) == true
 end
